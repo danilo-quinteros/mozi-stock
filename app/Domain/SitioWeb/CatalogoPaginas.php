@@ -61,12 +61,19 @@ final class CatalogoPaginas
     }
 
     /**
-     * URL absoluta con el dominio de APP_URL (no el de la petición): canonical, sitemap y og:url
-     * no dependen de si el visitante entró por www, por IP o por otro alias.
+     * URL absoluta de la página pública (no la de la petición): canonical, sitemap y og:url no
+     * dependen de si el visitante entró por www, por IP o por otro alias. Con dominio propio para el
+     * sitio (MOZISTOCK_DOMINIO_SITIO) se usa ese dominio y no el de APP_URL, que es el del sistema:
+     * si no, Facebook y Google toman app.mozistock.com como dirección oficial de la página.
      */
     public static function urlAbsoluta(string $ruta): string
     {
         $base = rtrim((string) config('app.url'), '/');
+        $sitio = config('mozistock.dominio_sitio');
+
+        if (is_string($sitio) && $sitio !== '') {
+            $base = (parse_url($base, PHP_URL_SCHEME) ?: 'https').'://'.$sitio;
+        }
 
         return $ruta === '/' ? $base.'/' : $base.'/'.ltrim($ruta, '/');
     }

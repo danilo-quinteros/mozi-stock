@@ -22,6 +22,30 @@ test('the subdomain opens the panel at its root and sends site pages back to the
     $this->get('https://app.mozistock.test/robots.txt')->assertOk();
 });
 
+test('canonical, og:url, structured data and sitemap point to the main domain, not the app subdomain', function () {
+    $html = $this->get('https://mozistock.test/')->assertOk()->getContent();
+
+    expect($html)
+        ->toContain('<link rel="canonical" href="https://mozistock.test/">')
+        ->toContain('<meta property="og:url" content="https://mozistock.test/">')
+        ->toContain('<meta property="og:image" content="https://mozistock.test/')
+        ->not->toContain('content="https://app.mozistock.test');
+
+    // Los recursos compilados del sistema pueden servirse desde el subdominio; el JSON-LD no.
+    preg_match_all('#<script type="application/ld\+json">(.*?)</script>#s', $html, $bloques);
+    $jsonLd = collect($bloques[1])->map(fn (string $json) => json_encode(json_decode($json, true), JSON_UNESCAPED_SLASHES))->implode("\n");
+    expect($jsonLd)->toContain('"url":"https://mozistock.test/"')->not->toContain('app.mozistock.test');
+
+    $pagina = 'https://mozistock.test/'.ltrim($this->paginaSitio, '/');
+    expect($this->get($pagina)->getContent())->toContain('<link rel="canonical" href="'.$pagina.'">');
+
+    expect($this->get('https://mozistock.test/sitemap.xml')->assertOk()->getContent())
+        ->toContain('<loc>https://mozistock.test/</loc>')
+        ->not->toContain('app.mozistock.test');
+
+    $this->get('https://mozistock.test/robots.txt')->assertOk()->assertSee('Sitemap: https://mozistock.test/sitemap.xml');
+});
+
 test('without a site domain (localhost) site and system share the same host as before', function () {
     config(['mozistock.dominio_sitio' => null, 'app.url' => 'http://localhost']);
 
