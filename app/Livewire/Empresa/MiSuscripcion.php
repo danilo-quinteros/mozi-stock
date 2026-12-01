@@ -72,6 +72,9 @@ class MiSuscripcion extends Component
 
     public int $paquetesUsuarios = 0;
 
+    /** «Agregar sucursales o usuarios»: el editor de extras empieza oculto. Mostrarlo no da permisos; sumar() y guardar autorizan. */
+    public bool $editandoExtras = false;
+
     /** 'renovacion' paga meses; 'extras' paga la diferencia de los extras elegidos. */
     public string $modoPago = 'renovacion';
 
@@ -95,6 +98,11 @@ class MiSuscripcion extends Component
         if (request()->boolean('planes') && Gate::allows('cambiarPlan', Suscripcion::class)) {
             $this->modalPlanesAbierto = true;
         }
+
+        // «Sumar usuarios» o «Ir a Mi suscripción» desde Usuarios y Sucursales (?extras=1): el editor abre de una vez.
+        if (request()->boolean('extras') && Gate::allows('cambiarPlan', Suscripcion::class)) {
+            $this->editandoExtras = true;
+        }
     }
 
     public function abrir(): void
@@ -117,6 +125,19 @@ class MiSuscripcion extends Component
         $this->moverExtra($extra, -1);
     }
 
+    public function abrirExtras(): void
+    {
+        $this->authorize('cambiarPlan', Suscripcion::class);
+        $this->editandoExtras = true;
+    }
+
+    /** Cerrar el editor descarta lo que no se guardó. */
+    public function cerrarExtras(): void
+    {
+        $this->deshacerExtras();
+        $this->editandoExtras = false;
+    }
+
     public function deshacerExtras(): void
     {
         $this->resetValidation();
@@ -134,6 +155,7 @@ class MiSuscripcion extends Component
         $this->authorize('cambiarPlan', Suscripcion::class);
         $suscripcion = $accion->ejecutar($this->actor(), $this->sucursalesExtra, $this->paquetesUsuarios);
         $this->sincronizarExtras();
+        $this->editandoExtras = false;
         $this->avisar(__('Listo. Tu mensualidad desde el próximo pago es :total.', ['total' => Decimal::bs($suscripcion->precioRenovacion())]));
     }
 
@@ -310,6 +332,8 @@ class MiSuscripcion extends Component
             'cobra_hoy' => $diferencia !== null && Decimal::comparar($diferencia['importe'], '0', 2) > 0,
             'quita' => $this->sucursalesExtra < $suscripcion->sucursales_extra || $this->paquetesUsuarios < $suscripcion->paquetes_usuarios,
             'limites' => CupoSuscripcion::limites($suscripcion, $this->sucursalesExtra, $this->paquetesUsuarios),
+            // Lo que el plan da hoy, con los extras ya guardados (no los que se están eligiendo en el editor).
+            'limites_actuales' => CupoSuscripcion::limites($suscripcion),
             'uso' => CupoSuscripcion::uso($suscripcion->empresa_id),
             'en_revision' => $enRevision !== null,
             'whatsapp' => Whatsapp::enlace($ajustes->sitio_whatsapp, __('Hola, me interesa el plan Empresa de MoziStock para :empresa.', ['empresa' => $this->actor()->empresa?->nombre ?? __('mi empresa')])),

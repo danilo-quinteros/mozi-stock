@@ -125,94 +125,179 @@
 
 
         {{-- Inline: un bloque @php después de @php(...) confunde al compilador de Blade. --}}
-        @php([$plan, $nuevo, $limites, $uso, $bloqueado, $dif] = [$extras['plan'], $extras['nuevo'], $extras['limites'], $extras['uso'], $extras['en_revision'], $extras['diferencia']])
-        <section class="sub-card sub-extras" aria-labelledby="sub-extras-titulo" data-test="extras">
+        @php([$plan, $actual, $nuevo, $limites, $hoyPlan, $uso, $bloqueado, $dif] = [$extras['plan'], $extras['actual'], $extras['nuevo'], $extras['limites'], $extras['limites_actuales'], $extras['uso'], $extras['en_revision'], $extras['diferencia']])
+        @php($sumaExtras = $plan !== null && ($plan->sucursales_incluidas !== null || $plan->usuarios_incluidos !== null))
+        {{-- El editor abre con «Agregar sucursales o usuarios» y sigue abierto mientras haya un cambio sin guardar. --}}
+        @php($editorAbierto = $sumaExtras && ($editandoExtras || $extras['cambiado']))
+        <section class="sub-card sub-extras" id="extras" aria-labelledby="sub-extras-titulo" data-test="extras">
             <h3 class="sub-card-title" id="sub-extras-titulo">{{ __('Lo que pagas cada mes') }}</h3>
             <p class="sub-card-subtitle">
-                @if ($plan)
-                    {{ __('Tu plan incluye :sucursales y :usuarios. ¿Necesitas más? Súmalos aquí.', [
-                        'sucursales' => $plan->sucursales_incluidas === null ? __('sucursales sin límite') : trans_choice(':count sucursal|:count sucursales', $plan->sucursales_incluidas),
-                        'usuarios' => $plan->usuarios_incluidos === null ? __('usuarios sin límite') : trans_choice(':count usuario|:count usuarios', $plan->usuarios_incluidos),
-                    ]) }}
-                @else
-                    {{ __('MoziStudios configuró tu mensualidad a mano. Para sumar sucursales o usuarios, escríbenos.') }}
-                @endif
+                {{ $plan ? __('Esto incluye tu plan hoy y lo que pagas por él.') : __('MoziStudios configuró tu mensualidad a mano. Para sumar sucursales o usuarios, escríbenos.') }}
             </p>
 
-            <div class="sub-bill">
-                <div class="sub-bill-row">
-                    <div class="sub-bill-what"><b>{{ $plan?->titulo ?? __('Plan configurado') }}</b><small>{{ __('Precio del plan') }}</small></div>
-                    <b class="sub-bill-amount">{{ Decimal::bs($nuevo['plan']) }}</b>
-                </div>
-                @if ($plan && $plan->sucursales_incluidas !== null)
-                    <div class="sub-bill-row">
-                        <div class="sub-bill-what"><b>{{ __('Sucursales extra') }}</b><small>{{ __(':precio cada una, por mes', ['precio' => Decimal::bs($nuevo['precio_sucursal'])]) }}</small></div>
-                        <div class="sub-stepper" role="group" aria-label="{{ __('Sucursales extra') }}">
-                            <button type="button" wire:click="restar('sucursales')" @disabled($bloqueado || $sucursalesExtra === 0) aria-label="{{ __('Quitar una sucursal extra') }}"><x-icon name="minus" /></button>
-                            <output aria-live="polite" data-test="sucursales-extra">{{ $sucursalesExtra }}</output>
-                            <button type="button" wire:click="sumar('sucursales')" @disabled($bloqueado) aria-label="{{ __('Agregar una sucursal extra') }}"><x-icon name="plus" /></button>
+            @if ($plan)
+                {{-- Qué tiene hoy: lo del plan más los extras ya guardados. --}}
+                <div class="sub-incluye" data-test="plan-incluye-hoy">
+                    <div class="sub-incluye-item">
+                        <span class="sub-incluye-icono"><x-icon name="store" /></span>
+                        <div>
+                            <b>{{ $hoyPlan['sucursales'] === null ? __('Sucursales sin límite') : trans_choice(':count sucursal|:count sucursales', $hoyPlan['sucursales']) }}</b>
+                            <small>
+                                @if ($hoyPlan['sucursales'] === null)
+                                    {{ __('Todas las que necesites') }}
+                                @elseif ($actual['sucursales'] > 0)
+                                    {{ __(':plan del plan + :extra extra', ['plan' => $plan->sucursales_incluidas, 'extra' => $actual['sucursales']]) }}
+                                @else
+                                    {{ __('Incluidas en tu plan') }}
+                                @endif
+                                · {{ __('usas :uso', ['uso' => $uso['sucursales']]) }}
+                            </small>
                         </div>
-                        <b class="sub-bill-amount">{{ Decimal::bs($nuevo['subtotal_sucursales']) }}</b>
+                    </div>
+                    <div class="sub-incluye-item">
+                        <span class="sub-incluye-icono"><x-icon name="users" /></span>
+                        <div>
+                            <b>{{ $hoyPlan['usuarios'] === null ? __('Usuarios sin límite') : trans_choice(':count usuario|:count usuarios', $hoyPlan['usuarios']) }}</b>
+                            <small>
+                                @if ($hoyPlan['usuarios'] === null)
+                                    {{ __('Todos los que necesites') }}
+                                @elseif ($actual['paquetes'] > 0)
+                                    {{ __(':plan del plan + :extra extra', ['plan' => $plan->usuarios_incluidos, 'extra' => $actual['paquetes'] * $plan->usuarios_por_paquete]) }}
+                                @else
+                                    {{ __('Incluidos en tu plan') }}
+                                @endif
+                                · {{ __('usas :uso', ['uso' => $uso['usuarios']]) }}
+                            </small>
+                        </div>
+                    </div>
+                    <div @class(['sub-incluye-item', 'no' => ! $plan->siat_habilitado])>
+                        <span class="sub-incluye-icono"><x-icon name="receipt" /></span>
+                        <div><b>{{ __('Facturación SIAT') }}</b><small>{{ $plan->siat_habilitado ? __('Incluida') : __('No incluida') }}</small></div>
+                    </div>
+                    <div @class(['sub-incluye-item', 'no' => ! $plan->agente_ia])>
+                        <span class="sub-incluye-icono"><x-icon name="sparkles" /></span>
+                        <div><b>{{ __('Agente Mozi') }}</b><small>{{ $plan->agente_ia ? __('Incluido') : __('No incluido') }}</small></div>
+                    </div>
+                </div>
+            @endif
+
+            {{-- Lo que paga hoy cada mes, con los extras guardados. --}}
+            <div class="sub-bill" data-test="pago-actual">
+                <div class="sub-bill-row simple">
+                    <div class="sub-bill-what"><b>{{ $plan?->titulo ?? __('Plan configurado') }}</b><small>{{ __('Precio del plan') }}</small></div>
+                    <b class="sub-bill-amount">{{ Decimal::bs($actual['plan']) }}</b>
+                </div>
+                @if ($actual['sucursales'] > 0)
+                    <div class="sub-bill-row simple">
+                        <div class="sub-bill-what"><b>{{ trans_choice(':count sucursal extra|:count sucursales extra', $actual['sucursales']) }}</b><small>{{ __(':precio cada una', ['precio' => Decimal::bs($actual['precio_sucursal'])]) }}</small></div>
+                        <b class="sub-bill-amount">{{ Decimal::bs($actual['subtotal_sucursales']) }}</b>
                     </div>
                 @endif
-                @if ($plan && $plan->usuarios_incluidos !== null)
-                    <div class="sub-bill-row">
-                        <div class="sub-bill-what"><b>{{ __('Paquetes de :n usuarios', ['n' => $plan->usuarios_por_paquete]) }}</b><small>{{ __(':precio cada paquete, por mes', ['precio' => Decimal::bs($nuevo['precio_paquete'])]) }}</small></div>
-                        <div class="sub-stepper" role="group" aria-label="{{ __('Paquetes de usuarios') }}">
-                            <button type="button" wire:click="restar('usuarios')" @disabled($bloqueado || $paquetesUsuarios === 0) aria-label="{{ __('Quitar un paquete de usuarios') }}"><x-icon name="minus" /></button>
-                            <output aria-live="polite" data-test="paquetes-usuarios">{{ $paquetesUsuarios }}</output>
-                            <button type="button" wire:click="sumar('usuarios')" @disabled($bloqueado) aria-label="{{ __('Agregar un paquete de usuarios') }}"><x-icon name="plus" /></button>
-                        </div>
-                        <b class="sub-bill-amount">{{ Decimal::bs($nuevo['subtotal_paquetes']) }}</b>
+                @if ($actual['paquetes'] > 0)
+                    <div class="sub-bill-row simple">
+                        <div class="sub-bill-what"><b>{{ trans_choice(':count paquete de :n usuarios|:count paquetes de :n usuarios', $actual['paquetes'], ['n' => $plan->usuarios_por_paquete ?? 0]) }}</b><small>{{ __(':precio cada paquete', ['precio' => Decimal::bs($actual['precio_paquete'])]) }}</small></div>
+                        <b class="sub-bill-amount">{{ Decimal::bs($actual['subtotal_paquetes']) }}</b>
                     </div>
                 @endif
                 <div class="sub-bill-total">
-                    <span>{{ $extras['cambiado'] ? __('Nuevo total por mes') : __('Total por mes') }}</span>
-                    <b data-test="total-mensual">{{ Decimal::bs($nuevo['total']) }}</b>
+                    <span>{{ __('Total por mes') }}</span>
+                    <b data-test="total-actual">{{ Decimal::bs($actual['total']) }}</b>
                 </div>
             </div>
 
-            @if ($limites['sucursales'] !== null || $limites['usuarios'] !== null)
-                <p class="sub-usage">
-                    {{ __('Hoy usas') }}
-                    @if ($limites['sucursales'] !== null)<b>{{ __(':uso de :limite sucursales', ['uso' => $uso['sucursales'], 'limite' => $limites['sucursales']]) }}</b>@endif
-                    @if ($limites['sucursales'] !== null && $limites['usuarios'] !== null) {{ __('y') }} @endif
-                    @if ($limites['usuarios'] !== null)<b>{{ __(':uso de :limite usuarios', ['uso' => $uso['usuarios'], 'limite' => $limites['usuarios']]) }}</b>@endif.
-                </p>
+            @if ($sumaExtras && ! $editorAbierto)
+                <div class="sub-extras-abrir">
+                    @if ($bloqueado)
+                        <p class="sub-usage">{{ __('Tienes un comprobante en revisión. Podrás sumar sucursales o usuarios cuando MoziStudios responda.') }}</p>
+                    @else
+                        <button type="button" class="btn soft" wire:click="abrirExtras" data-test="abrir-extras"><x-icon name="plus" /> {{ __('Agregar sucursales o usuarios') }}</button>
+                        <small>{{ __('Ves el precio antes de confirmar.') }}</small>
+                    @endif
+                </div>
             @endif
 
-            @error('extras')<div class="notice sub-extras-error" role="alert"><x-icon name="info" /><div><p>{{ $message }}</p></div></div>@enderror
-
-            @if ($bloqueado)
-                <p class="sub-usage">{{ __('Tienes un comprobante en revisión. Podrás cambiar tus extras cuando MoziStudios responda.') }}</p>
-            @elseif ($extras['cambiado'])
-                <div class="sub-extras-confirm" data-test="confirmar-extras">
-                    @if ($extras['cobra_hoy'])
-                        <p>
-                            {{ __('Para activarlo hoy pagas') }} <b>{{ Decimal::bs($dif['importe']) }}</b>:
-                            {{ $dif['meses_completos'] > 0
-                                ? __('la diferencia por :meses y :dias hasta tu vencimiento del :fecha.', ['meses' => trans_choice(':count mes|:count meses', $dif['meses_completos']), 'dias' => trans_choice(':count día|:count días', $dif['dias_restantes']), 'fecha' => $suscripcion->vencimiento->format('d/m/Y')])
-                                : __('la parte proporcional de los :dias que faltan para tu vencimiento del :fecha.', ['dias' => trans_choice(':count día|:count días', $dif['dias_restantes']), 'fecha' => $suscripcion->vencimiento->format('d/m/Y')]) }}
-                            {{ __('Desde tu próximo pago, tu mensualidad será') }} <b>{{ Decimal::bs($nuevo['total']) }}</b>.
-                        </p>
-                        <div class="sub-extras-actions">
-                            <button type="button" class="btn ghost sm" wire:click="deshacerExtras">{{ __('Deshacer') }}</button>
-                            <button type="button" class="btn primary sm" wire:click="pagarExtras"><x-icon name="qr" /> {{ __('Pagar :importe y activar', ['importe' => Decimal::bs($dif['importe'])]) }}</button>
+            @if ($editorAbierto)
+                <div class="sub-extras-editor" data-test="editor-extras">
+                    <div class="sub-extras-editor-head">
+                        <div>
+                            <b>{{ __('Agregar sucursales o usuarios') }}</b>
+                            <p>{{ __('Elige con + y −. Verás el nuevo total antes de confirmar.') }}</p>
                         </div>
-                    @else
-                        <p>
-                            @if ($dif['motivo_gratis'] === 'prueba')
-                                {{ __('Estás en tu prueba gratis: se activa ya, sin costo.') }}
-                            @elseif ($dif['motivo_gratis'] === 'vencida')
-                                {{ __('Se activa ya y tu próximo pago incluye la nueva mensualidad.') }}
-                            @elseif ($extras['quita'])
-                                {{ __('Se quita ya. Lo que ya pagaste de este período no se devuelve.') }}
-                            @endif
-                            {{ __('Desde tu próximo pago, tu mensualidad será') }} <b>{{ Decimal::bs($nuevo['total']) }}</b>.
+                        <button type="button" class="icon-action" wire:click="cerrarExtras" aria-label="{{ __('Cerrar sin cambios') }}" title="{{ __('Cerrar sin cambios') }}"><x-icon name="x" /></button>
+                    </div>
+
+                    <div class="sub-bill">
+                        @if ($plan->sucursales_incluidas !== null)
+                            <div class="sub-bill-row con-stepper">
+                                <div class="sub-bill-what"><b>{{ __('Sucursales extra') }}</b><small>{{ __(':precio cada una, por mes', ['precio' => Decimal::bs($nuevo['precio_sucursal'])]) }}</small></div>
+                                <div class="sub-stepper" role="group" aria-label="{{ __('Sucursales extra') }}">
+                                    <button type="button" wire:click="restar('sucursales')" @disabled($bloqueado || $sucursalesExtra === 0) aria-label="{{ __('Quitar una sucursal extra') }}"><x-icon name="minus" /></button>
+                                    <output aria-live="polite" data-test="sucursales-extra">{{ $sucursalesExtra }}</output>
+                                    <button type="button" wire:click="sumar('sucursales')" @disabled($bloqueado) aria-label="{{ __('Agregar una sucursal extra') }}"><x-icon name="plus" /></button>
+                                </div>
+                                <b class="sub-bill-amount">{{ Decimal::bs($nuevo['subtotal_sucursales']) }}</b>
+                            </div>
+                        @endif
+                        @if ($plan->usuarios_incluidos !== null)
+                            <div class="sub-bill-row con-stepper">
+                                <div class="sub-bill-what"><b>{{ __('Paquetes de :n usuarios', ['n' => $plan->usuarios_por_paquete]) }}</b><small>{{ __(':precio cada paquete, por mes', ['precio' => Decimal::bs($nuevo['precio_paquete'])]) }}</small></div>
+                                <div class="sub-stepper" role="group" aria-label="{{ __('Paquetes de usuarios') }}">
+                                    <button type="button" wire:click="restar('usuarios')" @disabled($bloqueado || $paquetesUsuarios === 0) aria-label="{{ __('Quitar un paquete de usuarios') }}"><x-icon name="minus" /></button>
+                                    <output aria-live="polite" data-test="paquetes-usuarios">{{ $paquetesUsuarios }}</output>
+                                    <button type="button" wire:click="sumar('usuarios')" @disabled($bloqueado) aria-label="{{ __('Agregar un paquete de usuarios') }}"><x-icon name="plus" /></button>
+                                </div>
+                                <b class="sub-bill-amount">{{ Decimal::bs($nuevo['subtotal_paquetes']) }}</b>
+                            </div>
+                        @endif
+                        <div class="sub-bill-total">
+                            <span>{{ $extras['cambiado'] ? __('Nuevo total por mes') : __('Total por mes') }}</span>
+                            <b data-test="total-mensual">{{ Decimal::bs($nuevo['total']) }}</b>
+                        </div>
+                    </div>
+
+                    @if ($extras['cambiado'] && ($limites['sucursales'] !== null || $limites['usuarios'] !== null))
+                        <p class="sub-usage">
+                            {{ __('Con este cambio tendrías') }}
+                            @if ($limites['sucursales'] !== null)<b>{{ trans_choice(':count sucursal|:count sucursales', $limites['sucursales']) }}</b>@endif
+                            @if ($limites['sucursales'] !== null && $limites['usuarios'] !== null) {{ __('y') }} @endif
+                            @if ($limites['usuarios'] !== null)<b>{{ trans_choice(':count usuario|:count usuarios', $limites['usuarios']) }}</b>@endif.
                         </p>
-                        <div class="sub-extras-actions">
-                            <button type="button" class="btn ghost sm" wire:click="deshacerExtras">{{ __('Deshacer') }}</button>
-                            <button type="button" class="btn primary sm" wire:click="guardarExtras" wire:loading.attr="disabled" wire:target="guardarExtras"><x-icon name="check" /> {{ __('Guardar cambios') }}</button>
+                    @endif
+
+                    @error('extras')<div class="notice sub-extras-error" role="alert"><x-icon name="info" /><div><p>{{ $message }}</p></div></div>@enderror
+
+                    @if ($bloqueado)
+                        <p class="sub-usage">{{ __('Tienes un comprobante en revisión. Podrás cambiar tus extras cuando MoziStudios responda.') }}</p>
+                    @elseif ($extras['cambiado'])
+                        <div class="sub-extras-confirm" data-test="confirmar-extras">
+                            @if ($extras['cobra_hoy'])
+                                <p>
+                                    {{ __('Para activarlo hoy pagas') }} <b>{{ Decimal::bs($dif['importe']) }}</b>:
+                                    {{ $dif['meses_completos'] > 0
+                                        ? __('la diferencia por :meses y :dias hasta tu vencimiento del :fecha.', ['meses' => trans_choice(':count mes|:count meses', $dif['meses_completos']), 'dias' => trans_choice(':count día|:count días', $dif['dias_restantes']), 'fecha' => $suscripcion->vencimiento->format('d/m/Y')])
+                                        : __('la parte proporcional de los :dias que faltan para tu vencimiento del :fecha.', ['dias' => trans_choice(':count día|:count días', $dif['dias_restantes']), 'fecha' => $suscripcion->vencimiento->format('d/m/Y')]) }}
+                                    {{ __('Desde tu próximo pago, tu mensualidad será') }} <b>{{ Decimal::bs($nuevo['total']) }}</b>.
+                                </p>
+                                <div class="sub-extras-actions">
+                                    <button type="button" class="btn ghost sm" wire:click="cerrarExtras">{{ __('Cancelar') }}</button>
+                                    <button type="button" class="btn primary sm" wire:click="pagarExtras"><x-icon name="qr" /> {{ __('Pagar :importe y activar', ['importe' => Decimal::bs($dif['importe'])]) }}</button>
+                                </div>
+                            @else
+                                <p>
+                                    @if ($dif['motivo_gratis'] === 'prueba')
+                                        {{ __('Estás en tu prueba gratis: se activa ya, sin costo.') }}
+                                    @elseif ($dif['motivo_gratis'] === 'vencida')
+                                        {{ __('Se activa ya y tu próximo pago incluye la nueva mensualidad.') }}
+                                    @elseif ($extras['quita'])
+                                        {{ __('Se quita ya. Lo que ya pagaste de este período no se devuelve.') }}
+                                    @endif
+                                    {{ __('Desde tu próximo pago, tu mensualidad será') }} <b>{{ Decimal::bs($nuevo['total']) }}</b>.
+                                </p>
+                                <div class="sub-extras-actions">
+                                    <button type="button" class="btn ghost sm" wire:click="cerrarExtras">{{ __('Cancelar') }}</button>
+                                    <button type="button" class="btn primary sm" wire:click="guardarExtras" wire:loading.attr="disabled" wire:target="guardarExtras"><x-icon name="check" /> {{ __('Guardar cambios') }}</button>
+                                </div>
+                            @endif
                         </div>
                     @endif
                 </div>

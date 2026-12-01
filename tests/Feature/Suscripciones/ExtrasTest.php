@@ -298,6 +298,34 @@ test('the company screen shows the bill and walks through paying for extras', fu
     $pantalla->assertSee('Tienes un comprobante en revisión');
 });
 
+test('«Lo que pagas cada mes» shows what the plan includes and the monthly total; adding extras starts hidden', function () {
+    $suscripcion = suscripcionExtras($this->empresa, plan: ['siat_habilitado' => true, 'agente_ia' => false]);
+    $suscripcion->paquetes_usuarios = 1;
+    $suscripcion->save();
+
+    // Lo que tiene hoy: 1 sucursal y 3 + 5 usuarios, SIAT sí y Agente no, y el total que paga (299 + 50).
+    $pantalla = Livewire::test(MiSuscripcion::class)
+        ->assertSee('Lo que pagas cada mes')
+        ->assertSeeHtmlInOrder(['data-test="plan-incluye-hoy"', '1 sucursal', 'Incluidas en tu plan', '8 usuarios', '3 del plan + 5 extra',
+            'Facturación SIAT', 'Incluida', 'Agente Mozi', 'No incluido'])
+        ->assertSeeHtmlInOrder(['data-test="pago-actual"', '1 paquete de 5 usuarios', 'Bs 50,00', 'Total por mes', 'Bs 349,00'])
+        ->assertSee('Agregar sucursales o usuarios')
+        ->assertDontSee('data-test="editor-extras"', false);
+
+    // Se abre con el botón y, al cerrarlo, se descarta lo que no se guardó.
+    $pantalla->call('abrirExtras')
+        ->assertSee('data-test="editor-extras"', false)
+        ->call('sumar', 'sucursales')
+        ->assertSee('Nuevo total por mes')->assertSee('Bs 469,00')
+        ->call('cerrarExtras')
+        ->assertSet('sucursalesExtra', 0)
+        ->assertDontSee('data-test="editor-extras"', false)
+        ->assertDontSee('Bs 469,00');
+
+    // Desde Usuarios o Sucursales (?extras=1) el editor ya llega abierto.
+    Livewire::withQueryParams(['extras' => 1])->test(MiSuscripcion::class)->assertSee('data-test="editor-extras"', false);
+});
+
 test('the company screen saves a free change at once', function () {
     $suscripcion = suscripcionExtras($this->empresa);
     $suscripcion->prueba_hasta = CarbonImmutable::parse('2026-10-31', 'UTC');
@@ -308,7 +336,9 @@ test('the company screen saves a free change at once', function () {
         ->assertSee('Estás en tu prueba gratis')
         ->call('guardarExtras')
         ->assertHasNoErrors()
-        ->assertSee('Bs 349,00');
+        ->assertSee('Bs 349,00')
+        ->assertSet('editandoExtras', false)
+        ->assertDontSee('data-test="editor-extras"', false);
 
     expect(suscripcionConExtras($this->empresa)->paquetes_usuarios)->toBe(1);
 });

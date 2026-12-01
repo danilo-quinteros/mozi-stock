@@ -22,7 +22,7 @@
                 <div class="stat-foot" data-test="cupo-usuarios">
                     {{ __(':uso de :limite de tu plan', ['uso' => $cupo['uso'], 'limite' => $cupo['limite']]) }}
                     @if ($cupo['uso'] >= $cupo['limite'])
-                        · <a class="link" href="{{ route('suscripcion') }}">{{ __('Sumar usuarios') }}</a>
+                        · <a class="link" href="{{ route('suscripcion', ['extras' => 1]) }}#extras">{{ __('Sumar usuarios') }}</a>
                     @endif
                 </div>
             @else

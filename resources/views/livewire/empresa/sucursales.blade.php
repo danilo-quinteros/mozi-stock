@@ -39,7 +39,7 @@
             <div class="notice sc-cupo-aviso">
                 <x-icon name="info" />
                 <div class="grow"><p>{{ trans_choice('Usas la :count sucursal que incluye tu plan. Para abrir otra, suma una sucursal extra.|Usas las :count sucursales que incluye tu plan. Para abrir otra, suma una sucursal extra.', $cupo['limite']) }}</p></div>
-                <a class="btn soft sm" href="{{ route('suscripcion') }}">{{ __('Ir a Mi suscripción') }}</a>
+                <a class="btn soft sm" href="{{ route('suscripcion', ['extras' => 1]) }}#extras">{{ __('Ir a Mi suscripción') }}</a>
             </div>
         @endif
 
