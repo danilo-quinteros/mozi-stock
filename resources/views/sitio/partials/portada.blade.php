@@ -9,7 +9,7 @@
 <section class="hero" id="inicio">
     <div class="wrap hero-in">
         <div class="hero-copy">
-            <p class="pill"><span class="pulse" aria-hidden="true"></span>Sistema de inventario, ventas y facturación · Bolivia</p>
+            <p class="pill"><span class="pulse" aria-hidden="true"></span>Sistema de inventario, ventas y facturación · Bolivia<svg class="pill-flag" viewBox="0 0 18 12" aria-hidden="true"><rect width="18" height="4" fill="#d52b1e"/><rect y="4" width="18" height="4" fill="#f9e300"/><rect y="8" width="18" height="4" fill="#007934"/></svg></p>
             <h1>Sistema de inventario y ventas para tu negocio en <span class="hl">Bolivia</span></h1>
             <p class="hero-lead">Registra tus ventas, controla tu stock, tu caja y tus cobros en un solo lugar. Desde el celular o la computadora, sin instalar nada. Y si emites facturas, hazlo directamente desde MoziStock con el SIAT.</p>
             <div class="hero-cta">
