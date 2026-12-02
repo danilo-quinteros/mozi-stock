@@ -39,7 +39,7 @@ final readonly class Seo
             titulo: $titulo,
             descripcion: $descripcion,
             canonical: self::texto($personalizado?->canonical_url) ?? $pagina->url(),
-            indexar: $personalizado === null || $personalizado->indexar,
+            indexar: $pagina->indexable && ($personalizado === null || $personalizado->indexar),
             ogTitulo: self::texto($personalizado?->og_titulo) ?? $titulo,
             ogDescripcion: self::texto($personalizado?->og_descripcion) ?? $descripcion,
             ogImagen: $imagen !== null ? self::urlImagen($imagen) : CatalogoPaginas::urlAbsoluta(self::IMAGEN_POR_DEFECTO),

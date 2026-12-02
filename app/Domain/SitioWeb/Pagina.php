@@ -28,6 +28,8 @@ final readonly class Pagina
         public string $prioridad = '0.8',
         public string $frecuencia = 'monthly',
         public string $tipo = 'WebPage',
+        // false = página para anuncios: siempre noindex y fuera del sitemap, aunque el panel diga otra cosa.
+        public bool $indexable = true,
     ) {}
 
     public function nombreRuta(): string

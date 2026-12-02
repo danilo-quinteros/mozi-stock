@@ -1,9 +1,11 @@
+{{-- simple: pie de la landing, sin enlaces a otras páginas salvo los legales (los exige Meta para anuncios). --}}
+@props(['simple' => false])
 @php
     $paginas = \App\Domain\SitioWeb\CatalogoPaginas::todas();
 @endphp
 <footer class="site-footer">
     <div class="wrap">
-        <div class="footer-in">
+        <div @class(['footer-in', 'is-simple' => $simple])>
             <div class="footer-brand">
                 <a class="brand" href="{{ route('home') }}" aria-label="MoziStock, ir al inicio">
                     <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
@@ -12,6 +14,7 @@
                 <p>Sistema de inventario, ventas, cobros y facturación SIAT para negocios en Bolivia. Lo usas desde el celular o la computadora.</p>
                 <x-sitio.wa class="btn btn-primary btn-sm" mensaje="Hola, quiero información sobre MoziStock." style="justify-self:start"><x-sitio.i n="wa" />Escríbenos</x-sitio.wa>
             </div>
+            @unless ($simple)
             <div class="footer-col">
                 <h2>Funcionalidades</h2>
                 <ul>
@@ -48,6 +51,7 @@
                     @endif
                 </ul>
             </div>
+            @endunless
         </div>
         <div class="footer-bottom">
             <p>© {{ now()->year }} MoziStudios · Hecho en Bolivia para negocios de Bolivia.</p>

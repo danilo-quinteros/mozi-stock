@@ -3,13 +3,14 @@
 namespace App\Domain\SitioWeb;
 
 use App\Models\AjusteGlobal;
-use Illuminate\Support\Collection;
 
 /**
  * Datos estructurados (schema.org, JSON-LD) de cada página: Organization, WebSite, WebPage y
  * BreadcrumbList en todas; SoftwareApplication con los precios reales en inicio y precios. Las
  * preguntas frecuentes (FAQPage) las agrega el componente x-sitio.faq. Sin valoraciones ni
  * reseñas: Google penaliza las que no vienen de clientes reales.
+ *
+ * @phpstan-import-type PlanSitio from PlanesSitio
  */
 final class EsquemaJsonLd
 {
@@ -29,10 +30,10 @@ final class EsquemaJsonLd
     ];
 
     /**
-     * @param  Collection<int, array{codigo: string, nombre: string, siat: bool, precio: string, entero: string, centavos: string}>|null  $planes
+     * @param  array<int, PlanSitio>|null  $planes
      * @return array<string, mixed>
      */
-    public static function grafo(Pagina $pagina, Seo $seo, AjusteGlobal $ajustes, ?Collection $planes = null): array
+    public static function grafo(Pagina $pagina, Seo $seo, AjusteGlobal $ajustes, ?array $planes = null): array
     {
         $inicio = CatalogoPaginas::urlAbsoluta('/');
         $organizacion = $inicio.'#organizacion';
@@ -67,7 +68,7 @@ final class EsquemaJsonLd
 
         $nodos[] = $webPage;
 
-        if ($planes !== null && $planes->isNotEmpty()) {
+        if ($planes !== null && $planes !== []) {
             $nodos[] = self::aplicacion($organizacion, $inicio, $planes);
         }
 
@@ -159,10 +160,10 @@ final class EsquemaJsonLd
     }
 
     /**
-     * @param  Collection<int, array{codigo: string, nombre: string, siat: bool, precio: string, entero: string, centavos: string}>  $planes
+     * @param  array<int, PlanSitio>  $planes
      * @return array<string, mixed>
      */
-    private static function aplicacion(string $organizacion, string $inicio, Collection $planes): array
+    private static function aplicacion(string $organizacion, string $inicio, array $planes): array
     {
         $urlPrecios = CatalogoPaginas::buscar('precios')->url();
 
@@ -178,7 +179,7 @@ final class EsquemaJsonLd
             'description' => 'Sistema web de inventario, ventas, cobros, caja, reportes y facturación SIAT para negocios en Bolivia.',
             'featureList' => self::FUNCIONES,
             'publisher' => ['@id' => $organizacion],
-            'offers' => $planes->map(fn (array $plan): array => [
+            'offers' => array_values(array_map(fn (array $plan): array => [
                 '@type' => 'Offer',
                 'name' => 'Plan '.$plan['nombre'],
                 'price' => $plan['precio'],
@@ -193,7 +194,7 @@ final class EsquemaJsonLd
                     'unitText' => 'mes',
                     'referenceQuantity' => ['@type' => 'QuantitativeValue', 'value' => 1, 'unitCode' => 'MON'],
                 ],
-            ])->values()->all(),
+            ], $planes)),
         ];
     }
 }

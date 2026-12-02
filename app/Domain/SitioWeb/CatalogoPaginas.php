@@ -201,6 +201,13 @@ final class CatalogoPaginas
                 'Escríbenos por WhatsApp y te mostramos MoziStock funcionando con un negocio como el tuyo. Resolvemos tus dudas sobre planes y facturación SIAT.',
                 'Hola, quiero una demostración de MoziStock.',
                 prioridad: '0.7', frecuencia: 'yearly', tipo: 'ContactPage'),
+            // Landing de los anuncios (Facebook e Instagram): el contenido de Inicio en una sola página,
+            // con menú por secciones. No compite con Inicio en Google.
+            new Pagina('empieza', 'empieza', 'Landing para anuncios', 'comercial',
+                'Sistema de inventario y ventas para tu negocio | MoziStock',
+                'Registra tus ventas y controla tu stock, tu caja y tus cobros desde el celular. Si facturas, también con el SIAT. Prueba MoziStock gratis 15 días.',
+                'Hola, vi su anuncio y quiero información sobre MoziStock.',
+                prioridad: '0.1', frecuencia: 'yearly', indexable: false),
 
             // Legal
             new Pagina('terminos', 'terminos', 'Términos y condiciones', 'legal',

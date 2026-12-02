@@ -1,4 +1,5 @@
-@props(['pagina', 'seo', 'esquema'])
+{{-- secciones: [ancla => texto] arma el menú por secciones de una landing (y el pie mínimo). --}}
+@props(['pagina', 'seo', 'esquema', 'secciones' => null])
 @php
     $ogEsHttps = str_starts_with($seo->ogImagen, 'https://');
     $robots = $seo->indexar ? 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1' : 'noindex, follow';
@@ -73,13 +74,13 @@
 <body>
 <a class="skip" href="#contenido">Saltar al contenido</a>
 <x-sitio.iconos />
-<x-sitio.encabezado :pagina="$pagina" />
+<x-sitio.encabezado :pagina="$pagina" :secciones="$secciones" />
 
 <main id="contenido">
     {{ $slot }}
 </main>
 
-<x-sitio.pie />
+<x-sitio.pie :simple="$secciones !== null" />
 
 <a class="wa-fab" href="{{ \App\Domain\SitioWeb\Whatsapp::enlace($sitioAjustes->sitio_whatsapp, $seo->mensajeWhatsapp) ?? route('sitio.contacto') }}" @if (filled($sitioAjustes->sitio_whatsapp)) target="_blank" rel="noopener" @endif data-wa aria-label="Escríbenos por WhatsApp">
     <x-sitio.i n="wa" /><span>WhatsApp</span>

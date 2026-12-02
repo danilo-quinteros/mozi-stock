@@ -83,10 +83,14 @@
                             <input id="mensaje_whatsapp" class="input" type="text" wire:model="mensaje_whatsapp" maxlength="300" placeholder="{{ $pagina->mensajeWhatsapp }}">
                         </x-campo>
                     </div>
-                    <label class="row" style="cursor:pointer;margin-top:14px">
-                        <input type="checkbox" class="checkbox" wire:model.live="indexar">
-                        <span><b>{{ __('Mostrar en Google (index)') }}</b><small style="display:block;color:var(--faint)">{{ __('Si lo desactivas, la página lleva noindex y sale del sitemap.xml.') }}</small></span>
-                    </label>
+                    @if ($pagina->indexable)
+                        <label class="row" style="cursor:pointer;margin-top:14px">
+                            <input type="checkbox" class="checkbox" wire:model.live="indexar">
+                            <span><b>{{ __('Mostrar en Google (index)') }}</b><small style="display:block;color:var(--faint)">{{ __('Si lo desactivas, la página lleva noindex y sale del sitemap.xml.') }}</small></span>
+                        </label>
+                    @else
+                        <p class="subtle" style="margin:14px 0 0">{{ __('Página para anuncios: nunca se muestra en Google ni en el sitemap.xml, para no competir con Inicio.') }}</p>
+                    @endif
                     <p class="footnote">{{ __('Deja la URL canónica vacía salvo que esta página duplique a otra. Una canónica distinta también la saca del sitemap.') }}</p>
 
                     <div class="divider"></div>
@@ -107,7 +111,7 @@
                             <span class="titulo">{{ $vista['titulo'] }}</span>
                             <span class="desc">{{ $vista['descripcion'] }}</span>
                         </div>
-                        @unless ($indexar)
+                        @unless ($indexar && $pagina->indexable)
                             <p class="subtle" style="margin:8px 0 0">{{ __('Con noindex, Google no mostrará esta página.') }}</p>
                         @endunless
                     </div>

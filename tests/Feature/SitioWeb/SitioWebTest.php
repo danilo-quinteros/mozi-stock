@@ -1,6 +1,7 @@
 <?php
 
 use App\Domain\SitioWeb\CatalogoPaginas;
+use App\Domain\SitioWeb\Pagina;
 use App\Models\AjusteGlobal;
 use App\Models\PaginaWeb;
 use App\Models\Plan;
@@ -33,6 +34,14 @@ function tiposJsonLd(array $bloques): array
     return $tipos;
 }
 
+/**
+ * @return array<string, Pagina>
+ */
+function paginasIndexables(): array
+{
+    return array_filter(CatalogoPaginas::todas(), fn ($pagina) => $pagina->indexable);
+}
+
 test('every catalog page renders with complete SEO tags and structured data', function (string $clave) {
     $pagina = CatalogoPaginas::buscar($clave);
     $html = $this->get(route($pagina->nombreRuta()))->assertOk()->getContent();
@@ -43,7 +52,7 @@ test('every catalog page renders with complete SEO tags and structured data', fu
         ->toContain('<title>'.e($pagina->titulo).'</title>')
         ->toContain('<meta name="description" content="'.e($pagina->descripcion).'">')
         ->toContain('<link rel="canonical" href="'.$pagina->url().'">')
-        ->toContain('<meta name="robots" content="index, follow')
+        ->toContain($pagina->indexable ? '<meta name="robots" content="index, follow' : '<meta name="robots" content="noindex, follow">')
         ->toContain('<meta property="og:url" content="'.$pagina->url().'">')
         ->toContain('<meta property="og:title" content="'.e($pagina->titulo).'">')
         ->toContain('<meta property="og:image" content="'.CatalogoPaginas::urlAbsoluta('img/sitio/og-mozistock.png').'">')
@@ -183,7 +192,7 @@ test('noindex pages say so and leave the sitemap', function () {
         ->getContent();
 
     expect($xml)->not->toContain(CatalogoPaginas::buscar('terminos')->url())
-        ->and(substr_count($xml, '<url>'))->toBe(count(CatalogoPaginas::todas()) - 1);
+        ->and(substr_count($xml, '<url>'))->toBe(count(paginasIndexables()) - 1);
 });
 
 test('the sitemap lists every page with absolute URLs and is valid XML', function () {
@@ -191,9 +200,9 @@ test('the sitemap lists every page with absolute URLs and is valid XML', functio
     $documento = simplexml_load_string($xml);
 
     expect($documento)->not->toBeFalse()
-        ->and(count($documento->url))->toBe(count(CatalogoPaginas::todas()));
+        ->and(count($documento->url))->toBe(count(paginasIndexables()));
 
-    foreach (CatalogoPaginas::todas() as $pagina) {
+    foreach (paginasIndexables() as $pagina) {
         expect($xml)->toContain('<loc>'.$pagina->url().'</loc>');
     }
 });
@@ -253,4 +262,38 @@ test('the pharmacy page offers lot and expiry control instead of saying it is no
     expect($html)->toContain('Lotes y vencimientos')
         ->toContain('El sistema no deja vender un producto vencido')
         ->not->toContain('no está incluido');
+});
+
+test('the ads landing repeats the home page with a section menu and no exits to other pages', function () {
+    $inicio = $this->get(route('home'))->assertOk()->getContent();
+    $html = $this->get(route('sitio.empieza'))->assertOk()->getContent();
+    $h1 = fn (string $pagina) => Str::between($pagina, '<h1>', '</h1>');
+
+    expect($h1($html))->toBe($h1($inicio))
+        ->and($html)->toContain('directamente desde MoziStock con el SIAT')
+        ->toContain('<meta name="robots" content="noindex, follow">')
+        ->toContain('href="#modulos"')->toContain('href="#ventajas"')->toContain('href="#planes"')->toContain('href="#preguntas"')
+        ->toContain('id="ventajas"')
+        ->toContain('class="plans')
+        ->toContain('href="'.route('registro').'"')
+        ->toContain('href="'.route('sitio.privacidad').'"')
+        ->toContain('href="'.route('sitio.terminos').'"')
+        ->not->toContain('href="'.route('sitio.inventario').'"')
+        ->not->toContain('href="'.route('sitio.rubro-ferreterias').'"')
+        ->not->toContain('href="'.route('sitio.preguntas-frecuentes').'"')
+        ->not->toContain('href="'.route('sitio.precios').'"')
+        ->not->toContain('Iniciar sesión');
+
+    // Inicio conserva su menú completo y sus enlaces a cada módulo y rubro.
+    expect($inicio)->toContain('href="'.route('sitio.inventario').'"')
+        ->toContain('href="'.route('sitio.rubro-ferreterias').'"')
+        ->not->toContain('href="#ventajas"');
+});
+
+test('the ads landing never reaches Google, even if the panel marks it as indexable', function () {
+    (new PaginaWeb)->forceFill(['clave' => 'empieza', 'indexar' => true, 'titulo_seo' => 'Landing de prueba'])->save();
+
+    $this->get(route('sitio.empieza'))->assertSee('<meta name="robots" content="noindex, follow">', false);
+
+    expect($this->get(route('sitio.sitemap'))->getContent())->not->toContain(CatalogoPaginas::buscar('empieza')->url());
 });

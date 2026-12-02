@@ -22,7 +22,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 final class SitioWebController extends Controller
 {
     /** Páginas que muestran precios o los publican en el JSON-LD. */
-    private const CON_PLANES = ['inicio', 'precios'];
+    private const CON_PLANES = ['inicio', 'precios', 'empieza'];
 
     /**
      * Raíz del dominio: el sitio en modo SaaS; en una instalación standalone no hay sitio público
@@ -57,7 +57,7 @@ final class SitioWebController extends Controller
             'seo' => $seo,
             'ajustes' => $ajustes,
             'planes' => $planes ?? collect(),
-            'esquema' => EsquemaJsonLd::grafo($pagina, $seo, $ajustes, $planes),
+            'esquema' => EsquemaJsonLd::grafo($pagina, $seo, $ajustes, $planes?->all()),
         ]);
     }
 
@@ -70,8 +70,8 @@ final class SitioWebController extends Controller
         foreach (CatalogoPaginas::todas() as $pagina) {
             $fila = $personalizadas->get($pagina->clave);
 
-            // Una página con noindex o con canonical hacia otra URL no va en el sitemap.
-            if ($fila !== null && (! $fila->indexar || filled($fila->canonical_url))) {
+            // Una página con noindex (o solo para anuncios) o con canonical hacia otra URL no va en el sitemap.
+            if (! $pagina->indexable || ($fila !== null && (! $fila->indexar || filled($fila->canonical_url)))) {
                 continue;
             }
 

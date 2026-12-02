@@ -59,6 +59,14 @@
         });
     }
 
+    // Menú por secciones (landing): al tocar un enlace a una sección se cierra el menú del celular.
+    var menuPrincipal = document.getElementById('menu-principal');
+    if (menuPrincipal) {
+        menuPrincipal.addEventListener('click', function (evento) {
+            if (evento.target.closest('a[href^="#"]')) alternarMenu(false);
+        });
+    }
+
     grupos.forEach(function (grupo) {
         var boton = grupo.querySelector('button');
         var temporizador = null;

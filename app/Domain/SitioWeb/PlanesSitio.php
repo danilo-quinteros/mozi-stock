@@ -9,11 +9,13 @@ use Illuminate\Support\Collection;
 /**
  * Planes que muestra el sitio público, leídos de la tabla planes para que el precio publicado sea
  * siempre el que cobra el sistema. Los importes se tratan como texto decimal (sin float).
+ *
+ * @phpstan-type PlanSitio array{codigo: string, nombre: string, siat: bool, ia: bool, precio: string, entero: string, centavos: string, sucursales: int|null, usuarios: int|null, precio_sucursal: string, precio_paquete: string, usuarios_paquete: int}
  */
 final class PlanesSitio
 {
     /**
-     * @return Collection<int, array{codigo: string, nombre: string, siat: bool, ia: bool, precio: string, entero: string, centavos: string, sucursales: int|null, usuarios: int|null, precio_sucursal: string, precio_paquete: string, usuarios_paquete: int}>
+     * @return Collection<int, PlanSitio>
      */
     public static function activos(): Collection
     {
