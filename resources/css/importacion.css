@@ -24,3 +24,37 @@
 .import-mensajes span+span{margin-top:4px}
 .import-decision{flex-wrap:wrap}
 @media(max-width:720px){.import-steps li{padding-right:10px}.import-decision .btn{flex:1 1 100%}.import-unidad-nueva{grid-template-columns:1fr}}
+/* Carga rápida de productos: tabla de casillas; en el celular cada fila es una tarjeta. */
+.carga-rapida-sucursal{max-width:340px;margin-bottom:14px}
+.carga-rapida-tabla table{min-width:640px}
+.carga-rapida-tabla td{padding:6px 6px;vertical-align:middle}
+.carga-rapida-tabla th{padding:9px 6px;white-space:nowrap}
+.carga-rapida-tabla .input{min-height:36px}
+.carga-rapida-tabla td:nth-child(2){min-width:220px}
+.carga-rapida-tabla td:nth-child(3),.carga-rapida-tabla td:nth-child(4){width:120px}
+.carga-rapida-tabla td:nth-child(5){width:170px}
+.carga-rapida-num{width:34px;color:var(--faint);font-size:11px;text-align:center;font-variant-numeric:tabular-nums}
+.carga-rapida-quitar{width:40px}
+.carga-rapida-error .input{border-color:var(--red)}
+.carga-rapida-error .carga-rapida-num{color:var(--red);font-weight:800}
+.carga-rapida-aviso .input,.carga-rapida-existente .input{border-color:var(--accent-border)}
+.carga-rapida-mensajes td{padding-top:0;border-top:0}
+.carga-rapida-mensajes .import-mensajes{max-width:none}
+.carga-rapida-mas{margin-top:10px}
+.carga-rapida .notice{margin-top:14px}
+@media(max-width:720px){
+.carga-rapida-tabla table{min-width:0}
+.carga-rapida-tabla thead{display:none}
+.carga-rapida-tabla tr[data-test]{display:grid;grid-template-columns:28px 1fr 1fr 36px;gap:6px;padding:10px 0;border-bottom:1px solid var(--border-soft)}
+.carga-rapida-tabla tr[data-test] td{padding:0;border:0;width:auto;min-width:0}
+.carga-rapida-tabla tr[data-test] td:nth-child(2){grid-column:2/4}
+.carga-rapida-tabla tr[data-test] td:nth-child(3){grid-column:2}
+.carga-rapida-tabla tr[data-test] td:nth-child(4){grid-column:3}
+.carga-rapida-tabla tr[data-test] td:nth-child(5){grid-column:2/4}
+.carga-rapida-tabla tr[data-test] td.carga-rapida-quitar{grid-column:4;grid-row:1}
+.carga-rapida-tabla tr[data-test] td.carga-rapida-num{grid-row:1;padding-top:10px}
+.carga-rapida-tabla tr[data-test] td[data-label]:not(.carga-rapida-num)::before{content:attr(data-label);display:block;margin:0 0 3px 2px;font-size:10px;font-weight:700;color:var(--faint)}
+.carga-rapida-tabla tr[data-test] td.carga-rapida-num{padding-top:24px}
+.carga-rapida-mensajes{display:block}
+.carga-rapida-mensajes td:first-child{display:none}
+}

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AgenteMoziController;
+use App\Http\Controllers\AyudaController;
 use App\Http\Controllers\CatalogoExternoFotoController;
 use App\Http\Controllers\ComprobanteCuentaController;
 use App\Http\Controllers\ComprobantePagoController;
@@ -38,6 +39,7 @@ use App\Livewire\Admin\Suscripciones;
 use App\Livewire\AgenteMozi\Panel as AgenteMoziPanel;
 use App\Livewire\Caja\Arqueo;
 use App\Livewire\Catalogo\AgruparModelo;
+use App\Livewire\Catalogo\CargaRapidaProductos;
 use App\Livewire\Catalogo\ImportarProductos;
 use App\Livewire\Catalogo\ModeloDetalle;
 use App\Livewire\Catalogo\ModeloFormulario;
@@ -106,6 +108,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('impersonar/{usuario}', [ImpersonacionController::class, 'iniciar'])->whereNumber('usuario')->name('impersonar');
     Route::get('catalogo-externo/productos/{productoExterno}/foto', CatalogoExternoFotoController::class)->name('catalogo-externo.foto');
 
+    // Centro de ayuda (manual de usuario): contenido estático, sin datos de la empresa. Los temas de funciones
+    // que la empresa no tiene responden 404 (App\Support\Ayuda\Manual).
+    Route::get('ayuda', [AyudaController::class, 'indice'])->name('ayuda');
+    Route::get('ayuda/{tema}', [AyudaController::class, 'tema'])->where('tema', '[a-z0-9-]+')->name('ayuda.tema');
+
     // Panel de empresa: el contexto tenant sale del usuario autenticado, nunca de la URL. Las rutas con
     // permiso:<clave> responden 403 sin el permiso (ESPECIFICACION_PERMISOS.md § 6.4); la capacidad va antes
     // (404). Las pantallas y acciones vuelven a autorizar con sus policies.
@@ -137,6 +144,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('productos/modelos/{modelo}/imagen', ModeloImagenController::class)->whereNumber('modelo')->name('productos.modelos.imagen');
         });
         Route::livewire('productos/importar', ImportarProductos::class)->middleware('permiso:productos.gestionar')->name('productos.importar');
+        Route::livewire('productos/carga-rapida', CargaRapidaProductos::class)->middleware('permiso:productos.gestionar')->name('productos.carga-rapida');
         Route::livewire('productos/{producto}/editar', ProductoFormulario::class)->middleware('permiso:productos.gestionar')->name('productos.editar');
         Route::get('productos/{producto}/imagen', ProductoImagenController::class)->name('productos.imagen');
 

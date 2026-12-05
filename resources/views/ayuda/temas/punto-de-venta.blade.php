@@ -1,0 +1,33 @@
+<p>El punto de venta (POS) está pensado para el mostrador: buscas o escaneas, cobras y sigues con el siguiente cliente, todo en una sola pantalla. Guarda y confirma la venta en un solo paso, con las mismas reglas de <x-ayuda.enlace tema="pedidos-y-ventas">Pedidos y ventas</x-ayuda.enlace>.</p>
+<p><x-ayuda.ruta :pasos="['Ventas y finanzas', 'Pedidos', 'Venta rápida']" /></p>
+<x-ayuda.captura id="pos" alt="Punto de venta con catálogo y venta actual" />
+
+<h2>Vender en el POS</h2>
+<x-ayuda.pasos>
+    <x-ayuda.paso titulo="Revisa tu caja">Arriba ves la <b>Caja de venta</b> y si está <b>abierta</b> o <b>cerrada</b>. Si está cerrada, pulsa <x-ayuda.ui>Abrir turno</x-ayuda.ui> e indica el fondo inicial (puede ser Bs 0,00). Tu carrito no se pierde.</x-ayuda.paso>
+    <x-ayuda.paso titulo="Agrega productos">Tócalos en el catálogo, búscalos por nombre o escanea el código de barras. Si escaneas el mismo producto otra vez, se suma una unidad. Las categorías de arriba filtran el catálogo.</x-ayuda.paso>
+    <x-ayuda.paso titulo="Ajusta cantidades y cliente">Con <x-ayuda.ui>+</x-ayuda.ui> y <x-ayuda.ui>−</x-ayuda.ui> cambias la cantidad. Busca al cliente por nombre o CI/NIT; si no lo eliges, la venta es a <b>Consumidor final</b>.</x-ayuda.paso>
+    <x-ayuda.paso titulo="Cobra">Elige el método de pago. En efectivo escribe el <b>Efectivo recibido</b> y el POS calcula el <b>Cambio</b>. Para fiar, activa <x-ayuda.ui>Venta a crédito</x-ayuda.ui> e indica la cuota inicial.</x-ayuda.paso>
+    <x-ayuda.paso titulo="Confirma">Pulsa <x-ayuda.ui>Confirmar venta</x-ayuda.ui> o <kbd>F4</kbd>. Se descuenta el stock y se registra solo lo cobrado. Puedes imprimir el ticket en rollo desde <b>Última venta</b>.</x-ayuda.paso>
+</x-ayuda.pasos>
+
+<h2>Atajos de teclado</h2>
+<div class="table-wrap">
+    <table>
+        <thead><tr><th>Tecla</th><th>Qué hace</th></tr></thead>
+        <tbody>
+            <tr><td><kbd>F2</kbd></td><td>Enfoca el buscador para escanear o escribir.</td></tr>
+            <tr><td><kbd>Enter</kbd></td><td>Agrega el producto escaneado o buscado.</td></tr>
+            <tr><td><kbd>F4</kbd></td><td>Confirma la venta, si está lista.</td></tr>
+            <tr><td><kbd>F8</kbd></td><td>Abre otra venta en una pestaña nueva; la actual queda en espera.</td></tr>
+            <tr><td><kbd>Esc</kbd></td><td>Limpia la búsqueda.</td></tr>
+        </tbody>
+    </table>
+</div>
+
+<h2>Varias ventas a la vez</h2>
+<p>Si un cliente se demora, abre otra venta sin perder la actual: aparecen como pestañas en <b>Ventas abiertas</b>. Cada una conserva sus productos hasta que la confirmes o la canceles.</p>
+<x-ayuda.nota tipo="consejo">Un lector de código de barras funciona como un teclado: no necesita configuración. Con el cursor en el buscador (<kbd>F2</kbd>), cada lectura agrega el producto.</x-ayuda.nota>
+
+<h2>Cerrar el turno desde el POS</h2>
+<p>Al terminar el día, toca el indicador de tu caja y elige <x-ayuda.ui>Cerrar turno</x-ayuda.ui>. Verás el fondo inicial, los cobros en efectivo y electrónicos y el <b>Efectivo esperado en caja</b>. Escribe lo que contaste y confirma. Más detalles en <x-ayuda.enlace tema="mi-caja">Mi caja y turnos</x-ayuda.enlace>.</p>

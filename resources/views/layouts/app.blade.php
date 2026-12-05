@@ -56,6 +56,7 @@
             <x-navigation />
         @endif
         <div class="sidebar-footer" x-data="{ profileOpen: false }">
+            <a class="nav-item ayuda-menu-enlace" href="{{ route('ayuda') }}" target="_blank" rel="noopener" title="{{ __('Centro de ayuda') }}" data-test="menu-ayuda"><span class="nav-symbol"><x-icon name="book" /></span><span class="nav-text">{{ __('Centro de ayuda') }}</span><span class="nav-short">{{ __('Ayuda') }}</span></a>
             <div class="profile-menu-container" @click.outside="profileOpen = false" @keydown.escape.stop="profileOpen = false">
                 <button type="button"
                         class="mini-profile"
@@ -98,6 +99,9 @@
                 <livewire:caja.control-caja-topbar />
             @endif
             <div class="top-group">
+                @php($temaAyuda = \App\Support\Ayuda\Manual::slugParaRuta($usuario, request()->route()?->getName(), request()->query('pestana')))
+                <a class="top-icon ayuda-boton" href="{{ $temaAyuda ? route('ayuda.tema', $temaAyuda) : route('ayuda') }}" target="_blank" rel="noopener"
+                    title="{{ __('Ayuda de esta pantalla') }}" aria-label="{{ __('Ayuda de esta pantalla (se abre en una pestaña nueva)') }}" data-test="boton-ayuda"><x-icon name="help" /><span>{{ __('Ayuda') }}</span></a>
                 <x-idioma-selector />
                 <button type="button" class="top-icon theme-toggle" data-theme-toggle data-label-light="{{ __('Modo claro') }}" data-label-dark="{{ __('Modo oscuro') }}" aria-label="{{ __('Cambiar modo claro u oscuro') }}"><x-icon name="sun" /><span>{{ __('Cambiar tema') }}</span></button>
                 <span class="user-avatar" aria-label="{{ $usuario->name }}">{{ $usuario->initials() }}</span>

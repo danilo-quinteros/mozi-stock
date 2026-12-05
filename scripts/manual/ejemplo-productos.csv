@@ -1,0 +1,9 @@
+Código,Producto,Categoría,Unidad,Precio venta,Precio mayorista,Stock
+TOR-001,Tornillo autorroscante 1/2" (caja 100),Tornillería,Caja,25.00,22.00,40
+TOR-002,Clavo de 2" (kg),Tornillería,Kilogramo,18.00,16.00,60
+PIN-001,Pintura látex blanca 1 gal,Pinturas,Unidad,95.00,88.00,15
+PIN-002,Rodillo de 9",Pinturas,Unidad,32.00,28.00,20
+HER-001,Martillo de carpintero 16 oz,Herramientas,Unidad,65.00,58.00,12
+HER-002,Cinta métrica 5 m,Herramientas,Unidad,28.00,24.00,25
+ELE-001,Foco LED 9 W,Electricidad,Unidad,15.00,12.50,80
+ELE-002,Cable 2.5 mm (metro),Electricidad,Metro,6.50,5.80,300

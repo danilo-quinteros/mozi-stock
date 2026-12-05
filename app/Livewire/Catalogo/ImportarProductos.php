@@ -3,6 +3,7 @@
 namespace App\Livewire\Catalogo;
 
 use App\Domain\Catalogo\Actions\ConfirmarImportacionProductos;
+use App\Domain\Catalogo\Actions\PrepararCargaRapida;
 use App\Domain\Catalogo\Actions\PrepararImportacionProductos;
 use App\Domain\Catalogo\Importacion\CamposImportacion;
 use App\Enums\Capacidad;
@@ -81,7 +82,8 @@ class ImportarProductos extends Component
 
         $importacion = $this->importacion();
 
-        if ($importacion === null || $importacion->estado === ImportacionProducto::CANCELADA) {
+        // Una carga rápida no se abre aquí: no tiene archivo ni columnas que asignar.
+        if ($importacion === null || $importacion->estado === ImportacionProducto::CANCELADA || PrepararCargaRapida::es($importacion)) {
             $this->importacionId = null;
 
             return;
@@ -266,7 +268,8 @@ class ImportarProductos extends Component
 
         if ($paso === 'archivo') {
             $datos['recientes'] = ImportacionProducto::query()->with('usuario:id,name')
-                ->where('estado', '!=', ImportacionProducto::CANCELADA)->latest('id')->limit(5)->get();
+                ->where('estado', '!=', ImportacionProducto::CANCELADA)->where('archivo_nombre', '!=', PrepararCargaRapida::NOMBRE)
+                ->latest('id')->limit(5)->get();
         }
 
         if ($paso === 'columnas') {

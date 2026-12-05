@@ -61,7 +61,7 @@ test('al registrar una empresa se crea «Casa Matriz» y su administrador ve la 
         ->assertSeeLivewire(Guia::class)
         ->assertSee('1 de 4 completados')
         ->assertDontSee('Configura tu sucursal')
-        ->assertSee(route('productos.crear'))
+        ->assertSee(route('productos.carga-rapida'))
         ->assertDontSee('Configuración de facturación SIAT');
 });
 
@@ -241,7 +241,7 @@ test('con SIAT, si solo falta su configuración el Inicio muestra el panel y la 
         ->assertSee('4 de 5 completados')
         ->assertSee('Configuración de facturación SIAT')
         ->assertSeeHtmlInOrder(['data-test="guia-resumida"', 'inicio-kpis'])
-        ->assertDontSee(route('productos.crear'));
+        ->assertDontSee(route('productos.carga-rapida'));
 
     // La guía sigue pendiente: SIAT no se da por hecho.
     expect($empresa->fresh()->guia_completada_en)->toBeNull();

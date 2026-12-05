@@ -1,0 +1,185 @@
+/* MoziStock · Centro de ayuda (manual de usuario). A propósito no usa el marco del sistema: barra propia con fondo
+   naranja suave, índice de texto, columna de lectura y capturas dentro de un marco de ventana, para que el cliente
+   no confunda el manual con la aplicación. Reusa los tokens de color y los componentes notice, btn, input y table. */
+
+html[data-theme="dark"] body.ayuda{--ayuda-fondo:#1a1815;--ayuda-barra:#2a2017}
+html[data-theme="light"] body.ayuda{--ayuda-fondo:#fdfbf7;--ayuda-barra:#fff1e1}
+body.ayuda{background:var(--ayuda-fondo)}
+
+/* Barra superior del manual */
+.ayuda-barra{position:sticky;top:0;z-index:40;height:66px;display:flex;align-items:center;gap:18px;padding:0 clamp(14px,2.4vw,32px);background:var(--ayuda-barra);border-bottom:2px solid var(--brand)}
+.ayuda-barra-menu{display:none}
+.ayuda-marca{display:flex;align-items:center;gap:11px;width:226px;flex-shrink:0;text-decoration:none;color:inherit}
+.ayuda-marca-icono{width:37px;height:37px;display:grid;place-items:center;border-radius:11px;background:var(--brand);color:#fff}
+.ayuda-marca-texto b{display:block;color:var(--text-strong);font-size:15px;font-weight:780;letter-spacing:-.02em}
+.ayuda-marca-texto small{display:block;color:var(--muted);font-size:11px;margin-top:1px}
+.ayuda-barra-buscar,.ayuda-buscar-grande{position:relative;display:block}
+.ayuda-barra-buscar{flex:1;max-width:520px}
+.ayuda-barra-buscar .ico,.ayuda-buscar-grande .ico{position:absolute;top:50%;transform:translateY(-50%);color:var(--faint);pointer-events:none}
+.ayuda-barra-buscar .ico{left:12px}
+.ayuda-barra-buscar .input{width:100%;min-height:38px;padding-left:36px;font-size:13px;border-radius:10px}
+.ayuda-barra-acciones{margin-left:auto;display:flex;align-items:center;gap:9px}
+.ayuda-volver{white-space:nowrap}
+
+/* Índice de temas */
+.ayuda-marco{display:grid;grid-template-columns:262px minmax(0,1fr);max-width:1500px;margin:0 auto}
+.ayuda-velo{display:none}
+.ayuda-indice{position:sticky;top:68px;align-self:start;height:calc(100vh - 68px);overflow-y:auto;padding:24px 16px 48px 22px;border-right:1px solid var(--border-soft)}
+.ayuda-indice-inicio{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:9px;color:var(--text-strong);font-size:13px;font-weight:680;text-decoration:none}
+.ayuda-indice-inicio:hover{background:var(--panel-soft)}
+.ayuda-indice-inicio.activo{color:var(--brand-bright);background:var(--accent-soft)}
+.ayuda-indice-grupo{margin-top:20px}
+.ayuda-indice-grupo h2{display:flex;align-items:center;gap:7px;margin:0 0 7px;padding:0 12px;color:var(--faint);font-size:10.5px;font-weight:760;letter-spacing:.12em;text-transform:uppercase}
+.ayuda-indice ul{list-style:none;margin:0 0 0 12px;padding:0}
+.ayuda-indice li a{display:block;padding:6px 10px 6px 13px;border-left:2px solid var(--border-soft);color:var(--muted);font-size:13px;line-height:1.4;text-decoration:none;transition:color .15s,border-color .15s}
+.ayuda-indice li a:hover{color:var(--text-strong);border-left-color:var(--faint)}
+.ayuda-indice li a.activo{color:var(--brand-bright);border-left-color:var(--brand);background:var(--accent-soft);font-weight:680}
+.ayuda-sin-resultados{margin:16px 12px;color:var(--faint);font-size:12px;line-height:1.5}
+.ayuda-principal{min-width:0;padding:38px clamp(20px,3.6vw,58px) 96px}
+
+/* Enlaces al manual desde el sistema: «Ayuda» en la barra superior y «Centro de ayuda» en el menú */
+.ayuda-boton{display:flex;align-items:center;gap:7px;width:auto;padding:0 11px;color:var(--muted);text-decoration:none}
+.ayuda-boton span{font-size:12px;font-weight:600}
+.ayuda-boton:hover{color:var(--brand-bright)}
+.ayuda-menu-enlace{min-height:38px;padding:8px 12px;margin-bottom:10px;text-decoration:none}
+@media(max-width:760px){.ayuda-boton{padding:0;width:36px;display:grid;place-items:center}.ayuda-boton span{display:none}}
+
+/* Portada */
+.ayuda-portada{max-width:760px;margin:0 auto 30px;text-align:center}
+.ayuda-buscar-grande{max-width:600px;margin:24px auto 0}
+.ayuda-buscar-grande .ico{left:17px}
+.ayuda-buscar-grande .input{width:100%;min-height:52px;padding-left:46px;font-size:15px;border-radius:14px}
+.ayuda-destacados{max-width:1100px;margin:0 auto 34px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.ayuda-tarjeta{display:grid;align-content:start;gap:8px;padding:18px 20px;border:1px solid var(--border);border-radius:14px;background:var(--panel);text-decoration:none;color:inherit;transition:border-color .2s}
+.ayuda-tarjeta:hover{border-color:var(--accent-border)}
+.ayuda-tarjeta-icono{width:34px;height:34px;display:grid;place-items:center;border-radius:9px;background:var(--accent-soft);color:var(--brand-bright)}
+.ayuda-tarjeta b{color:var(--text-strong);font-size:14px}
+.ayuda-tarjeta>span:last-child{color:var(--muted);font-size:12.5px;line-height:1.55}
+.ayuda-modulos{max-width:1100px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:30px 34px;align-items:start}
+.ayuda-modulo h2{display:flex;align-items:center;gap:8px;margin:0 0 4px;padding-bottom:9px;border-bottom:1px solid var(--border);color:var(--text-strong);font-size:14px;font-weight:760}
+.ayuda-modulo h2 .ico{color:var(--brand-bright)}
+.ayuda-modulo ul{list-style:none;margin:0;padding:0}
+.ayuda-modulo a{display:grid;gap:2px;padding:9px 0;text-decoration:none;color:inherit}
+.ayuda-modulo a b{color:var(--text-strong);font-size:13px;transition:color .15s}
+.ayuda-modulo a:hover b{color:var(--brand-bright)}
+.ayuda-modulo a span{color:var(--muted);font-size:12px;line-height:1.5}
+
+/* Encabezado de tema y «En esta página» */
+.ayuda-portada h1,.ayuda-encabezado h1{font-size:clamp(26px,2.4vw,34px);letter-spacing:-.035em;font-weight:780}
+.ayuda-resumen{margin:10px 0 0;color:var(--muted);font-size:14.5px;line-height:1.6}
+.ayuda-tema{display:grid;grid-template-columns:minmax(0,780px) 210px;gap:52px;justify-content:center}
+.ayuda-encabezado{padding-bottom:24px;margin-bottom:6px;border-bottom:1px solid var(--border-soft)}
+.ayuda-encabezado-grupo{margin-bottom:8px;color:var(--brand-bright);font-size:12px;font-weight:720}
+.ayuda-abrir{margin-top:18px}
+.ayuda-en-pagina-fijo{position:sticky;top:104px}
+.ayuda-en-pagina h2{margin:0 0 10px;color:var(--faint);font-size:10.5px;font-weight:760;letter-spacing:.12em;text-transform:uppercase}
+.ayuda-en-pagina ul{list-style:none;margin:0;padding:0;border-left:1px solid var(--border)}
+.ayuda-en-pagina a{display:block;margin-left:-1px;padding:5px 0 5px 13px;border-left:2px solid transparent;color:var(--muted);font-size:12px;line-height:1.45;text-decoration:none}
+.ayuda-en-pagina a:hover{color:var(--text-strong)}
+.ayuda-en-pagina a.activo{color:var(--brand-bright);border-left-color:var(--brand)}
+
+/* Artículo */
+.ayuda-cuerpo{color:var(--text);font-size:14px;line-height:1.75}
+.ayuda-cuerpo>*+*{margin-top:16px}
+.ayuda-cuerpo h2{margin:38px 0 6px;color:var(--text-strong);font-size:20px;font-weight:780;letter-spacing:-.03em;scroll-margin-top:90px}
+.ayuda-cuerpo h3{margin:26px 0 4px;color:var(--text-strong);font-size:15px;font-weight:740}
+.ayuda-cuerpo p{margin-bottom:0}
+.ayuda-cuerpo ul:not([class]),.ayuda-cuerpo ol:not([class]){padding-left:22px}
+.ayuda-cuerpo li+li{margin-top:6px}
+.ayuda-cuerpo strong,.ayuda-cuerpo b{color:var(--text-strong)}
+.ayuda-cuerpo kbd{display:inline-block;min-width:24px;padding:1px 7px;border:1px solid var(--border);border-bottom-width:2px;border-radius:7px;background:var(--panel-elevated);color:var(--text-strong);font:650 12px/1.6 var(--font-mono,monospace);text-align:center}
+.ayuda-cuerpo .table-wrap table{min-width:0}
+.ayuda-cuerpo td,.ayuda-cuerpo th{font-size:13px;vertical-align:top}
+.ayuda-cuerpo th{font-size:10.5px}
+.ayuda-ui{display:inline;padding:1px 7px;border:1px solid var(--accent-border);border-radius:7px;background:var(--accent-soft);color:var(--brand-bright);font-size:.92em;font-weight:680;white-space:nowrap}
+.ayuda-ruta{display:inline-flex;align-items:center;flex-wrap:wrap;gap:5px;padding:3px 10px;border:1px solid var(--border);border-radius:999px;background:var(--panel-soft);font-size:12px;font-weight:650;color:var(--text-strong);vertical-align:middle}
+.ayuda-ruta-flecha{transform:rotate(-90deg);color:var(--faint);width:12px;height:12px}
+.ayuda-enlace{font-weight:650}
+
+/* Pasos numerados */
+.ayuda-pasos{list-style:none;counter-reset:paso;margin:18px 0 0;padding:0;display:grid;gap:14px}
+.ayuda-pasos>li{counter-increment:paso;position:relative;padding-left:46px;min-height:32px}
+.ayuda-pasos>li:before{content:counter(paso);position:absolute;left:0;top:-1px;width:31px;height:31px;display:grid;place-items:center;border-radius:10px;background:var(--accent-soft);border:1px solid var(--accent-border);color:var(--brand-bright);font-weight:800;font-size:13px}
+.ayuda-pasos>li:not(:last-child):after{content:"";position:absolute;left:15px;top:36px;bottom:-12px;width:1px;background:var(--border)}
+.ayuda-paso-titulo{display:block;color:var(--text-strong);margin-bottom:2px}
+.ayuda-pasos .ayuda-captura{margin-top:12px}
+
+/* Notas */
+.ayuda-nota{margin-top:18px}
+.ayuda-nota b{font-size:13px}
+.ayuda-nota-texto{color:var(--muted);font-size:13px;line-height:1.65}
+.ayuda-nota-texto>*+*{margin-top:8px}
+.ayuda-nota-texto b,.ayuda-nota-texto p{display:revert;margin-bottom:0;font-size:inherit}
+.ayuda-nota-importante{border-color:var(--accent-border);background:var(--accent-soft)}
+.ayuda-nota-importante .ayuda-nota-texto{color:var(--text)}
+.ayuda-nota-consejo .ico{color:var(--green)}
+
+/* Capturas */
+.ayuda-captura{margin:18px 0 0}
+.ayuda-captura-marco{position:relative;display:block;width:fit-content;max-width:100%;margin-inline:auto;padding:0;border:1px solid var(--border);border-radius:12px;overflow:hidden;background:var(--panel);cursor:zoom-in;box-shadow:var(--shadow);text-align:left}
+.ayuda-ventana{display:flex;align-items:center;gap:10px;padding:7px 12px;border-bottom:1px solid var(--border);background:var(--panel-elevated);font-size:11px}
+.ayuda-ventana-puntos{display:flex;gap:5px;flex-shrink:0}
+.ayuda-ventana-puntos i{width:9px;height:9px;border-radius:50%;background:var(--border)}
+.ayuda-ventana-titulo{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--faint)}
+.ayuda-ventana-etiqueta{flex-shrink:0;padding:2px 9px;border-radius:999px;background:var(--accent-soft);color:var(--brand-bright);font-size:10.5px;font-weight:720}
+.ayuda-captura-marco img{display:block;width:auto;max-width:100%;height:auto;max-height:78vh}
+.ayuda-captura-zoom{position:absolute;right:10px;bottom:10px;width:30px;height:30px;display:grid;place-items:center;border-radius:9px;background:var(--panel-elevated);border:1px solid var(--border);color:var(--muted);opacity:0;transition:opacity .2s}
+.ayuda-captura-marco:hover .ayuda-captura-zoom,.ayuda-captura-marco:focus-visible .ayuda-captura-zoom{opacity:1}
+.ayuda-captura figcaption{margin-top:8px;color:var(--faint);font-size:12px;text-align:center}
+html[data-theme="dark"] .solo-claro,html[data-theme="light"] .solo-oscuro{display:none!important}
+.ayuda-captura-pendiente>div{display:grid;justify-items:center;gap:6px;padding:34px 16px;border:1px dashed var(--border);border-radius:14px;color:var(--faint);font-size:12px}
+.ayuda-captura-pendiente code{color:var(--brand-bright)}
+.ayuda-lightbox{position:fixed;inset:0;z-index:120;display:grid;place-items:center;padding:28px;background:var(--veil);backdrop-filter:blur(3px);cursor:zoom-out}
+.ayuda-lightbox img{max-width:min(1500px,100%);max-height:calc(100vh - 56px);border-radius:12px;border:1px solid var(--border);box-shadow:0 24px 60px rgba(0,0,0,.35)}
+.ayuda-lightbox-cerrar{position:fixed;top:16px;right:16px}
+
+/* Video (fase 2) */
+.ayuda-video{margin:18px 0 0}
+.ayuda-video-marco{position:relative;aspect-ratio:16/9;border:1px solid var(--border);border-radius:14px;overflow:hidden;background:#000}
+.ayuda-video-marco iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.ayuda-video figcaption{margin-top:8px;color:var(--faint);font-size:12px;text-align:center}
+
+/* Preguntas frecuentes */
+.ayuda-pregunta{border:1px solid var(--border);border-radius:13px;background:var(--panel);overflow:hidden}
+.ayuda-pregunta+.ayuda-pregunta{margin-top:8px}
+.ayuda-pregunta summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;cursor:pointer;list-style:none;color:var(--text-strong);font-weight:680;font-size:13.5px}
+.ayuda-pregunta summary::-webkit-details-marker{display:none}
+.ayuda-pregunta summary .ico{transition:transform .2s;color:var(--faint);flex-shrink:0}
+.ayuda-pregunta[open] summary .ico{transform:rotate(180deg)}
+.ayuda-pregunta>div{padding:0 16px 15px;color:var(--muted);font-size:13px;line-height:1.7}
+
+/* Anterior / siguiente */
+.ayuda-paginas{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:48px;padding-top:22px;border-top:1px solid var(--border-soft)}
+.ayuda-paginas a{display:grid;gap:6px;padding:15px 17px;border:1px solid var(--border);border-radius:13px;background:var(--panel);text-decoration:none;color:inherit;transition:border-color .2s}
+.ayuda-paginas a:hover{border-color:var(--accent-border)}
+.ayuda-paginas small{display:flex;align-items:center;gap:6px;color:var(--faint);font-size:11px;font-weight:650}
+.ayuda-paginas b{color:var(--text-strong);font-size:13.5px}
+.ayuda-siguiente{text-align:right}
+.ayuda-siguiente small{justify-content:flex-end}
+
+@media(max-width:1200px){.ayuda-tema{grid-template-columns:minmax(0,820px)}.ayuda-en-pagina{display:none}}
+@media(max-width:1000px){.ayuda-destacados{grid-template-columns:1fr}}
+@media(max-width:900px){
+    .ayuda-barra-menu{display:grid}
+    .ayuda-marca{width:auto}
+    .ayuda-marca-texto small{display:none}
+    .ayuda-marco{grid-template-columns:minmax(0,1fr)}
+    .ayuda-indice{position:fixed;top:68px;left:0;bottom:0;z-index:35;width:min(310px,86vw);height:auto;background:var(--panel);transform:translateX(-105%);transition:transform .25s var(--ease)}
+    .ayuda-indice.abierto{transform:none}
+    .ayuda-velo{display:block;position:fixed;inset:68px 0 0;z-index:30;background:var(--veil)}
+}
+@media(max-width:640px){
+    .ayuda-barra{gap:9px}
+    .ayuda-marca-texto,.ayuda-volver span,.ayuda-barra .theme-toggle{display:none}
+    .ayuda-principal{padding-top:26px}
+}
+@media(max-width:760px){
+    .ayuda-cuerpo{font-size:13.5px}
+    .ayuda-pasos>li{padding-left:40px}
+    .ayuda-paginas{grid-template-columns:1fr}
+    .ayuda-lightbox{padding:10px}
+}
+@media print{
+    .ayuda-barra,.ayuda-indice,.ayuda-en-pagina,.ayuda-paginas,.ayuda-abrir,.skip-link{display:none!important}
+    .ayuda-marco,.ayuda-tema{display:block}
+}

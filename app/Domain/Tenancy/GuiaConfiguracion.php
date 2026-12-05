@@ -57,8 +57,9 @@ final class GuiaConfiguracion
             self::paso('empresa', __('Datos de tu empresa'), __('Nombre y teléfono del negocio'), 'building', __('Completar'),
                 null, filled($empresa->nombre) && filled($empresa->telefono)),
             // Sin paso de sucursal: al registrarse la empresa ya tiene «Casa Matriz» con su caja (decisión del propietario, 09/11/2026).
-            self::paso('productos', __('Agrega tus primeros productos'), __('Registra artículos y precios'), 'box', __('Comenzar'),
-                route('productos.crear'), Producto::query()->where('empresa_id', $id)->exists()),
+            // Carga rápida: nombre, precio y stock de muchos productos en una pantalla, para vender el mismo día.
+            self::paso('productos', __('Agrega tus primeros productos'), __('Nombre, precio y stock en una sola pantalla'), 'box', __('Comenzar'),
+                route('productos.carga-rapida'), Producto::query()->where('empresa_id', $id)->exists()),
             self::paso('inventario', __('Carga tu inventario inicial'), __('Registra una compra o una entrada de stock por sucursal'), 'truck', __('Comenzar'),
                 route('inventario.ajuste'), MovimientoStock::query()->where('empresa_id', $id)->where('cantidad', '>', 0)->exists()),
         ];

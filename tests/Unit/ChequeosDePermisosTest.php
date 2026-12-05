@@ -54,6 +54,7 @@ test('esAdministrador() solo queda en funciones exclusivas del administrador', f
         'app/Policies/UserPolicy.php', // usuarios y permisos extra
         'app/Providers/AppServiceProvider.php', // impersonar y ofrecer Agente Mozi del plan
         'app/Providers/SiatServiceProvider.php', // facturación electrónica
+        'app/Support/Ayuda/Manual.php', // «Abrir esta pantalla» no enlaza pantallas exclusivas del administrador
         'resources/views/components/empresa-nav.blade.php', // pestañas Empresa, Mi suscripción y Facturación
         'resources/views/components/navigation.blade.php', // menú: Usuarios, Sucursales y configuración
     ];

@@ -15,6 +15,7 @@
                     </button>
                 @endif
                 <a class="btn ghost" href="{{ route('productos.importar') }}"><x-icon name="upload" /> {{ __('Importar') }}</a>
+                <a class="btn ghost" href="{{ route('productos.carga-rapida') }}" data-test="boton-carga-rapida"><x-icon name="table" /> {{ __('Carga rápida') }}</a>
                 <a class="btn primary" href="{{ route('productos.crear') }}"><x-icon name="plus" /> {{ __('Nuevo producto') }}</a>
             </div>
         @endif
@@ -159,7 +160,18 @@
                                             </div>
                                         </div>
                                     @else
-                                        <div class="empty">{{ $buscar !== '' || $categoria !== '' || $filtroStock !== '' || $precio !== '' || $tipo !== '' ? __('No hay productos que coincidan con el filtro.') : __('Aún no hay productos registrados.') }}</div>
+                                        @if ($buscar === '' && $categoria === '' && $filtroStock === '' && $precio === '' && $tipo === '' && $administra)
+                                            {{-- Catálogo vacío: el camino más corto para vender hoy es la carga rápida. --}}
+                                            <div class="empty" data-test="productos-vacio">
+                                                <p>{{ __('Aún no hay productos registrados. Escribe tu lista con nombre, precio y stock en una sola pantalla.') }}</p>
+                                                <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px">
+                                                    <a class="btn primary" href="{{ route('productos.carga-rapida') }}"><x-icon name="table" /> {{ __('Carga rápida') }}</a>
+                                                    <a class="btn ghost" href="{{ route('productos.importar') }}"><x-icon name="upload" /> {{ __('Tengo un Excel') }}</a>
+                                                </div>
+                                            </div>
+                                        @else
+                                            <div class="empty">{{ $buscar !== '' || $categoria !== '' || $filtroStock !== '' || $precio !== '' || $tipo !== '' ? __('No hay productos que coincidan con el filtro.') : __('Aún no hay productos registrados.') }}</div>
+                                        @endif
                                     @endif
                                 </td>
                             </tr>

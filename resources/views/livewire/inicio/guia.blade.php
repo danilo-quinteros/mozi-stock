@@ -70,6 +70,7 @@
 
             <div class="guia-pie">
                 <p><x-icon name="info" size="sm" /> {{ __('Los pasos se marcan como completados cuando guardas los datos reales en MoziStock. Esta guía desaparece al terminar.') }}</p>
+                <a class="btn soft" href="{{ route('ayuda.tema', 'primeros-pasos') }}" target="_blank" rel="noopener" data-test="guia-ayuda"><x-icon name="book" size="sm" /> {{ __('¿Primera vez? Mira los primeros pasos') }}</a>
                 @if ($siat)
                     <button type="button" class="btn primary" x-on:click="verSiat()">{{ __('Configurar SIAT') }} <x-icon name="arrow" size="sm" /></button>
                 @endif
