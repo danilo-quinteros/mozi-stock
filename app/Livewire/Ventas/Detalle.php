@@ -6,6 +6,7 @@ use App\Domain\Creditos\Consultas\HistorialPagos;
 use App\Enums\Capacidad;
 use App\Enums\EstadoFactura;
 use App\Livewire\Concerns\MuestraAvisos;
+use App\Livewire\ListasCompartidas\Concerns\ComparteLista;
 use App\Models\DevolucionItem;
 use App\Models\EventoEntrega;
 use App\Models\SiatFactura;
@@ -23,7 +24,7 @@ use Livewire\Component;
  */
 class Detalle extends Component
 {
-    use MuestraAvisos;
+    use ComparteLista, MuestraAvisos;
 
     #[Locked]
     public int $ventaId;

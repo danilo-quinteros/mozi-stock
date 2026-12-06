@@ -6,7 +6,7 @@
             <p class="lead">{{ __('Control de acceso exclusivamente manual.') }}</p>
         </div>
         <div class="page-actions">
-            <button class="btn ghost" type="button" wire:click="descargarCatalogoCyclone" wire:loading.attr="disabled" title="{{ __('Descargar catálogo central desde la API de Cyclone') }}">
+            <button class="btn ghost" type="button" wire:click="descargarCatalogoCyclone" wire:loading.attr="disabled" title="{{ $empresaCyclone === null ? __('Descargar catálogo central desde la API de Cyclone') : __('Actualizar el catálogo central desde los productos de Cyclone en MoziStock') }}">
                 <x-icon name="history" /> {{ __('Descargar catálogo Cyclone') }}
             </button>
             <a class="btn ghost" href="{{ route('admin.migracion-cyclone') }}" wire:navigate title="{{ __('Subir el respaldo del sistema anterior de Cyclone a una empresa nueva') }}">
@@ -52,6 +52,13 @@
                             </span></td>
                             <td>
                                 @php($esCyclone = isset($revendedorasCyclone[$empresa->id]))
+                                @if ($empresaCyclone === $empresa->id)
+                                    {{-- La empresa que ES Cyclone no puede ser su revendedora: sin interruptor. --}}
+                                    <span class="row" style="gap:8px;flex-wrap:nowrap">
+                                        <span class="badge success">{{ __('Es Cyclone') }}</span>
+                                        <button class="btn sm ghost" type="button" wire:click="$dispatch('marcar-cyclone', { empresa: {{ $empresa->id }} })">{{ __('Desmarcar') }}</button>
+                                    </span>
+                                @else
                                 <span class="row" style="gap:8px;flex-wrap:nowrap">
                                     <button type="button" class="switch" role="switch" aria-checked="{{ $esCyclone ? 'true' : 'false' }}"
                                         aria-label="{{ __('Vincular o desvincular a :nombre como revendedora de Cyclone', ['nombre' => $empresa->nombre]) }}" wire:click="confirmarCyclone({{ $empresa->id }})"></button>
@@ -59,8 +66,12 @@
                                         <button class="btn sm ghost" type="button" wire:click="sincronizarCyclone({{ $empresa->id }})" title="{{ __('Sincronizar productos ahora') }}">
                                             <x-icon name="history" size="sm" />
                                         </button>
+                                    @elseif ($empresaCyclone === null && $empresa->activa)
+                                        <button class="btn sm ghost" type="button" wire:click="$dispatch('marcar-cyclone', { empresa: {{ $empresa->id }} })"
+                                            title="{{ __('Esta empresa es Cyclone: el catálogo de las distribuidoras saldrá de sus productos') }}">{{ __('Marcar como Cyclone') }}</button>
                                     @endif
                                 </span>
+                                @endif
                             </td>
                             <td><span class="row" style="gap:6px;flex-wrap:nowrap">
                                 <button class="btn sm ghost" type="button" wire:click="editar({{ $empresa->id }})"><x-icon name="edit" size="sm" /> {{ __('Editar') }}</button>
@@ -217,6 +228,8 @@
             </div>
         </x-modal>
     @endif
+
+    <livewire:admin.marcar-empresa-proveedora />
 
     <x-aviso :mensaje="$aviso" :numero="$avisoNumero" />
 </div>

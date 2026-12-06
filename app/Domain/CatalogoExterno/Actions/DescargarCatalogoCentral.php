@@ -4,6 +4,7 @@ namespace App\Domain\CatalogoExterno\Actions;
 
 use App\Domain\CatalogoExterno\Contratos\FuenteCatalogoExterno;
 use App\Domain\CatalogoExterno\Fuentes\CycloneFuente;
+use App\Domain\CatalogoExterno\Fuentes\MoziStockFuente;
 use App\Domain\CatalogoExterno\InterpretePresentacion;
 use App\Models\CatalogoExternoProducto;
 use App\Models\ProveedorExterno;
@@ -170,8 +171,17 @@ final class DescargarCatalogoCentral
 
     private function resolverFuente(ProveedorExterno $proveedor): FuenteCatalogoExterno
     {
-        return match ($proveedor->driver) {
-            'cyclone' => app(CycloneFuente::class),
+        return self::fuentePara($proveedor);
+    }
+
+    /**
+     * Fuente según el driver del proveedor. También la usan las descargas de foto bajo demanda, para que una foto
+     * «mozistock://» no se pida a la API.
+     */
+    public static function fuentePara(?ProveedorExterno $proveedor): FuenteCatalogoExterno
+    {
+        return match ($proveedor?->driver) {
+            'mozistock' => app(MoziStockFuente::class),
             default => app(CycloneFuente::class),
         };
     }

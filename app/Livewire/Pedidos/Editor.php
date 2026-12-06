@@ -18,6 +18,8 @@ use App\Livewire\Concerns\CapturaProductos;
 use App\Livewire\Concerns\EligeCaja;
 use App\Livewire\Concerns\EligeCliente;
 use App\Livewire\Concerns\MuestraAvisos;
+use App\Livewire\ListasCompartidas\Concerns\ComparteLista;
+use App\Livewire\ListasCompartidas\Concerns\RecibeListaCompartida;
 use App\Models\Cliente;
 use App\Models\Pedido;
 use App\Models\Sucursal;
@@ -38,7 +40,7 @@ use Livewire\Component;
  */
 class Editor extends Component
 {
-    use CapturaFactura, CapturaProductos, EligeCaja, EligeCliente, MuestraAvisos;
+    use CapturaFactura, CapturaProductos, ComparteLista, EligeCaja, EligeCliente, MuestraAvisos, RecibeListaCompartida;
 
     protected function admiteSinControlDeStock(): bool
     {

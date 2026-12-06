@@ -6,6 +6,7 @@ use App\Domain\CatalogoExterno\Actions\DescargarCatalogoCentral;
 use App\Domain\CatalogoExterno\Actions\SincronizarEmpresa;
 use App\Domain\CatalogoExterno\Actions\VincularEmpresaProveedor;
 use App\Domain\Facturacion\Actions\CambiarFacturacionEmpresa;
+use App\Domain\ListasCompartidas\SocioCyclone;
 use App\Domain\Suscripciones\Actions\ConfigurarSuscripcion;
 use App\Domain\Tenancy\Actions\ActualizarEmpresa;
 use App\Domain\Tenancy\Actions\CambiarAccesoEmpresa;
@@ -29,6 +30,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -357,6 +359,10 @@ class Empresas extends Component
         }
     }
 
+    /** La ventana «Marcar como Cyclone» cambió la empresa marcada: se vuelve a pintar la tabla. */
+    #[On('proveedora-cambiada')]
+    public function proveedoraCambiada(): void {}
+
     /**
      * Corregir a mano un vencimiento ya configurado exige un motivo (queda en la auditoría).
      */
@@ -399,6 +405,7 @@ class Empresas extends Component
             'confirmandoSiat' => $this->confirmandoSiatId === null ? null : Empresa::query()->find($this->confirmandoSiatId),
             'confirmandoCyclone' => $this->confirmandoCycloneId === null ? null : Empresa::query()->find($this->confirmandoCycloneId),
             'revendedorasCyclone' => $revendedorasCyclone,
+            'empresaCyclone' => SocioCyclone::empresaId(),
             'planes' => Plan::query()->where('activo', true)->orderBy('orden')->get(),
             'rubros' => Rubro::cases(),
         ]);

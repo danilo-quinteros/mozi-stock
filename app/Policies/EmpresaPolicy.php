@@ -45,6 +45,15 @@ class EmpresaPolicy
     }
 
     /**
+     * Marcar la empresa que es el proveedor externo (Cyclone) cambia el catálogo de todas sus distribuidoras:
+     * solo el superadministrador (ESPECIFICACION_LISTAS_COMPARTIDAS.md § 4.1).
+     */
+    public function marcarComoProveedora(User $user, Empresa $empresa): bool
+    {
+        return $user->esSuperadmin();
+    }
+
+    /**
      * Migrar los datos de un sistema anterior (respaldo de Cyclone) a una empresa: solo el superadministrador.
      */
     public function migrarDatos(User $user): bool

@@ -11,6 +11,8 @@ use App\Livewire\Concerns\CapturaProductos;
 use App\Livewire\Concerns\CreaProveedorRapido;
 use App\Livewire\Concerns\EligeCaja;
 use App\Livewire\Concerns\MuestraAvisos;
+use App\Livewire\ListasCompartidas\Concerns\ComparteLista;
+use App\Livewire\ListasCompartidas\Concerns\RecibeListaCompartida;
 use App\Models\Compra;
 use App\Models\Producto;
 use App\Models\Proveedor;
@@ -35,7 +37,7 @@ use Livewire\Component;
 #[Title('Nueva compra')]
 class NuevaCompra extends Component
 {
-    use CapturaProductos, CreaProveedorRapido, EligeCaja, MuestraAvisos;
+    use CapturaProductos, ComparteLista, CreaProveedorRapido, EligeCaja, MuestraAvisos, RecibeListaCompartida;
 
     public ?string $proveedor_id = null;
 

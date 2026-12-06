@@ -14,7 +14,9 @@
                 <p class="lead">{{ __('Selecciona el proveedor, añade productos y confirma la compra.') }}</p>
             @endif
         </div>
+        @include('livewire.listas-compartidas.botones')
     </div>
+    @include('livewire.listas-compartidas.ventanas')
 
     @if ($sucursales->isEmpty())
         <div class="notice" style="margin-bottom:17px"><x-icon name="info" /><div><b>{{ __('Primero registra una sucursal') }}</b><p>{{ __('El stock comprado siempre ingresa a una sucursal.') }} <a class="link" href="{{ route('sucursales.index') }}">{{ __('Ir a Sucursales') }} <x-icon name="arrow" size="sm" /></a></p></div></div>

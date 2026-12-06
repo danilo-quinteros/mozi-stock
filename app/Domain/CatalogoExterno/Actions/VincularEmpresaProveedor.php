@@ -6,9 +6,11 @@ use App\Domain\Auditoria\Auditor;
 use App\Models\Empresa;
 use App\Models\EmpresaProveedorExterno;
 use App\Models\ProveedorExterno;
+use App\Models\ProveedorExternoEmpresa;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 
 final class VincularEmpresaProveedor
 {
@@ -20,6 +22,11 @@ final class VincularEmpresaProveedor
     public function ejecutar(User $actor, Empresa $empresa, ProveedorExterno $proveedor, bool $activo): EmpresaProveedorExterno
     {
         Gate::forUser($actor)->authorize('cambiarAcceso', $empresa);
+
+        // La empresa que ES el proveedor (marcada en Superadmin) no puede ser a la vez su distribuidora.
+        if ($activo && ProveedorExternoEmpresa::query()->where('empresa_id', $empresa->id)->exists()) {
+            throw ValidationException::withMessages(['empresa' => __('Esta empresa está marcada como :proveedor y no puede ser su distribuidora.', ['proveedor' => $proveedor->nombre])]);
+        }
 
         return DB::transaction(function () use ($actor, $empresa, $proveedor, $activo) {
             $vinculo = EmpresaProveedorExterno::withoutGlobalScopes()

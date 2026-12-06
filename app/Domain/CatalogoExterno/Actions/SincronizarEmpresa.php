@@ -370,7 +370,7 @@ final class SincronizarEmpresa
 
         // 2. Si no estaba cacheada pero hay URL remota, descargarla y cachearla bajo demanda
         if (filled($ext->foto_url)) {
-            $fuente = app(CycloneFuente::class);
+            $fuente = DescargarCatalogoCentral::fuentePara($ext->proveedor);
             $contenido = $fuente->descargarImagen($ext->foto_url, CycloneFuente::tokenParaFoto($ext->proveedor, $ext->foto_url, $token));
 
             if ($contenido !== null) {

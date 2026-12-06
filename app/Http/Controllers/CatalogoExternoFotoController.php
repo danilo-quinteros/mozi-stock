@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Domain\CatalogoExterno\Actions\DescargarCatalogoCentral;
 use App\Domain\CatalogoExterno\Fuentes\CycloneFuente;
 use App\Models\CatalogoExternoProducto;
 use App\Models\EmpresaProveedorExterno;
@@ -46,7 +47,7 @@ class CatalogoExternoFotoController extends Controller
 
         // 2. Si tiene URL externa pero no estaba en caché, intentar descargar y cachear bajo demanda
         if (filled($productoExterno->foto_url)) {
-            $fuente = app(CycloneFuente::class);
+            $fuente = DescargarCatalogoCentral::fuentePara($productoExterno->proveedor);
             $token = CycloneFuente::tokenParaFoto($productoExterno->proveedor, $productoExterno->foto_url);
             $contenido = $fuente->descargarImagen($productoExterno->foto_url, $token);
 
