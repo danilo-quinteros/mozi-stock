@@ -8,13 +8,11 @@
             <p class="lead">{{ __('Prepara una cotización o confirma una venta con todos los detalles bajo control.') }}</p>
         </div>
         <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">
-            @include('livewire.listas-compartidas.botones')
             @if ($pedido)
                 <span class="badge {{ $pedido->estado->insignia() }}">{{ $pedido->estado->etiqueta() }}</span>
             @endif
         </div>
     </div>
-    @include('livewire.listas-compartidas.ventanas')
 
     @if ($soloLectura)
         <div class="notice" style="margin-bottom:18px"><x-icon name="info" /><div><b>{{ __('Pedido :estado', ['estado' => mb_strtolower($pedido->estado->etiqueta())]) }}</b><p>{{ __('Se conserva como registro. No movió stock ni dinero y ya no puede modificarse.') }}</p></div></div>
@@ -238,6 +236,7 @@
                     <button class="btn ghost" type="button" wire:click="$set('confirmandoCancelacion', true)">{{ __('Cancelar pedido') }}</button>
                 @endif
                 <button class="btn" type="button" wire:click="imprimir" wire:loading.attr="disabled" @disabled($filas === [])><x-icon name="print" /> {{ __('Imprimir cotización') }}</button>
+                @include('livewire.listas-compartidas.pedido', ['parte' => 'boton'])
                 <button class="btn primary" type="button" wire:click="revisar" wire:loading.attr="disabled" @disabled($filas === [])>{{ __('Confirmar venta') }}</button>
             </div>
         </footer>
@@ -318,6 +317,8 @@
             </div>
         </x-modal>
     @endif
+
+    @include('livewire.listas-compartidas.pedido', ['parte' => 'modal'])
 
     @if ($confirmandoCancelacion)
         <x-modal titulo="Cancelar pedido" descripcion="El pedido se conserva como cancelado. No se mueve stock ni dinero." cerrar="$set('confirmandoCancelacion', false)">

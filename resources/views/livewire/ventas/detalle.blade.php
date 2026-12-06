@@ -12,10 +12,8 @@
             @if ($puedeDevolver)
                 <a class="btn soft" href="{{ route('ventas.devolucion', $venta) }}">{{ __('Registrar devolución') }}</a>
             @endif
-            @include('livewire.listas-compartidas.botones')
         </div>
     </div>
-    @include('livewire.listas-compartidas.ventanas')
 
     <div class="grid four" style="margin-bottom:18px">
         <article class="card stat"><span class="stat-label">{{ __('Valor vendido') }}</span><div class="stat-value">{{ Decimal::bs($venta->total) }}</div><div class="stat-foot">{{ __('Actividad comercial, no ingreso') }}</div></article>

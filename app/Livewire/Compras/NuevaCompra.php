@@ -11,8 +11,7 @@ use App\Livewire\Concerns\CapturaProductos;
 use App\Livewire\Concerns\CreaProveedorRapido;
 use App\Livewire\Concerns\EligeCaja;
 use App\Livewire\Concerns\MuestraAvisos;
-use App\Livewire\ListasCompartidas\Concerns\ComparteLista;
-use App\Livewire\ListasCompartidas\Concerns\RecibeListaCompartida;
+use App\Livewire\ListasCompartidas\Concerns\ListaEnCompra;
 use App\Models\Compra;
 use App\Models\Producto;
 use App\Models\Proveedor;
@@ -37,7 +36,7 @@ use Livewire\Component;
 #[Title('Nueva compra')]
 class NuevaCompra extends Component
 {
-    use CapturaProductos, ComparteLista, CreaProveedorRapido, EligeCaja, MuestraAvisos, RecibeListaCompartida;
+    use CapturaProductos, CreaProveedorRapido, EligeCaja, ListaEnCompra, MuestraAvisos;
 
     public ?string $proveedor_id = null;
 
@@ -328,6 +327,7 @@ class NuevaCompra extends Component
 
         // Compra y precios de venta, juntos o nada: si un precio no se puede guardar, la compra tampoco se registra.
         // Repetir la confirmación no duplica la compra (clave) ni cambia precios ya puestos (solo llena los que están en 0).
+        // Si viene de una lista de Cyclone, se une a ella en la misma transacción (una lista, una sola compra).
         $compra = DB::transaction(fn (): Compra => tap($accion->ejecutar($actor, $this->datosCaja() + [
             'sucursal_id' => $this->sucursal_id === null ? null : (int) $this->sucursal_id,
             'proveedor_id' => blank($this->proveedor_id) ? null : (int) $this->proveedor_id,
@@ -340,7 +340,10 @@ class NuevaCompra extends Component
             'efectivo' => $this->efectivo,
             'electronico' => $this->electronico,
             'clave' => $this->clave,
-        ]), fn () => $precios->ejecutar($actor, $preciosVenta)));
+        ]), function (Compra $compra) use ($precios, $actor, $preciosVenta): void {
+            $precios->ejecutar($actor, $preciosVenta);
+            $this->vincularListaCompra($actor, $compra);
+        }));
 
         session()->flash('aviso', $compra->condicion === 'contado'
             ? __(':codigo registrada: stock ingresado y pago de :importe.', ['codigo' => $compra->codigo(), 'importe' => Decimal::bs($compra->total)])

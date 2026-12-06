@@ -18,7 +18,6 @@ use App\Http\Controllers\FacturaSiatController;
 use App\Http\Controllers\IdiomaController;
 use App\Http\Controllers\ImpersonacionController;
 use App\Http\Controllers\ImprimirController;
-use App\Http\Controllers\ListasCompartidas\AbrirEnlaceController;
 use App\Http\Controllers\ModeloImagenController;
 use App\Http\Controllers\OperacionesCsvController;
 use App\Http\Controllers\PedidoImprimirController;
@@ -72,6 +71,8 @@ use App\Livewire\Inventario\NuevoAjuste;
 use App\Livewire\Inventario\NuevoTraspaso;
 use App\Livewire\Inventario\TrazabilidadLote;
 use App\Livewire\Inventario\Vencimientos;
+use App\Livewire\ListasCompartidas\Bandeja as ListaCompartidaBandeja;
+use App\Livewire\ListasCompartidas\Ver as ListaCompartidaVer;
 use App\Livewire\Pedidos\Editor as PedidoEditor;
 use App\Livewire\Pedidos\Lista as PedidoLista;
 use App\Livewire\Produccion\EnvasadoDetalle;
@@ -190,8 +191,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::livewire('pedidos/{pedido}', PedidoEditor::class)->whereNumber('pedido')->name('pedidos.editar');
         Route::get('pedidos/{pedido}/imprimir', PedidoImprimirController::class)->whereNumber('pedido')->name('pedidos.imprimir');
         Route::livewire('ventas/{venta}', VentaDetalle::class)->whereNumber('venta')->name('ventas.ver');
-        // Listas compartidas Cyclone ↔ distribuidoras: el enlace abre Nuevo pedido o Nueva compra con el código.
-        Route::get('compartido/{codigo}', AbrirEnlaceController::class)->where('codigo', '[A-Za-z0-9-]{1,20}')->name('listas-compartidas.abrir');
+        // Listas entre Cyclone y sus distribuidoras («Compras a Cyclone» / «Ventas a distribuidoras»). Solo las dos
+        // empresas de cada lista la ven (ListasCompartidas\Listas); el código es también el enlace de WhatsApp.
+        Route::livewire('compartido', ListaCompartidaBandeja::class)->name('listas-compartidas.index');
+        Route::livewire('compartido/{codigo}', ListaCompartidaVer::class)->where('codigo', '[A-Za-z0-9-]{1,20}')->name('listas-compartidas.ver');
         Route::livewire('ventas/{venta}/devolucion', NuevaDevolucion::class)->whereNumber('venta')->middleware('permiso:ventas.devolver')->name('ventas.devolucion');
         // Solo facturas validadas por el SIN; EmpresaScope en el binding y VentaPolicy en el controlador.
         Route::get('facturas/{factura}/imprimir', [FacturaSiatController::class, 'imprimir'])->whereNumber('factura')->name('facturas.imprimir');

@@ -14,9 +14,8 @@
                 <p class="lead">{{ __('Selecciona el proveedor, añade productos y confirma la compra.') }}</p>
             @endif
         </div>
-        @include('livewire.listas-compartidas.botones')
     </div>
-    @include('livewire.listas-compartidas.ventanas')
+    @include('livewire.listas-compartidas.compra', ['parte' => 'aviso'])
 
     @if ($sucursales->isEmpty())
         <div class="notice" style="margin-bottom:17px"><x-icon name="info" /><div><b>{{ __('Primero registra una sucursal') }}</b><p>{{ __('El stock comprado siempre ingresa a una sucursal.') }} <a class="link" href="{{ route('sucursales.index') }}">{{ __('Ir a Sucursales') }} <x-icon name="arrow" size="sm" /></a></p></div></div>
@@ -98,6 +97,7 @@
                 <p class="subtle">{{ __('La compra actualiza stock y registra una sola salida por lo pagado ahora. Un saldo pendiente va a Cuentas por pagar; no dupliques el egreso.') }}</p>
                 <div class="rapid-final-actions">
                     <button class="btn primary" type="button" wire:click="revisar" @disabled($sucursales->isEmpty())>{{ __('Revisar y confirmar') }} <x-icon name="arrow" size="sm" /></button>
+                    @include('livewire.listas-compartidas.compra', ['parte' => 'boton'])
                     <a class="btn ghost" href="{{ route('compras.index') }}">{{ __('Volver sin guardar') }}</a>
                 </div>
             </section>
@@ -149,6 +149,7 @@
     @endif
 
     @include('livewire.partials.proveedor-rapido', ['parte' => 'modal'])
+    @include('livewire.listas-compartidas.compra', ['parte' => 'modal'])
 
     <x-aviso :mensaje="$aviso" :numero="$avisoNumero" />
 </div>

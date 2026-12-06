@@ -37,8 +37,10 @@ final class GuardarPedido
 
     /**
      * @param  array{sucursal_id: int|null, cliente_id: int|null, vendedor_id: int|null, lineas: list<array<string, mixed>>, descuento_global_tipo: string, descuento_global_valor: string|null, nota: string|null, pago_metodo: string|null, pago_en_cuotas: bool, pago_cuota_inicial: string|null, pago_efectivo: string|null, pago_electronico: string|null, clave: string}  $datos
+     * @param  array<string, string>  $preciosAcordados  "producto_id:lista" => precio. Solo lo pasa el servidor (lista aceptada
+     *                                                   por una distribuidora, ESPECIFICACION_LISTAS_COMPARTIDAS.md § 6.4); nunca viene del navegador.
      */
-    public function ejecutar(User $actor, ?Pedido $pedido, array $datos): Pedido
+    public function ejecutar(User $actor, ?Pedido $pedido, array $datos, array $preciosAcordados = []): Pedido
     {
         $empresaId = (int) $actor->empresa_id;
 
@@ -61,7 +63,7 @@ final class GuardarPedido
         $sucursal = $this->resolverSucursal->paraOperacion($actor, $datos['sucursal_id']);
         $clienteId = $this->cliente($empresaId, $datos['cliente_id']);
         $vendedorId = $this->vendedor($actor, $pedido, $datos['vendedor_id'], $sucursal->id);
-        $lineas = $this->lineas($empresaId, $pedido, $datos['lineas']);
+        $lineas = $this->lineas($empresaId, $pedido, $datos['lineas'], $preciosAcordados);
         $globalTipo = $datos['descuento_global_tipo'];
         $globalValor = $this->importe($datos['descuento_global_valor'], 'descuento_global_valor') ?? '0.00';
         $calculo = CalculadoraPedido::calcular($lineas, $globalTipo, $globalValor);
@@ -167,9 +169,10 @@ final class GuardarPedido
 
     /**
      * @param  list<array<string, mixed>>  $entrada
+     * @param  array<string, string>  $acordados
      * @return list<array{producto_id: int, cantidad: string, tipo_precio: string, precio_unitario: string, descuento_tipo: string, descuento_valor: string}>
      */
-    private function lineas(int $empresaId, ?Pedido $pedido, array $entrada): array
+    private function lineas(int $empresaId, ?Pedido $pedido, array $entrada, array $acordados = []): array
     {
         if ($entrada === []) {
             throw ValidationException::withMessages(['lineas' => __('Agrega al menos un producto.')]);
@@ -219,7 +222,7 @@ final class GuardarPedido
 
             $tipo = TipoPrecio::tryFrom((string) ($linea['tipo_precio'] ?? ''))
                 ?? throw ValidationException::withMessages(["{$campo}.tipo_precio" => __('Elige Consumidor, Minorista o Mayorista.')]);
-            $precio = $cotizados->get($producto->id.':'.$tipo->value)->precio_unitario ?? $producto->{$tipo->columna()};
+            $precio = $acordados[$producto->id.':'.$tipo->value] ?? $cotizados->get($producto->id.':'.$tipo->value)->precio_unitario ?? $producto->{$tipo->columna()};
 
             if ($precio === null) {
                 throw ValidationException::withMessages(["{$campo}.tipo_precio" => __(':producto no tiene precio :lista.', ['producto' => $nombreProducto, 'lista' => mb_strtolower($tipo->etiqueta())])]);

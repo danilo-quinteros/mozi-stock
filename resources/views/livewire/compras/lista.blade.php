@@ -8,6 +8,7 @@
             <p class="lead">{{ __('Registra compras pagadas y entradas de productos.') }}</p>
         </div>
         <div class="page-actions">
+            @include('livewire.listas-compartidas.acceso')
             <a class="btn primary" href="{{ route('compras.crear') }}"><x-icon name="plus" /> {{ __('Nueva compra') }}</a>
         </div>
     </div>
