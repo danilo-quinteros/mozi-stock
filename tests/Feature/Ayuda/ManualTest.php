@@ -83,15 +83,16 @@ test('el tema de suscripción solo existe en el modo SaaS', function () {
     $this->get(route('ayuda.tema', 'suscripcion'))->assertOk();
 });
 
-test('el botón de ayuda de la barra superior abre el tema de la pantalla en otra pestaña', function () {
+test('el botón de ayuda de la barra superior abre el inicio del manual en otra pestaña', function () {
     [$empresa, $admin] = empresaConAdministrador();
     guiaTerminada($empresa);
     $this->actingAs($admin);
 
-    $this->get(route('pedidos.index'))->assertOk()
-        ->assertSee('href="'.route('ayuda.tema', 'pedidos-y-ventas').'" target="_blank"', false);
-    $this->get(route('productos.index'))->assertOk()->assertSee(route('ayuda.tema', 'productos'), false);
-    $this->get(route('dashboard'))->assertOk()->assertSee(route('ayuda.tema', 'resumen'), false);
+    // En cualquier pantalla lleva a /ayuda, no al tema de esa pantalla.
+    $boton = 'class="top-icon ayuda-boton" href="'.route('ayuda').'" target="_blank"';
+    foreach (['pedidos.index', 'productos.index', 'dashboard'] as $ruta) {
+        $this->get(route($ruta))->assertOk()->assertSee($boton, false);
+    }
     // El menú lateral lleva siempre al centro de ayuda, también en otra pestaña.
     $this->get(route('clientes.index'))->assertOk()
         ->assertSee('href="'.route('ayuda').'" target="_blank"', false)
@@ -210,7 +211,11 @@ test('la página Videos agrupa y ordena los videos, y la portada destaca los de 
             ->assertSeeInOrder(['Empieza a vender hoy', 'Video de productos', 'Video de vender', 'Cuando ya vendes', 'Video de crédito'])
             ->assertSee('id="video-productos"', false)
             ->assertSee('href="'.route('ayuda.tema', 'carga-rapida').'"', false)
-            ->assertSee('1:02');
+            ->assertSee('1:02')
+            // Tarjetas pequeñas como en la portada, y un solo reproductor en un diálogo.
+            ->assertSee('class="ayuda-video-mini" id="video-productos"', false)
+            ->assertSee('data-test="ayuda-video-dialogo"', false)
+            ->assertDontSee('<video controls', false);
 
         $this->get(route('ayuda'))->assertOk()
             ->assertSee('data-test="ayuda-videos-portada"', false)
