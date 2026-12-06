@@ -69,7 +69,8 @@ final class Listas
     }
 
     /**
-     * Listas que esperan algo de este lado: responder (no vencidas) o convertir (aceptadas sin convertir).
+     * Listas que esperan algo de este lado: responder (no vencidas), convertir (aceptadas sin convertir) y, para
+     * Cyclone, las rechazadas (corregirlas y reenviarlas, o eliminarlas).
      *
      * @return Builder<ListaCompartida>
      */
@@ -80,7 +81,8 @@ final class Listas
         return self::delLado($actor, $lado)->where(fn (Builder $q) => $q
             ->where(fn (Builder $p) => $p->where('estado', $cyclone ? ListaCompartida::PENDIENTE_CYCLONE : ListaCompartida::PENDIENTE_DISTRIBUIDORA)
                 ->where('vence_en', '>', now()))
-            ->orWhere(fn (Builder $a) => $a->where('estado', ListaCompartida::ACEPTADA)->whereNull($cyclone ? 'pedido_id' : 'compra_id')));
+            ->orWhere(fn (Builder $a) => $a->where('estado', ListaCompartida::ACEPTADA)->whereNull($cyclone ? 'pedido_id' : 'compra_id'))
+            ->when($cyclone, fn (Builder $r) => $r->orWhere('estado', ListaCompartida::RECHAZADA)));
     }
 
     /**

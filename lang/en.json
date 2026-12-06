@@ -3586,7 +3586,6 @@
     "Cyclone revisa la lista y puede ajustar cantidades y precios. Te llegará para aceptarla.": "Cyclone reviews the list and may adjust quantities and prices. It will come back to you to accept.",
     "Mientras no la acepte, puedes cambiarla y volver a enviarla.": "Until they accept it, you can change it and send it again.",
     "Lista rechazada": "List rejected",
-    "Se conserva como registro. No movió stock ni dinero.": "It is kept as a record. It did not move stock or money.",
     "Versión :version": "Version :version",
     "Precio (Bs)": "Price (Bs)",
     "Enviar a revisión": "Send for review",
@@ -3612,5 +3611,16 @@
     "Aceptar la lista": "Accept the list",
     "Después de aceptar, nadie puede cambiarla.": "After accepting, no one can change it.",
     "Rechazar la lista": "Reject the list",
-    "La lista se conserva como rechazada y ya no se puede aceptar.": "The list is kept as rejected and can no longer be accepted."
+    "Escribe el motivo del rechazo.": "Enter the reason for the rejection.",
+    "Solo se elimina una lista rechazada.": "Only a rejected list can be deleted.",
+    "Lista :codigo eliminada.": "List :codigo deleted.",
+    "Corrígela y reenvíala a la distribuidora, o elimínala. No movió stock ni dinero.": "Correct it and send it back to the distributor, or delete it. It did not move stock or money.",
+    "Cyclone puede corregirla y volver a enviártela. No movió stock ni dinero.": "Cyclone can correct it and send it to you again. It did not move stock or money.",
+    "Eliminar la lista": "Delete the list",
+    "Reenviar a la distribuidora": "Resend to the distributor",
+    "Ej. Faltan 2 cajas de shampoo; el precio de la esponja no es el acordado.": "E.g. 2 boxes of shampoo are missing; the sponge price is not the agreed one.",
+    "Eliminar": "Delete",
+    "Cyclone verá el motivo y podrá corregir la lista y volver a enviártela.": "Cyclone will see the reason and can correct the list and send it to you again.",
+    "Motivo del rechazo": "Reason for rejection",
+    "La lista desaparece para las dos empresas. No se puede deshacer.": "The list disappears for both companies. This cannot be undone."
 }

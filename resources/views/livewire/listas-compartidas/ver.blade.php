@@ -33,8 +33,19 @@
             <div class="notice" style="margin-bottom:17px"><x-icon name="info" /><div><b>{{ __('Esperando a Cyclone') }}</b><p>{{ __('Cyclone revisa la lista y puede ajustar cantidades y precios. Te llegará para aceptarla.') }}</p></div></div>
         @elseif ($lista->estado === ListaCompartida::PENDIENTE_DISTRIBUIDORA && $cyclone)
             <div class="notice" style="margin-bottom:17px"><x-icon name="info" /><div><b>{{ __('Esperando a la distribuidora') }}</b><p>{{ __('Mientras no la acepte, puedes cambiarla y volver a enviarla.') }}</p></div></div>
-        @elseif ($lista->estado === ListaCompartida::RECHAZADA)
-            <div class="notice" style="margin-bottom:17px"><x-icon name="info" /><div><b>{{ __('Lista rechazada') }}</b><p>{{ __('Se conserva como registro. No movió stock ni dinero.') }}</p></div></div>
+        @elseif ($rechazada)
+            <div class="notice" style="margin-bottom:17px" data-motivo-rechazo><x-icon name="info" /><div>
+                <b>{{ __('Lista rechazada') }}</b>
+                @if ($lista->motivo_rechazo)
+                    <p>{{ __('Motivo: :motivo', ['motivo' => $lista->motivo_rechazo]) }}</p>
+                @endif
+                <p>{{ $cyclone
+                    ? __('Corrígela y reenvíala a la distribuidora, o elimínala. No movió stock ni dinero.')
+                    : __('Cyclone puede corregirla y volver a enviártela. No movió stock ni dinero.') }}</p>
+                @if ($cyclone)
+                    <div class="row" style="margin-top:8px"><button type="button" class="btn sm ghost" wire:click="$set('confirmandoEliminar', true)">{{ __('Eliminar la lista') }}</button></div>
+                @endif
+            </div></div>
         @endif
 
         <section class="card card-pad">
@@ -64,7 +75,7 @@
                 <p class="subtle" style="margin:12px 0 0"><b>{{ __('Total: :total', ['total' => Decimal::bs($edicionTotal)]) }}</b></p>
                 @error('lineas')<p class="auth-error" role="alert">{{ $message }}</p>@enderror
                 <div class="modal-actions" style="justify-content:flex-start;margin-top:16px">
-                    <button type="button" class="btn primary" wire:click="$set('confirmando', true)" @disabled($lineas === [])><x-icon name="send" /> {{ $lista->estado === ListaCompartida::PENDIENTE_CYCLONE ? __('Enviar a revisión') : __('Guardar y reenviar') }}</button>
+                    <button type="button" class="btn primary" wire:click="$set('confirmando', true)" @disabled($lineas === [])><x-icon name="send" /> {{ match ($lista->estado) { ListaCompartida::PENDIENTE_CYCLONE => __('Enviar a revisión'), ListaCompartida::RECHAZADA => __('Reenviar a la distribuidora'), default => __('Guardar y reenviar') } }}</button>
                 </div>
             @else
                 <div class="table-wrap">
@@ -151,10 +162,22 @@
     @endif
 
     @if ($confirmandoRechazo && ! $cambio && $responde)
-        <x-modal titulo="Rechazar la lista" cerrar="$set('confirmandoRechazo', false)" descripcion="La lista se conserva como rechazada y ya no se puede aceptar.">
+        <x-modal titulo="Rechazar la lista" cerrar="$set('confirmandoRechazo', false)" descripcion="Cyclone verá el motivo y podrá corregir la lista y volver a enviártela.">
+            <x-campo etiqueta="Motivo del rechazo" campo="motivo">
+                <textarea id="motivo" class="input" rows="4" maxlength="500" wire:model="motivoRechazo" placeholder="{{ __('Ej. Faltan 2 cajas de shampoo; el precio de la esponja no es el acordado.') }}" autofocus></textarea>
+            </x-campo>
             <div class="modal-actions">
                 <button type="button" class="btn ghost" wire:click="$set('confirmandoRechazo', false)">{{ __('Volver') }}</button>
                 <button type="button" class="btn danger" wire:click="rechazar" wire:loading.attr="disabled" wire:target="rechazar">{{ __('Rechazar') }}</button>
+            </div>
+        </x-modal>
+    @endif
+
+    @if ($confirmandoEliminar && $cyclone && $rechazada)
+        <x-modal titulo="Eliminar la lista" cerrar="$set('confirmandoEliminar', false)" descripcion="La lista desaparece para las dos empresas. No se puede deshacer.">
+            <div class="modal-actions">
+                <button type="button" class="btn ghost" wire:click="$set('confirmandoEliminar', false)">{{ __('Volver') }}</button>
+                <button type="button" class="btn danger" wire:click="eliminar" wire:loading.attr="disabled" wire:target="eliminar">{{ __('Eliminar') }}</button>
             </div>
         </x-modal>
     @endif

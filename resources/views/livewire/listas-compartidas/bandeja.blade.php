@@ -61,4 +61,6 @@
             ? __('Para enviar una, arma un pedido y pulsa «Enviar a distribuidora».')
             : __('Para enviar una, arma una compra y pulsa «Enviar a Cyclone».') }}</p></div></div>
     </section>
+
+    <x-aviso :mensaje="$aviso" :numero="$avisoNumero" />
 </div>

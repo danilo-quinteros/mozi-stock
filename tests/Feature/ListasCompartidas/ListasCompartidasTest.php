@@ -120,6 +120,7 @@ function lcEnviarDesdeCompra(object $t, array $lineas): ListaCompartida
         ->assertSee('Esto no se guarda como compra')
         ->call('enviarACyclone')
         ->assertRedirect();
+    session()->forget('aviso'); // lo consume la página de la lista tras la redirección
 
     return ListaCompartida::query()->latest('id')->firstOrFail();
 }
@@ -135,6 +136,7 @@ function lcEnviarDesdePedido(object $t, array $lineas): ListaCompartida
         ->assertSee('Esto no es una venta')
         ->call('enviarADistribuidora')
         ->assertRedirect();
+    session()->forget('aviso'); // lo consume la página de la lista tras la redirección
 
     return ListaCompartida::query()->latest('id')->firstOrFail();
 }
@@ -205,14 +207,82 @@ test('flujo B: Cyclone envía su pedido sin guardar y la distribuidora solo acep
     // Otra distribuidora no la ve.
     $this->actingAs($this->adminDist2)->get(route('listas-compartidas.ver', $lista->codigo))->assertNotFound();
 
+    // Rechazar pide el motivo.
     Livewire::actingAs($this->adminDist)->test(Ver::class, ['codigo' => $lista->codigo])
         ->assertSee('99,00')
+        ->set('confirmandoRechazo', true)
+        ->assertSee('Motivo del rechazo')
+        ->set('motivoRechazo', '   ')
         ->call('rechazar')
-        ->assertSee('Lista rechazada');
+        ->assertHasErrors('motivo')
+        ->assertSet('confirmandoRechazo', true)
+        ->set('motivoRechazo', 'Faltan 2 cajas de shampoo.')
+        ->call('rechazar')
+        ->assertHasNoErrors()
+        ->assertSee('Lista rechazada')
+        ->assertSee('Faltan 2 cajas de shampoo.');
 
     expect($lista->refresh()->estado)->toBe(ListaCompartida::RECHAZADA)
+        ->and($lista->motivo_rechazo)->toBe('Faltan 2 cajas de shampoo.')
+        ->and(Auditoria::query()->where('accion', 'lista_compartida.rechazada')->exists())->toBeTrue()
         ->and(fn () => app(ResponderLista::class)->aceptar($this->adminDist, $lista->id, 1))->toThrow(ValidationException::class, 'rechazada')
         ->and(lcHuellaSinEfectos())->toBe($huella);
+});
+
+test('rechazada: Cyclone la corrige y la reenvía, y la versión sube solo si cambian las líneas', function () {
+    $lista = lcEnviarDesdePedido($this, [lcLineaPedido($this->shampoo, '2')]);
+    app(ResponderLista::class)->rechazar($this->adminDist, $lista->id, 1, 'Precio alto.');
+
+    // Cyclone ve el motivo y la lista cuenta como «por atender».
+    Livewire::actingAs($this->adminCyclone)->test(Bandeja::class)->assertSee('Por atender (1)');
+    $pantalla = Livewire::actingAs($this->adminCyclone)->test(Ver::class, ['codigo' => $lista->codigo])
+        ->assertSee('Motivo: Precio alto.')
+        ->assertSee('Reenviar a la distribuidora')
+        ->assertSee('Eliminar la lista');
+
+    // Reenviar sin cambios no crea versión nueva.
+    $pantalla->call('enviar')->assertHasNoErrors();
+    expect($lista->refresh()->estado)->toBe(ListaCompartida::PENDIENTE_DISTRIBUIDORA)
+        ->and($lista->version)->toBe(1)
+        ->and($lista->motivo_rechazo)->toBeNull()
+        ->and($lista->respondida_por)->toBeNull();
+
+    // Rechazada otra vez, Cyclone baja el precio: versión 2.
+    app(ResponderLista::class)->rechazar($this->adminDist, $lista->id, 1, 'Sigue alto.');
+    Livewire::actingAs($this->adminCyclone)->test(Ver::class, ['codigo' => $lista->codigo])
+        ->set('lineas.0.precio', '11.50')->call('enviar')->assertHasNoErrors();
+    expect($lista->refresh()->version)->toBe(2)
+        ->and($lista->lineas[0]['precio'])->toBe('11.50');
+
+    app(ResponderLista::class)->aceptar($this->adminDist, $lista->id, 2);
+    expect($lista->refresh()->estado)->toBe(ListaCompartida::ACEPTADA);
+});
+
+test('Cyclone envía a revisión sin cambios: la versión no sube', function () {
+    $lista = lcEnviarDesdeCompra($this, [lcLineaCompra($this->shampooDist, '3', '10.50')]);
+
+    Livewire::actingAs($this->adminCyclone)->test(Ver::class, ['codigo' => $lista->codigo])->call('enviar')->assertHasNoErrors();
+
+    expect($lista->refresh()->estado)->toBe(ListaCompartida::PENDIENTE_DISTRIBUIDORA)->and($lista->version)->toBe(1);
+});
+
+test('eliminar: solo Cyclone y solo una lista rechazada', function () {
+    $lista = lcEnviarDesdePedido($this, [lcLineaPedido($this->shampoo, '1')]);
+
+    expect(fn () => app(ResponderLista::class)->eliminar($this->adminCyclone, $lista->id))->toThrow(ValidationException::class, 'rechazada');
+    app(ResponderLista::class)->rechazar($this->adminDist, $lista->id, 1, 'No lo pedimos.');
+    expect(fn () => app(ResponderLista::class)->eliminar($this->adminDist, $lista->id))->toThrow(AuthorizationException::class);
+
+    Livewire::actingAs($this->adminCyclone)->test(Ver::class, ['codigo' => $lista->codigo])
+        ->set('confirmandoEliminar', true)
+        ->assertSee('No se puede deshacer')
+        ->call('eliminar')
+        ->assertRedirect(route('listas-compartidas.index'));
+
+    expect(ListaCompartida::query()->whereKey($lista->id)->exists())->toBeFalse()
+        ->and(Auditoria::query()->where('accion', 'lista_compartida.eliminada')->where('entidad_id', $lista->id)->value('antes'))
+        ->toMatchArray(['codigo' => $lista->codigo, 'motivo_rechazo' => 'No lo pedimos.']);
+    $this->actingAs($this->adminDist)->get(route('listas-compartidas.ver', $lista->codigo))->assertNotFound();
 });
 
 test('versión vieja: si Cyclone la cambió mientras la distribuidora la veía, aceptar se rechaza y ofrece ver la nueva', function () {

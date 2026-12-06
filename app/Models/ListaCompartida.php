@@ -25,6 +25,7 @@ use Illuminate\Support\Carbon;
  * @property CarbonImmutable $vence_en
  * @property int|null $respondida_por
  * @property CarbonImmutable|null $respondida_en
+ * @property string|null $motivo_rechazo
  * @property int|null $pedido_id
  * @property int|null $compra_id
  * @property int|null $creado_por

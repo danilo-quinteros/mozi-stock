@@ -51,6 +51,10 @@ class Ver extends Component
 
     public bool $confirmandoRechazo = false;
 
+    public string $motivoRechazo = '';
+
+    public bool $confirmandoEliminar = false;
+
     public function mount(string $codigo): void
     {
         ['lista' => $lista, 'lado' => $lado] = Listas::visible($this->actor(), $codigo);
@@ -67,7 +71,7 @@ class Ver extends Component
     {
         $this->cargar($this->lista());
         $this->resetValidation();
-        $this->reset('confirmando', 'confirmandoRechazo');
+        $this->reset('confirmando', 'confirmandoRechazo', 'confirmandoEliminar', 'motivoRechazo');
     }
 
     public function quitarLinea(int $indice): void
@@ -102,11 +106,35 @@ class Ver extends Component
 
     public function rechazar(ResponderLista $accion): void
     {
-        $this->confirmandoRechazo = false;
+        $this->resetValidation('motivo');
+
+        try {
+            $accion->rechazar($this->actor(), $this->listaId, $this->version, $this->motivoRechazo);
+        } catch (ValidationException $e) {
+            // Sin motivo, la ventana sigue abierta con el error en su campo.
+            if (isset($e->errors()['motivo'])) {
+                throw $e;
+            }
+
+            $this->confirmandoRechazo = false;
+            $this->intentar(fn () => throw $e);
+
+            return;
+        }
+
+        $this->reset('confirmandoRechazo', 'motivoRechazo');
+        $this->avisar(__('Lista rechazada.'));
+    }
+
+    public function eliminar(ResponderLista $accion): void
+    {
+        $this->confirmandoEliminar = false;
 
         $this->intentar(function () use ($accion): void {
-            $accion->rechazar($this->actor(), $this->listaId, $this->version);
-            $this->avisar(__('Lista rechazada.'));
+            $codigo = $this->lista()->codigo;
+            $accion->eliminar($this->actor(), $this->listaId);
+            session()->flash('aviso', __('Lista :codigo eliminada.', ['codigo' => $codigo]));
+            $this->redirectRoute('listas-compartidas.index', navigate: false);
         });
     }
 
@@ -135,6 +163,7 @@ class Ver extends Component
         $lista->loadMissing(['empresaCyclone:id,nombre', 'empresaDistribuidora:id,nombre', 'pedido:id,empresa_id,numero,estado']);
         $cyclone = $this->lado === Listas::LADO_CYCLONE;
         $activa = $lista->pendiente() && ! $lista->vencida();
+        $rechazada = $lista->estado === ListaCompartida::RECHAZADA;
         $filas = array_map(fn (array $l): array => $l + ['subtotal' => $l['precio'] === null ? null : Lineas::subtotal($l['cantidad'], $l['precio'])], $lista->lineas);
         $pedido = $cyclone && $lista->pedido !== null && $lista->pedido->estado !== EstadoPedido::Cancelado ? $lista->pedido : null;
         $compra = ! $cyclone && $lista->compra_id !== null
@@ -150,7 +179,9 @@ class Ver extends Component
             'filas' => $filas,
             'total' => Lineas::total($lista->lineas),
             'edicionTotal' => $this->totalEdicion(),
-            'editable' => $cyclone && $activa,
+            // Cyclone corrige una lista pendiente o rechazada y la (re)envía.
+            'editable' => $cyclone && ($activa || $rechazada),
+            'rechazada' => $rechazada,
             'responde' => ! $cyclone && $activa && $lista->estado === ListaCompartida::PENDIENTE_DISTRIBUIDORA,
             'convierte' => $lista->estado === ListaCompartida::ACEPTADA,
             'pedido' => $pedido,

@@ -4,6 +4,7 @@ namespace App\Livewire\ListasCompartidas;
 
 use App\Domain\ListasCompartidas\Lineas;
 use App\Domain\ListasCompartidas\Listas;
+use App\Livewire\Concerns\MuestraAvisos;
 use App\Models\User;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
@@ -18,7 +19,7 @@ use Livewire\WithPagination;
  */
 class Bandeja extends Component
 {
-    use WithPagination;
+    use MuestraAvisos, WithPagination;
 
     #[Locked]
     public string $lado;
@@ -29,6 +30,10 @@ class Bandeja extends Component
     public function mount(): void
     {
         $this->lado = Listas::lado($this->actor()) ?? abort(403);
+
+        if (is_string($mensaje = session('aviso'))) {
+            $this->avisar($mensaje);
+        }
     }
 
     public function updatedFiltro(): void
