@@ -337,7 +337,8 @@ trait CapturaProductos
 
     /**
      * Panel «Agregar productos» (selección múltiple): se abre al hacer clic en el buscador de compras, ajustes,
-     * traspasos y recetas. Las ventas (POS y Pedidos) no lo ofrecen: venden de a uno, con precio y descuento.
+     * traspasos y recetas. Pedidos también lo ofrece (pedido del propietario, 05/12/2026), con los productos sin
+     * control de stock que vende; el POS no, porque ya muestra su catálogo en tarjetas.
      */
     protected function ofreceListadoMasivo(): bool
     {
@@ -363,7 +364,8 @@ trait CapturaProductos
     /**
      * La lista desplegable de siempre debajo del buscador. Donde existe el panel «Agregar productos» está inhabilitada:
      * el panel la reemplaza (pedido del propietario, 17/11/2026). Para restaurarla en compras, ajustes, traspasos y
-     * recetas basta con devolver true: vuelve a verse mientras el panel está cerrado. Pedidos y POS la siguen usando.
+     * recetas basta con devolver true: vuelve a verse mientras el panel está cerrado. Desde el 05/12/2026 Pedidos
+     * también usa el panel; el POS tiene su propio buscador y catálogo.
      */
     protected function muestraListaDesplegable(): bool
     {
@@ -402,7 +404,8 @@ trait CapturaProductos
         return Producto::query()
             ->where('productos.activo', true)
             ->whereIn('productos.clase', $this->clasesCaptura())
-            ->where('productos.controla_stock', true)
+            // Las pantallas de venta también listan lo que se vende sin mover stock (servicios, platos).
+            ->when(! $this->admiteSinControlDeStock(), fn (Builder $q) => $q->where('productos.controla_stock', true))
             ->leftJoin('unidades_medida as um', 'um.id', '=', 'productos.unidad_medida_id')
             // Índice único (empresa_id, sucursal_id, producto_id).
             ->leftJoin('stock_niveles as sn', fn (JoinClause $j) => $j->on('sn.producto_id', '=', 'productos.id')
@@ -410,8 +413,8 @@ trait CapturaProductos
                 ->where('sn.sucursal_id', '=', $sucursalId ?? 0));
     }
 
-    /** Sin stock, o en o bajo su mínimo (el de la sucursal si lo tiene, si no el del producto). */
-    private const STOCK_BAJO = '(COALESCE(sn.cantidad, 0) <= 0 OR (COALESCE(sn.stock_minimo, productos.stock_minimo) > 0 AND COALESCE(sn.cantidad, 0) <= COALESCE(sn.stock_minimo, productos.stock_minimo)))';
+    /** Controla stock y está sin stock, o en o bajo su mínimo (el de la sucursal si lo tiene, si no el del producto). */
+    private const STOCK_BAJO = 'productos.controla_stock = 1 AND (COALESCE(sn.cantidad, 0) <= 0 OR (COALESCE(sn.stock_minimo, productos.stock_minimo) > 0 AND COALESCE(sn.cantidad, 0) <= COALESCE(sn.stock_minimo, productos.stock_minimo)))';
 
     /**
      * Hasta 18 productos del panel: los de la pestaña elegida que coinciden con lo escrito en el buscador, por nombre.
@@ -433,7 +436,7 @@ trait CapturaProductos
             ->when($termino !== '', fn (Builder $q) => Producto::filtrarPorTexto($q, $termino))
             ->when(is_int($tab), fn (Builder $q) => $q->where('productos.categoria_id', $tab))
             ->when($tab === 'stock_bajo', fn (Builder $q) => $q->whereRaw(self::STOCK_BAJO))
-            ->select(['productos.id', 'productos.nombre', 'productos.marca', 'productos.contenido', 'productos.sku', 'productos.unidad_medida_id'])
+            ->select(['productos.id', 'productos.nombre', 'productos.marca', 'productos.contenido', 'productos.sku', 'productos.unidad_medida_id', 'productos.controla_stock'])
             ->selectRaw('COALESCE(sn.cantidad, 0) as stock')
             ->selectRaw('COALESCE(sn.stock_minimo, productos.stock_minimo) as minimo')
             ->with('unidad:id,abreviatura')
@@ -481,7 +484,7 @@ trait CapturaProductos
 
     /**
      * «Agregar marcados a la tabla»: una consulta para todos los marcados (de la empresa por el scope, activos, de
-     * las clases de la pantalla y con control de stock); cada uno suma una unidad, como un escaneo. Los que ya no
+     * las clases de la pantalla y con control de stock salvo en las ventas); cada uno suma una unidad, como un escaneo. Los que ya no
      * están disponibles se omiten y se avisa. Cierra el panel. Devuelve cuántos se agregaron.
      *
      * @param  array<int|string, mixed>  $ids
@@ -510,7 +513,7 @@ trait CapturaProductos
         }
 
         $disponibles = Producto::query()->where('activo', true)->whereIn('clase', $this->clasesCaptura())
-            ->where('controla_stock', true)->whereIn('id', $ids)->pluck('id')->map(fn ($id): int => (int) $id)->all();
+            ->when(! $this->admiteSinControlDeStock(), fn (Builder $q) => $q->where('controla_stock', true))->whereIn('id', $ids)->pluck('id')->map(fn ($id): int => (int) $id)->all();
         $this->prepararLineasNuevas(array_values(array_diff($disponibles, array_column($this->lineas, 'id'))));
         $agregados = 0;
 

@@ -1,5 +1,6 @@
 <p>Una compra registra la mercadería que llega de un proveedor: ingresa el stock a una sucursal y registra lo que pagaste, una sola vez. Lo que no pagues queda en <x-ayuda.enlace tema="cuentas-por-pagar">Cuentas por pagar</x-ayuda.enlace>.</p>
 <p><x-ayuda.ruta :pasos="['Inventario', 'Compras']" /></p>
+<x-ayuda.video id="compra-stock" />
 <x-ayuda.captura id="compras-lista" alt="Historial de compras" />
 
 <h2>Registrar una compra</h2>

@@ -5,7 +5,8 @@
     "scripts": {
         "build": "vp build",
         "dev": "vp dev",
-        "manual:capturas": "node scripts/manual/capturas.mjs"
+        "manual:capturas": "node scripts/manual/capturas.mjs",
+        "manual:videos": "node scripts/manual/videos.mjs"
     },
     "dependencies": {
         "@laravel/passkeys": "^0.2.0",

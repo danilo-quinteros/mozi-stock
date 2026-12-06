@@ -148,7 +148,30 @@ class CargaRapidaProductos extends Component
             'conAvisos' => $this->revisado !== null,
             'resumen' => $importacion->resumen ?? [],
             'puedeVender' => Gate::allows('permiso', 'ventas.vender'),
+            'guardados' => $this->resultado === null || $importacion === null ? [] : $this->guardados($importacion),
         ]);
+    }
+
+    /**
+     * Lo que se guardó, para verlo en el resultado: las filas que crearon producto, en el orden de la pantalla, con el
+     * nombre, el precio y el stock inicial ya validados. Una consulta (como máximo MAX_FILAS filas).
+     *
+     * @return list<array{nombre: string, precio: string|null, stock: string|null}>
+     */
+    private function guardados(ImportacionProducto $importacion): array
+    {
+        $guardados = [];
+
+        foreach ($importacion->filas()->whereNotNull('producto_id')->orderBy('fila')->get(['fila', 'normalizado']) as $fila) {
+            $datos = $fila->normalizado ?? [];
+            $guardados[] = [
+                'nombre' => (string) ($datos['nombre'] ?? ''),
+                'precio' => isset($datos['precio_consumidor']) ? (string) $datos['precio_consumidor'] : null,
+                'stock' => isset($datos['stock']) ? (string) $datos['stock'] : null,
+            ];
+        }
+
+        return $guardados;
     }
 
     private function confirmar(ConfirmarImportacionProductos $confirmar, ImportacionProducto $importacion): void

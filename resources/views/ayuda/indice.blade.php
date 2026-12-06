@@ -8,6 +8,32 @@
         </label>
     </header>
 
+    {{-- Los videos para empezar a vender (Videos::GRUPOS['inicio']), antes que los temas. --}}
+    @php
+        $paraEmpezar = array_values(array_filter(\App\Support\Ayuda\Videos::todos(), fn ($video) => $video['grupo'] === 'inicio'));
+    @endphp
+    @if ($paraEmpezar !== [])
+        <section class="ayuda-videos-portada" x-show="buscar === ''" aria-labelledby="videos-portada" data-test="ayuda-videos-portada">
+            <div class="ayuda-videos-portada-titulo">
+                <h2 id="videos-portada"><x-icon name="play" size="sm" /> {{ __('Empieza a vender hoy') }}</h2>
+                <a class="link" href="{{ route('ayuda.tema', 'videos') }}">{{ __('Ver todos los videos') }}</a>
+            </div>
+            <div class="ayuda-videos-mini">
+                @foreach ($paraEmpezar as $video)
+                    <a class="ayuda-video-mini" href="{{ route('ayuda.tema', 'videos') }}#video-{{ $video['id'] }}">
+                        <span class="ayuda-video-mini-portada">
+                            @if ($video['portada'])<img src="{{ $video['portada'] }}" alt="" loading="lazy">@endif
+                            <span class="ayuda-video-mini-play"><x-icon name="play" /></span>
+                            <small>{{ \App\Support\Ayuda\Videos::duracion($video['segundos']) }}</small>
+                        </span>
+                        <b>{{ $loop->iteration }}. {{ $video['titulo'] }}</b>
+                        <span>{{ $video['descripcion'] }}</span>
+                    </a>
+                @endforeach
+            </div>
+        </section>
+    @endif
+
     @php
         $destacados = collect($grupos)->flatten(1)->whereIn('slug', ['primeros-pasos', 'conceptos-clave', 'ventas-a-credito'])->values();
     @endphp

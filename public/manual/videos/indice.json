@@ -1,0 +1,62 @@
+{
+    "carga-productos": {
+        "titulo": "Carga tus productos",
+        "descripcion": "Nombre, precio y stock de todos tus productos en una sola pantalla, para vender desde el primer día.",
+        "tema": "carga-rapida",
+        "grupo": "inicio",
+        "orden": 1,
+        "segundos": 67,
+        "con_voz": true,
+        "generado": "2026-12-06"
+    },
+    "compra-stock": {
+        "titulo": "Carga tu stock con una compra",
+        "descripcion": "Registra la mercadería que compras: sube tu stock y queda guardado lo que te costó.",
+        "tema": "compras",
+        "grupo": "inicio",
+        "orden": 2,
+        "segundos": 75,
+        "con_voz": true,
+        "generado": "2026-12-06"
+    },
+    "vender-pos": {
+        "titulo": "Vende en el punto de venta",
+        "descripcion": "Abre tu caja, agrega productos, cobra y entrega el cambio: tu primera venta en un minuto.",
+        "tema": "punto-de-venta",
+        "grupo": "inicio",
+        "orden": 3,
+        "segundos": 62,
+        "con_voz": true,
+        "generado": "2026-12-06"
+    },
+    "venta-credito": {
+        "titulo": "Vende a crédito y cobra abonos",
+        "descripcion": "Una venta con cuota inicial y saldo pendiente, y cómo registrar cada abono el día que te pagan.",
+        "tema": "ventas-a-credito",
+        "grupo": "despues",
+        "orden": 4,
+        "segundos": 61,
+        "con_voz": true,
+        "generado": "2026-12-06"
+    },
+    "cotizacion": {
+        "titulo": "Prepara una cotización",
+        "descripcion": "Pasa un precio a tu cliente sin tocar el stock, y conviértelo en venta cuando acepte.",
+        "tema": "pedidos-y-ventas",
+        "grupo": "despues",
+        "orden": 6,
+        "segundos": 58,
+        "con_voz": true,
+        "generado": "2026-12-06"
+    },
+    "compra-credito": {
+        "titulo": "Compra a crédito y paga al proveedor",
+        "descripcion": "Registra una compra que pagarás después y cada pago que le haces al proveedor.",
+        "tema": "cuentas-por-pagar",
+        "grupo": "despues",
+        "orden": 5,
+        "segundos": 65,
+        "con_voz": true,
+        "generado": "2026-12-06"
+    }
+}

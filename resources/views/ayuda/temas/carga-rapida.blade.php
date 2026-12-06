@@ -1,5 +1,6 @@
 <p>La forma más rápida de empezar a vender: escribes tus productos uno debajo de otro, con su nombre, su precio y, si quieres, el stock que tienes hoy. No necesitas Excel.</p>
 <p><x-ayuda.ruta :pasos="['Inventario', 'Productos', 'Carga rápida']" /></p>
+<x-ayuda.video id="carga-productos" />
 
 <h2>Qué escribir en cada columna</h2>
 <ul>
@@ -26,4 +27,4 @@
 <x-ayuda.pregunta titulo="Una fila dice que el código de barras ya existe.">Ese producto ya está en tu catálogo: esa fila no se guarda y las demás sí.</x-ayuda.pregunta>
 <x-ayuda.pregunta titulo="¿Por qué no acepta 1,5 en el stock?">Los productos de la carga rápida se venden por unidades enteras. Para productos por peso o medida (kilos, litros), créalos en <x-ayuda.ui>Nuevo producto</x-ayuda.ui> con su unidad.</x-ayuda.pregunta>
 <x-ayuda.pregunta titulo="¿Cuántos productos puedo cargar?">Hasta 200 por vez. Guarda y sigue con <x-ayuda.ui>Cargar más productos</x-ayuda.ui>. Si ya tienes tu lista en Excel, usa <x-ayuda.enlace tema="importar-productos">Importar productos</x-ayuda.enlace>.</x-ayuda.pregunta>
-<x-ayuda.pregunta titulo="Ya guardé. ¿Puedo vender?">Sí. El resultado muestra <x-ayuda.ui>Ir a vender</x-ayuda.ui>, que abre el <x-ayuda.enlace tema="punto-de-venta">punto de venta</x-ayuda.enlace>.</x-ayuda.pregunta>
+<x-ayuda.pregunta titulo="Ya guardé. ¿Puedo vender?">Sí. El resultado lista los productos que guardaste, con su precio y stock, y muestra <x-ayuda.ui>Ir a vender</x-ayuda.ui>, que abre el <x-ayuda.enlace tema="punto-de-venta">punto de venta</x-ayuda.enlace>.</x-ayuda.pregunta>

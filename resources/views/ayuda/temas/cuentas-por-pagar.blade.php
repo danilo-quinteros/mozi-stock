@@ -1,5 +1,6 @@
 <p>Cuentas por pagar reúne lo que tu empresa debe a proveedores y acreedores: compras y egresos que no pagaste completos, y obligaciones que registres a mano.</p>
 <p><x-ayuda.ruta :pasos="['Ventas y finanzas', 'Cuentas por pagar']" /></p>
+<x-ayuda.video id="compra-credito" />
 <x-ayuda.captura id="cuentas-por-pagar" alt="Cuentas por pagar con indicadores y lista" />
 
 <h2>De dónde salen las cuentas</h2>

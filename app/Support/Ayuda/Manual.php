@@ -42,6 +42,7 @@ final class Manual
     {
         return [
             // Inicio
+            self::tema('videos', 'Inicio', 'Videos', 'Videos de un minuto, con voz y subtítulos: carga tus productos, compra y vende desde el primer día.', 'play', [], 'video videos tutorial ver aprender empezar vender primer dia carga compra pos'),
             self::tema('primeros-pasos', 'Inicio', 'Primeros pasos', 'La guía de configuración, el menú, la sucursal de trabajo y cómo pedir ayuda.', 'sparkles', [], 'empezar configurar guia inicio menu sucursal tema oscuro claro idioma ayuda'),
             self::tema('conceptos-clave', 'Inicio', 'Conceptos clave', 'Cotización y venta, vendido y cobrado, stock por sucursal y caja: las reglas que usa todo el sistema.', 'info', [], 'cotizacion venta vendido cobrado ingreso stock sucursal caja credito reglas'),
             self::tema('resumen', 'Inicio', 'Panel de inicio', 'Qué muestra la pantalla Resumen: cobros del día, valor vendido, stock bajo y más vendidos.', 'dashboard', ['dashboard'], 'resumen dashboard indicadores panel hoy'),
@@ -117,6 +118,11 @@ final class Manual
 
         return array_values(array_filter(self::temas(), function (array $tema) use ($saas, $capacidades): bool {
             if ($tema['saas'] && ! $saas) {
+                return false;
+            }
+
+            // La página Videos aparece cuando hay al menos un video generado (public/manual/videos).
+            if ($tema['slug'] === 'videos' && Videos::todos() === []) {
                 return false;
             }
 

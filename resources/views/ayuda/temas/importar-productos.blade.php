@@ -1,5 +1,5 @@
 <p>Si ya tienes tu lista de productos en Excel, puedes cargarla de una vez. No necesitas una plantilla: indicas qué columna es cada dato y revisas todo antes de guardar.</p>
-<p><x-ayuda.ruta :pasos="['Inventario', 'Productos', 'Importar']" /></p>
+<p><x-ayuda.ruta :pasos="['Inventario', 'Productos', 'Importar desde Excel']" /></p>
 
 <h2>Antes de subir el archivo</h2>
 <ul>

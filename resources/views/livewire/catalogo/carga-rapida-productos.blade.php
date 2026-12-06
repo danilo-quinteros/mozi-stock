@@ -11,7 +11,7 @@
         </div>
         <div class="page-actions">
             <a class="btn ghost" href="{{ route('productos.index') }}"><x-icon name="arrow-left" size="sm" /> {{ __('Volver a productos') }}</a>
-            <a class="btn ghost" href="{{ route('productos.importar') }}"><x-icon name="upload" size="sm" /> {{ __('Tengo un Excel') }}</a>
+            <a class="btn ghost" href="{{ route('productos.importar') }}"><x-icon name="upload" size="sm" /> {{ __('Importar desde Excel') }}</a>
         </div>
     </div>
 
@@ -23,6 +23,20 @@
                 <div><span class="subtle">{{ __('Con stock inicial') }}</span><b>{{ $resultado['stock']['productos'] ?? 0 }}</b></div>
                 <div><span class="subtle">{{ __('Omitidos (ya existían)') }}</span><b>{{ $resultado['omitidas_existentes'] ?? 0 }}</b></div>
             </div>
+            @if ($guardados !== [])
+                <div class="table-wrap carga-rapida-guardados" data-test="carga-rapida-guardados"><table>
+                    <thead><tr><th>{{ __('Producto') }}</th><th>{{ __('Precio consumidor') }}</th><th>{{ __('Stock inicial') }}</th></tr></thead>
+                    <tbody>
+                        @foreach ($guardados as $guardado)
+                            <tr>
+                                <td><b>{{ $guardado['nombre'] }}</b></td>
+                                <td>{{ $guardado['precio'] === null ? '—' : \App\Support\Decimal::bs($guardado['precio']) }}</td>
+                                <td>{{ $guardado['stock'] === null ? __('Sin stock') : \App\Support\Decimal::formatear($guardado['stock']) }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table></div>
+            @endif
             @if (! empty($resultado['stock']))
                 <div class="notice"><x-icon name="box" /><div>
                     <b>{{ __('Stock inicial cargado en :sucursal', ['sucursal' => $resultado['stock']['sucursal']]) }}</b>

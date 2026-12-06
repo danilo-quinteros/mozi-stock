@@ -1,5 +1,6 @@
 <p>Pedidos y ventas es un solo módulo: armas un pedido con cliente, productos, precios y descuentos, y lo guardas como <b>cotización</b> o lo <b>confirmas como venta</b>. Solo la venta confirmada descuenta stock y registra el cobro.</p>
 <p><x-ayuda.ruta :pasos="['Ventas y finanzas', 'Pedidos']" /></p>
+<x-ayuda.video id="cotizacion" />
 
 <h2>La lista de pedidos</h2>
 <p>Arriba ves cuántas cotizaciones están pendientes, cuántos pedidos se convirtieron en venta y cuántos se cancelaron. Las pestañas filtran la lista:</p>
@@ -15,7 +16,7 @@
 <x-ayuda.pasos>
     <x-ayuda.paso titulo="Pulsa «Nuevo pedido»">Para vender rápido en mostrador usa <x-ayuda.ui>Venta rápida</x-ayuda.ui>, que abre el <x-ayuda.enlace tema="punto-de-venta">Punto de venta</x-ayuda.enlace>.</x-ayuda.paso>
     <x-ayuda.paso titulo="Revisa la sucursal y elige el cliente">Busca al cliente por nombre o CI/NIT. Si no existe, regístralo con el botón <x-ayuda.ui>+</x-ayuda.ui> sin salir del pedido. Sin cliente, la venta queda a nombre de <b>Consumidor final</b>.</x-ayuda.paso>
-    <x-ayuda.paso titulo="Agrega los productos">Búscalos por nombre o escanea su código de barras. En cada línea eliges la cantidad, la <b>lista de precio</b> (Consumidor, Minorista o Mayorista) y un descuento en Bs o en %. Si el stock no alcanza, la línea lo avisa.</x-ayuda.paso>
+    <x-ayuda.paso titulo="Agrega los productos">Haz clic en el buscador: se abre la lista de tus productos. Marca los que quieras y pulsa <x-ayuda.ui>Agregar marcados a la tabla</x-ayuda.ui>. También puedes escribir el nombre (la lista se filtra) o escanear el código de barras. En cada línea eliges la cantidad, la <b>lista de precio</b> (Consumidor, Minorista o Mayorista) y un descuento en Bs o en %. Si el stock no alcanza, la línea lo avisa.</x-ayuda.paso>
     <x-ayuda.paso titulo="Aplica un descuento global si corresponde">En el <b>Resumen</b>, en Bs o en %, sobre el total. El resumen muestra el subtotal, los descuentos y el <b>Total del pedido</b>.</x-ayuda.paso>
     <x-ayuda.paso titulo="Elige la forma de pago">Efectivo, Electrónico o Mixto y, si es a crédito, activa <x-ayuda.ui>Pago en cuotas</x-ayuda.ui>. Lo explica <x-ayuda.enlace tema="formas-de-pago">Formas de pago</x-ayuda.enlace>.</x-ayuda.paso>
     <x-ayuda.paso titulo="Guarda o confirma"><x-ayuda.ui>Guardar cotización</x-ayuda.ui> lo deja pendiente sin tocar stock ni caja. <x-ayuda.ui>Confirmar venta</x-ayuda.ui> muestra un resumen final; al aceptarlo se descuenta el stock y se registra el cobro.</x-ayuda.paso>

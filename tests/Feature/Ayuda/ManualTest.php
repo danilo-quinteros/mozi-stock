@@ -4,7 +4,9 @@ use App\Domain\Tenancy\CapacidadesEmpresa;
 use App\Models\Sucursal;
 use App\Models\User;
 use App\Support\Ayuda\Manual;
+use App\Support\Ayuda\Videos;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\View;
 
@@ -144,4 +146,85 @@ test('MoziStudios ve el manual completo sin enlaces a pantallas de empresa', fun
     $this->actingAs($superadmin);
 
     $this->get(route('ayuda.tema', 'ordenes-de-produccion'))->assertOk()->assertDontSee('Abrir esta pantalla');
+});
+
+test('el video de un tema se muestra con su portada y duración solo si el archivo existe', function () {
+    [, $admin] = empresaConAdministrador();
+    $this->actingAs($admin)->withoutVite();
+    $publica = sys_get_temp_dir().'/mozistock-videos-'.uniqid();
+    mkdir($publica.'/manual/videos', 0777, true);
+    file_put_contents($publica.'/manual/videos/indice.json', json_encode([
+        'carga-productos' => ['titulo' => 'Carga tus productos', 'descripcion' => 'Nombre, precio y stock.', 'tema' => 'carga-rapida', 'segundos' => 65],
+        'sin-archivo' => ['titulo' => 'Video que aún no se generó', 'segundos' => 30],
+    ]));
+    file_put_contents($publica.'/manual/videos/carga-productos.mp4', 'mp4');
+    file_put_contents($publica.'/manual/videos/carga-productos.jpg', 'jpg');
+    $original = public_path();
+    app()->usePublicPath($publica);
+    Videos::olvidar();
+
+    try {
+        expect(array_keys(Videos::todos()))->toBe(['carga-productos']);
+
+        $this->get(route('ayuda.tema', 'carga-rapida'))->assertOk()
+            ->assertSee('data-video="carga-productos"', false)
+            ->assertSee('manual/videos/carga-productos.mp4', false)
+            ->assertSee('manual/videos/carga-productos.jpg', false)
+            ->assertSee('Video: Carga tus productos')
+            ->assertSee('1:05');
+
+        // Sin el archivo, fuera de local no se muestra nada.
+        unlink($publica.'/manual/videos/carga-productos.mp4');
+        Videos::olvidar();
+        $this->get(route('ayuda.tema', 'carga-rapida'))->assertOk()->assertDontSee('data-video=', false);
+    } finally {
+        app()->usePublicPath($original);
+        Videos::olvidar();
+        File::deleteDirectory($publica);
+    }
+});
+
+test('la página Videos agrupa y ordena los videos, y la portada destaca los de empezar a vender', function () {
+    [, $admin] = empresaConAdministrador();
+    $this->actingAs($admin)->withoutVite();
+    $publica = sys_get_temp_dir().'/mozistock-videos-'.uniqid();
+    mkdir($publica.'/manual/videos', 0777, true);
+    file_put_contents($publica.'/manual/videos/indice.json', json_encode([
+        'vender' => ['titulo' => 'Video de vender', 'descripcion' => 'Cobra en el mostrador.', 'tema' => 'punto-de-venta', 'grupo' => 'inicio', 'orden' => 2, 'segundos' => 57],
+        'credito' => ['titulo' => 'Video de crédito', 'descripcion' => 'Abonos.', 'tema' => 'ventas-a-credito', 'grupo' => 'despues', 'orden' => 3, 'segundos' => 70],
+        'productos' => ['titulo' => 'Video de productos', 'descripcion' => 'Nombre, precio y stock.', 'tema' => 'carga-rapida', 'grupo' => 'inicio', 'orden' => 1, 'segundos' => 62],
+    ]));
+    foreach (['vender', 'credito', 'productos'] as $id) {
+        file_put_contents($publica."/manual/videos/{$id}.mp4", 'mp4');
+    }
+    $original = public_path();
+    app()->usePublicPath($publica);
+    Videos::olvidar();
+
+    try {
+        expect(array_keys(Videos::todos()))->toBe(['productos', 'vender', 'credito'])
+            ->and(array_keys(Videos::agrupados()))->toBe(['Empieza a vender hoy', 'Cuando ya vendes'])
+            ->and(array_column(Manual::visibles($admin), 'slug')[0])->toBe('videos');
+
+        $this->get(route('ayuda.tema', 'videos'))->assertOk()
+            ->assertSeeInOrder(['Empieza a vender hoy', 'Video de productos', 'Video de vender', 'Cuando ya vendes', 'Video de crédito'])
+            ->assertSee('id="video-productos"', false)
+            ->assertSee('href="'.route('ayuda.tema', 'carga-rapida').'"', false)
+            ->assertSee('1:02');
+
+        $this->get(route('ayuda'))->assertOk()
+            ->assertSee('data-test="ayuda-videos-portada"', false)
+            ->assertSee(route('ayuda.tema', 'videos').'#video-vender', false)
+            ->assertDontSee('Video de crédito');
+
+        // Sin videos generados, la página no existe y la portada no los anuncia.
+        File::delete(File::glob($publica.'/manual/videos/*.mp4'));
+        Videos::olvidar();
+        $this->get(route('ayuda.tema', 'videos'))->assertNotFound();
+        $this->get(route('ayuda'))->assertOk()->assertDontSee('data-test="ayuda-videos-portada"', false);
+    } finally {
+        app()->usePublicPath($original);
+        Videos::olvidar();
+        File::deleteDirectory($publica);
+    }
 });

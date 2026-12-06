@@ -14,7 +14,7 @@
                         <x-icon name="history" /> {{ __('Sincronizar con Cyclone') }}
                     </button>
                 @endif
-                <a class="btn ghost" href="{{ route('productos.importar') }}"><x-icon name="upload" /> {{ __('Importar') }}</a>
+                <a class="btn ghost" href="{{ route('productos.importar') }}"><x-icon name="upload" /> {{ __('Importar desde Excel') }}</a>
                 <a class="btn ghost" href="{{ route('productos.carga-rapida') }}" data-test="boton-carga-rapida"><x-icon name="table" /> {{ __('Carga rápida') }}</a>
                 <a class="btn primary" href="{{ route('productos.crear') }}"><x-icon name="plus" /> {{ __('Nuevo producto') }}</a>
             </div>
@@ -166,7 +166,7 @@
                                                 <p>{{ __('Aún no hay productos registrados. Escribe tu lista con nombre, precio y stock en una sola pantalla.') }}</p>
                                                 <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px">
                                                     <a class="btn primary" href="{{ route('productos.carga-rapida') }}"><x-icon name="table" /> {{ __('Carga rápida') }}</a>
-                                                    <a class="btn ghost" href="{{ route('productos.importar') }}"><x-icon name="upload" /> {{ __('Tengo un Excel') }}</a>
+                                                    <a class="btn ghost" href="{{ route('productos.importar') }}"><x-icon name="upload" /> {{ __('Importar desde Excel') }}</a>
                                                 </div>
                                             </div>
                                         @else

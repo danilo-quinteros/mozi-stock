@@ -7,7 +7,7 @@
      y un lector rápido perdería unidades. Si nada se agregó, el texto se restaura para elegir
      entre las sugerencias.
 
-     Panel «Agregar productos» (compras, ajustes, traspasos y recetas; no en ventas): al hacer clic en el buscador o al
+     Panel «Agregar productos» (compras, ajustes, traspasos, recetas y pedidos; no en el POS): al hacer clic en el buscador o al
      escribir (updatedBusqueda) se abre debajo con pestañas Todos / Stock bajo / categorías y hasta 18 productos que se
      filtran con lo que se escribe. En esas pantallas la lista desplegable antigua está inhabilitada (se conserva abajo;
      se restaura con muestraListaDesplegable() en CapturaProductos).
@@ -16,7 +16,7 @@
 @php
     $conListado = $this->ofreceListadoMasivo();
     $listadoAbierto = $conListado && $this->listadoAbierto;
-    // Lista desplegable antigua: solo donde no hay panel (Pedidos) o si se restaura, y nunca encima del panel abierto.
+    // Lista desplegable antigua: solo donde no hay panel o si se restaura, y nunca encima del panel abierto.
     $listaDesplegable = $this->muestraListaDesplegable() && ! $listadoAbierto;
 @endphp
 <div class="buscador-captura"
@@ -166,7 +166,7 @@
                     @foreach ($listado['productos'] as $producto)
                         @php
                             $stock = (string) $producto->stock;
-                            $alerta = $listado['conStock'] ? ListadoProductos::alerta($stock, (string) $producto->minimo) : 'normal';
+                            $alerta = $listado['conStock'] && $producto->controla_stock ? ListadoProductos::alerta($stock, (string) $producto->minimo) : 'normal';
                         @endphp
                         <label class="multipick-item" wire:key="listado-{{ $producto->id }}" :class="{ 'is-checked': marcados.includes({{ $producto->id }}) }">
                             <input type="checkbox" value="{{ $producto->id }}" :checked="marcados.includes({{ $producto->id }})" @change="alternar({{ $producto->id }})"
@@ -175,7 +175,9 @@
                                 <b title="{{ $producto->nombre }}">{{ $producto->nombre }}</b>
                                 <small>
                                     {{ implode(' · ', array_filter([$producto->marca, $producto->sku])) }}@if ($producto->sku || $producto->marca) · @endif
-                                    @if ($listado['conStock'])
+                                    @if (! $producto->controla_stock)
+                                        {{ __('Sin control de stock') }}
+                                    @elseif ($listado['conStock'])
                                         <span @class(['multipick-bajo' => $alerta !== 'normal'])>{{ __('Stock :cantidad', ['cantidad' => Decimal::formatear($stock)]) }} {{ $producto->unidadStock() }}@if ($alerta === 'bajo') · {{ __('mín. :minimo', ['minimo' => Decimal::formatear((string) $producto->minimo)]) }}@endif</span>
                                     @else
                                         {{ $producto->unidadStock() }}

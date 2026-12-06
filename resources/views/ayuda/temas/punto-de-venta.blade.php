@@ -1,5 +1,6 @@
 <p>El punto de venta (POS) está pensado para el mostrador: buscas o escaneas, cobras y sigues con el siguiente cliente, todo en una sola pantalla. Guarda y confirma la venta en un solo paso, con las mismas reglas de <x-ayuda.enlace tema="pedidos-y-ventas">Pedidos y ventas</x-ayuda.enlace>.</p>
 <p><x-ayuda.ruta :pasos="['Ventas y finanzas', 'Pedidos', 'Venta rápida']" /></p>
+<x-ayuda.video id="vender-pos" />
 <x-ayuda.captura id="pos" alt="Punto de venta con catálogo y venta actual" />
 
 <h2>Vender en el POS</h2>

@@ -1,5 +1,6 @@
 <p>Una venta a crédito se entrega hoy y se cobra en partes. MoziStock guarda cada pago en su fecha real, así el reporte de cobros de cada día muestra solo el dinero que entró ese día.</p>
 <p><x-ayuda.ruta :pasos="['Ventas y finanzas', 'Cuentas por cobrar', 'Ver historial']" /></p>
+<x-ayuda.video id="venta-credito" />
 
 <h2>1. Vender a crédito</h2>
 <x-ayuda.pasos>

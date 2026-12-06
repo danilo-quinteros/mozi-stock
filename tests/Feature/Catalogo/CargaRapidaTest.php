@@ -9,6 +9,7 @@ use App\Models\Producto;
 use App\Models\Sucursal;
 use App\Models\UnidadMedida;
 use App\Models\User;
+use App\Support\Decimal;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -54,7 +55,10 @@ test('a new business types name, price and stock and saves everything in one cli
         ->assertHasNoErrors()
         ->assertSee('Productos guardados')
         ->assertSee('Stock inicial cargado en Central')
-        ->assertSee('Ir a vender');
+        ->assertSee('Ir a vender')
+        // El resultado lista lo guardado, en el orden de la tabla.
+        ->assertSeeHtml('data-test="carga-rapida-guardados"')
+        ->assertSeeInOrder(['Coca-Cola 2 L', Decimal::bs('13.50'), '24', 'Pan molde', Decimal::bs('12'), 'Sin stock', 'Arroz 1 kg', Decimal::bs('9.80'), '10']);
 
     $productos = Producto::query()->get()->keyBy('nombre');
     $unidad = UnidadMedida::query()->where('nombre', 'Unidad')->value('id');
@@ -215,7 +219,11 @@ test('sellers cannot open the quick load or run it', function () {
 test('the products screen offers the quick load and the file import screen does not show or open quick loads', function () {
     $this->get(route('productos.index'))->assertOk()
         ->assertSee('data-test="boton-carga-rapida"', false)
-        ->assertSee('data-test="productos-vacio"', false);
+        ->assertSee('data-test="productos-vacio"', false)
+        // El mismo texto en todos los accesos a la importación: encabezado y estado vacío.
+        ->assertSeeInOrder(['Importar desde Excel', 'Importar desde Excel'])
+        ->assertDontSee('Tengo un Excel');
+    $this->get(route('productos.carga-rapida'))->assertOk()->assertSee('Importar desde Excel');
 
     $importacion = app(PrepararCargaRapida::class)->crear($this->admin, filasCargaRapida([['Agua', '3']]), null);
 

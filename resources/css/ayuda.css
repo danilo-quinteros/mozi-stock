@@ -136,8 +136,32 @@ html[data-theme="dark"] .solo-claro,html[data-theme="light"] .solo-oscuro{displa
 /* Video (fase 2) */
 .ayuda-video{margin:18px 0 0}
 .ayuda-video-marco{position:relative;aspect-ratio:16/9;border:1px solid var(--border);border-radius:14px;overflow:hidden;background:#000}
-.ayuda-video-marco iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
-.ayuda-video figcaption{margin-top:8px;color:var(--faint);font-size:12px;text-align:center}
+.ayuda-video-marco iframe,.ayuda-video-marco video{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
+.ayuda-video figcaption{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:8px;color:var(--faint);font-size:12px;text-align:center}
+.ayuda-video figcaption b{color:var(--text)}
+
+/* Página Videos: un video por fila con su título y descripción */
+.ayuda-videos{display:grid;gap:26px;margin-top:12px}
+.ayuda-video-tarjeta{scroll-margin-top:90px}
+.ayuda-video-tarjeta .ayuda-video{margin:0}
+.ayuda-video-texto h3{display:flex;align-items:center;gap:9px;margin:12px 0 4px;font-size:16px}
+.ayuda-video-texto h3 small{margin-left:auto;color:var(--faint);font-size:12px;font-weight:600}
+.ayuda-video-numero{flex-shrink:0;width:24px;height:24px;display:inline-grid;place-items:center;border-radius:50%;background:var(--accent-soft);color:var(--brand-bright);font-size:12px}
+.ayuda-video-texto p{margin:0 0 6px}
+
+/* Portada: los videos para empezar */
+.ayuda-videos-portada{max-width:1100px;margin:0 auto 30px}
+.ayuda-videos-portada-titulo{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:12px}
+.ayuda-videos-portada-titulo h2{display:flex;align-items:center;gap:8px;margin:0;color:var(--text-strong);font-size:16px}
+.ayuda-videos-mini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.ayuda-video-mini{display:grid;align-content:start;gap:6px;padding:10px 10px 14px;border:1px solid var(--border);border-radius:14px;background:var(--panel);text-decoration:none;color:inherit;transition:border-color .2s}
+.ayuda-video-mini:hover{border-color:var(--accent-border)}
+.ayuda-video-mini-portada{position:relative;aspect-ratio:16/9;margin-bottom:4px;border-radius:10px;overflow:hidden;background:#000}
+.ayuda-video-mini-portada img{display:block;width:100%;height:100%;object-fit:cover}
+.ayuda-video-mini-play{position:absolute;inset:0;margin:auto;width:46px;height:46px;display:grid;place-items:center;border-radius:50%;background:rgba(0,0,0,.6);color:#fff}
+.ayuda-video-mini-portada small{position:absolute;right:8px;bottom:8px;padding:2px 7px;border-radius:6px;background:rgba(0,0,0,.72);color:#fff;font-size:11px;font-weight:650}
+.ayuda-video-mini b{padding:0 4px;color:var(--text-strong);font-size:14px}
+.ayuda-video-mini>span:last-child{padding:0 4px;color:var(--muted);font-size:12.5px;line-height:1.5}
 
 /* Preguntas frecuentes */
 .ayuda-pregunta{border:1px solid var(--border);border-radius:13px;background:var(--panel);overflow:hidden}
@@ -158,7 +182,7 @@ html[data-theme="dark"] .solo-claro,html[data-theme="light"] .solo-oscuro{displa
 .ayuda-siguiente small{justify-content:flex-end}
 
 @media(max-width:1200px){.ayuda-tema{grid-template-columns:minmax(0,820px)}.ayuda-en-pagina{display:none}}
-@media(max-width:1000px){.ayuda-destacados{grid-template-columns:1fr}}
+@media(max-width:1000px){.ayuda-destacados,.ayuda-videos-mini{grid-template-columns:1fr}}
 @media(max-width:900px){
     .ayuda-barra-menu{display:grid}
     .ayuda-marca{width:auto}

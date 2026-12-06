@@ -26,13 +26,13 @@
 @media(max-width:720px){.import-steps li{padding-right:10px}.import-decision .btn{flex:1 1 100%}.import-unidad-nueva{grid-template-columns:1fr}}
 /* Carga rápida de productos: tabla de casillas; en el celular cada fila es una tarjeta. */
 .carga-rapida-sucursal{max-width:340px;margin-bottom:14px}
-.carga-rapida-tabla table{min-width:640px}
+.carga-rapida-tabla table{min-width:560px}
 .carga-rapida-tabla td{padding:6px 6px;vertical-align:middle}
 .carga-rapida-tabla th{padding:9px 6px;white-space:nowrap}
 .carga-rapida-tabla .input{min-height:36px}
-.carga-rapida-tabla td:nth-child(2){min-width:220px}
-.carga-rapida-tabla td:nth-child(3),.carga-rapida-tabla td:nth-child(4){width:120px}
-.carga-rapida-tabla td:nth-child(5){width:170px}
+.carga-rapida-tabla td:nth-child(2){min-width:170px;width:48%}
+.carga-rapida-tabla td:nth-child(3),.carga-rapida-tabla td:nth-child(4){width:100px}
+.carga-rapida-tabla td:nth-child(5){width:150px}
 .carga-rapida-num{width:34px;color:var(--faint);font-size:11px;text-align:center;font-variant-numeric:tabular-nums}
 .carga-rapida-quitar{width:40px}
 .carga-rapida-error .input{border-color:var(--red)}
@@ -58,3 +58,6 @@
 .carga-rapida-mensajes{display:block}
 .carga-rapida-mensajes td:first-child{display:none}
 }
+
+/* Resultado de la carga rápida: lo que se guardó */
+.carga-rapida-guardados{margin:16px 0;max-height:420px;overflow:auto}

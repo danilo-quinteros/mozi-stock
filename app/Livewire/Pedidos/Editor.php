@@ -45,6 +45,12 @@ class Editor extends Component
         return true;
     }
 
+    /** Panel «Agregar productos» como en compras: marcar varios y agregarlos juntos (05/12/2026). */
+    protected function ofreceListadoMasivo(): bool
+    {
+        return true;
+    }
+
     #[Locked]
     public ?int $pedidoId = null;
 

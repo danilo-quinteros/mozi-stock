@@ -14,7 +14,8 @@ use Livewire\Livewire;
 /*
  * Panel «Agregar productos» del buscador compartido: al hacer clic en el buscador de compras, ajustes, traspasos y
  * recetas se abre una lista de hasta 18 productos con pestañas Todos / Stock bajo / categorías, que se filtra con lo
- * que se escribe; los marcados se agregan juntos a la tabla. Pedidos y POS no lo ofrecen.
+ * que se escribe; los marcados se agregan juntos a la tabla. Pedidos también lo ofrece (con lo que se vende sin
+ * control de stock); el POS no, porque tiene su propio catálogo.
  */
 
 function categoriaDe(Empresa $empresa, string $nombre): Categoria
@@ -116,11 +117,13 @@ test('Enter sin una coincidencia única abre el panel con lo escrito; el escáne
         ->assertSee('Detergente 1 kg');
 });
 
-test('Pedidos conserva la lista desplegable de siempre al escribir', function () {
+test('Pedidos abre el panel al escribir, en vez de la lista desplegable antigua', function () {
     Livewire::test(Editor::class)
+        ->set('sucursal_id', (string) $this->matriz->id)
         ->set('busqueda', 'gaseosa')
-        ->assertSet('listadoAbierto', false)
-        ->assertSeeHtml('role="listbox"')
+        ->assertSet('listadoAbierto', true)
+        ->assertSeeHtml('data-test="listado-masivo"')
+        ->assertDontSeeHtml('role="listbox"')
         ->assertSee('Gaseosa 2 L');
 });
 
@@ -214,15 +217,32 @@ test('traspasos ofrecen el panel con el stock del origen', function () {
         ->assertReturned(2);
 });
 
-test('Pedidos y POS no ofrecen el panel: venden de a uno', function () {
-    Livewire::test(Editor::class)
-        ->call('abrirListado')
-        ->assertSet('listadoAbierto', false)
-        ->assertDontSeeHtml('data-test="listado-masivo"')
-        ->call('agregarMarcados', [$this->agua->id])
-        ->assertReturned(0)
-        ->assertSet('lineas', []);
+test('Pedidos ofrece el panel con lo que se vende sin control de stock, y agrega líneas de venta', function () {
+    $sinControl = Producto::query()->where('nombre', 'Servicio de entrega')->sole();
+    $materia = productoDe($this->empresa, ['nombre' => 'Harina en bolsa', 'clase' => Producto::CLASE_MATERIA_PRIMA]);
 
+    $pantalla = Livewire::test(Editor::class)
+        ->set('sucursal_id', (string) $this->matriz->id)
+        ->call('abrirListado')
+        ->assertSet('listadoAbierto', true)
+        ->assertSeeHtml('Todos<small>5</small>')
+        // El servicio no cuenta como stock bajo: no controla stock.
+        ->assertSeeHtml('Stock bajo<small>2</small>')
+        ->assertSee('Servicio de entrega')
+        ->assertSee('Sin control de stock')
+        ->assertDontSee('Harina en bolsa')
+        ->call('agregarMarcados', [$this->agua->id, $sinControl->id, $materia->id])
+        ->assertReturned(2)
+        ->assertSet('listadoAbierto', false)
+        ->assertSee('2 productos agregados a la tabla. 1 ya no está disponible.');
+
+    $lineas = collect($pantalla->get('lineas'));
+    expect($lineas->pluck('id')->all())->toBe([$this->agua->id, $sinControl->id])
+        ->and($lineas->pluck('tipo_precio')->unique()->all())->toBe(['consumidor'])
+        ->and($lineas->pluck('cantidad')->all())->toBe(['1', '1']);
+});
+
+test('el POS no ofrece el panel: tiene su propio catálogo', function () {
     Livewire::test(Pos::class)
         ->call('abrirListado')
         ->assertSet('listadoAbierto', false)
