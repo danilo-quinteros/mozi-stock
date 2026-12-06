@@ -32,7 +32,7 @@ final class ResponderLista
 
     /**
      * Cyclone envía la lista a la distribuidora: la primera vez, de nuevo mientras no la acepte, o corregida después
-     * de un rechazo. La versión sube solo si cambian las líneas (§ 3.4).
+     * de un rechazo. La versión sube solo si cambian las líneas de una lista que la distribuidora ya vio (§ 3.4).
      *
      * @param  array<int|string, mixed>  $lineas  [{clave, cantidad, precio}]
      */
@@ -42,9 +42,11 @@ final class ResponderLista
             $antes = ['estado' => $lista->estado, 'version' => $lista->version, 'total' => Lineas::total($lista->lineas), 'motivo_rechazo' => $lista->motivo_rechazo];
             $nuevas = Lineas::revisadas($lista, $lineas);
 
+            // La versión cuenta los cambios que la distribuidora no vio: la primera revisión de una lista suya (Por
+            // revisar, todavía sin precios de Cyclone) no la sube; reenviar sin cambios, tampoco.
             if ($nuevas !== $lista->lineas) {
+                $lista->version += $lista->estado === ListaCompartida::PENDIENTE_CYCLONE ? 0 : 1;
                 $lista->lineas = $nuevas;
-                $lista->version++;
             }
 
             $lista->estado = ListaCompartida::PENDIENTE_DISTRIBUIDORA;

@@ -2,11 +2,13 @@
 @use('App\Domain\Inventario\DatosLote')
 @use('Illuminate\Support\Js')
 {{-- Captura rápida compartida. Variables: $filas, $sugerencias, $seleccionadas, $mensajeCaptura y, según el modo,
-     $etiquetaStock y $etiquetaDespues (ajustes y traspasos) o $modo = 'compra' (cantidad, costo unitario y subtotal).
+     $etiquetaStock y $etiquetaDespues (ajustes y traspasos), $modo = 'compra' (cantidad, costo unitario y subtotal; con
+     $etiquetaCosto y $avisoSubtotal opcionales) o $modo = 'cantidad' (solo la cantidad, listas a Cyclone).
      Opcional: $reservados (producto_id => cantidad Por despachar en la sucursal, Despachos § 5.4).
      En compras, cada fila trae 'clave' (uid de la línea) y, en productos con vencimiento, 'lote' = true con su
      número y vencimiento (ESPECIFICACION_LOTES_Y_VENCIMIENTOS.md § 4). --}}
 @php($esCompra = ($modo ?? 'stock') === 'compra')
+@php($soloCantidad = ($modo ?? 'stock') === 'cantidad')
 <section class="card rapid-main">
     <div class="rapid-title"><h2>{{ __('Agregar productos') }}</h2><span class="rapid-kbd">{{ __('F2 · Buscar') }}</span></div>
     @include('livewire.inventario.partials.buscador', ['sugerencias' => $sugerencias])
@@ -22,7 +24,7 @@
     <div class="table-wrap rapid-table-wrap">
         <table class="rapid-table">
             <thead><tr><th><span class="sr-only">{{ __('Seleccionar') }}</span></th><th>{{ __('Producto') }}</th><th>{{ __('Código') }}</th>
-                @if ($esCompra)<th>{{ __('Cantidad') }}</th><th>{{ __('Costo unitario') }}</th><th>{{ __('Subtotal') }}</th>@else<th>{{ __($etiquetaStock) }}</th><th>{{ __('Cantidad') }}</th><th>{{ __($etiquetaDespues) }}</th>@endif
+                @if ($esCompra)<th>{{ __('Cantidad') }}</th><th>{{ __($etiquetaCosto ?? 'Costo unitario') }}</th><th>{{ __('Subtotal') }}</th>@elseif ($soloCantidad)<th>{{ __('Cantidad') }}</th>@else<th>{{ __($etiquetaStock) }}</th><th>{{ __('Cantidad') }}</th><th>{{ __($etiquetaDespues) }}</th>@endif
                 <th><span class="sr-only">{{ __('Quitar') }}</span></th></tr></thead>
             <tbody>
                 @forelse ($filas as $fila)
@@ -84,12 +86,17 @@
                                 <input class="input rapid-numeric" type="text" inputmode="decimal" aria-label="{{ __('Cantidad de :nombre', ['nombre' => $producto->nombre]) }}"
                                     wire:model.live.debounce.400ms="lineas.{{ $fila['indice'] }}.cantidad">
                             </td>
-                            <td data-label="{{ __('Costo unitario') }}">
-                                <input class="input rapid-numeric" type="text" inputmode="decimal" placeholder="0,00" aria-label="{{ __('Costo unitario de :nombre', ['nombre' => $producto->nombre]) }}"
+                            <td data-label="{{ __($etiquetaCosto ?? 'Costo unitario') }}">
+                                <input class="input rapid-numeric" type="text" inputmode="decimal" placeholder="0,00" aria-label="{{ isset($etiquetaCosto) ? __($etiquetaCosto).': '.$producto->nombre : __('Costo unitario de :nombre', ['nombre' => $producto->nombre]) }}"
                                     wire:model.live.debounce.400ms="lineas.{{ $fila['indice'] }}.costo">
                             </td>
                             <td data-label="{{ __('Subtotal') }}" @class(['danger-text' => $fila['subtotal'] === null])>
-                                {{ $fila['subtotal'] === null ? __('Revisa cantidad y costo') : Decimal::bs($fila['subtotal']) }}
+                                {{ $fila['subtotal'] === null ? __($avisoSubtotal ?? 'Revisa cantidad y costo') : Decimal::bs($fila['subtotal']) }}
+                            </td>
+                        @elseif ($soloCantidad)
+                            <td data-label="{{ __('Cantidad') }}">
+                                <input class="input rapid-numeric" type="text" inputmode="decimal" aria-label="{{ __('Cantidad de :nombre', ['nombre' => $producto->nombre]) }}"
+                                    wire:model.live.debounce.400ms="lineas.{{ $fila['indice'] }}.cantidad">
                             </td>
                         @else
                             <td data-label="{{ __($etiquetaStock) }}">{{ Decimal::formatear($fila['actual']) }}@isset($reservados[$producto->id])<small class="accent-text" data-reservado>{{ __('Reservado por despachar: :cantidad', ['cantidad' => Decimal::formatear($reservados[$producto->id])]) }}</small>@endisset

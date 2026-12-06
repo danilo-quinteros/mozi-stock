@@ -8,7 +8,6 @@
             <p class="lead">{{ __('Prepara cotizaciones y conviértelas en ventas.') }}</p>
         </div>
         <div class="page-actions">
-            @include('livewire.listas-compartidas.acceso')
             <a class="btn soft" href="{{ route('pos') }}"><x-icon name="pos" /> {{ __('Venta rápida') }}</a>
             <a class="btn primary" href="{{ route('pedidos.crear') }}"><x-icon name="plus" /> {{ __('Nuevo pedido') }}</a>
         </div>

@@ -10,12 +10,7 @@
                 : __('Listas que tú y Cyclone se envían. No son compras: cuando aceptas y recibes los productos, las conviertes en compra.') }}</p>
         </div>
         <div class="page-actions">
-            <a class="btn ghost" href="{{ $cyclone ? route('pedidos.index') : route('compras.index') }}"><x-icon name="arrow-left" /> {{ $cyclone ? __('Pedidos') : __('Compras') }}</a>
-            @if ($cyclone)
-                <a class="btn primary" href="{{ route('pedidos.crear') }}"><x-icon name="plus" /> {{ __('Nuevo pedido') }}</a>
-            @else
-                <a class="btn primary" href="{{ route('compras.crear') }}"><x-icon name="plus" /> {{ __('Nueva compra') }}</a>
-            @endif
+            <a class="btn primary" href="{{ route($rutaNueva) }}" data-nueva-lista><x-icon name="plus" /> {{ $cyclone ? __('Nueva venta') : __('Nueva compra') }}</a>
         </div>
     </div>
 
@@ -37,7 +32,7 @@
                             <td>{{ Decimal::bs($total($lista)) }}</td>
                             <td><span class="badge {{ $estado['insignia'] }}">{{ $estado['etiqueta'] }}</span></td>
                             <td>{{ $lista->updated_at?->timezone(config('mozistock.business_timezone'))->format('d/m/Y H:i') }}</td>
-                            <td><a class="btn sm ghost" href="{{ route('listas-compartidas.ver', $lista->codigo) }}">{{ __('Abrir') }} <x-icon name="arrow" size="sm" /></a></td>
+                            <td><a class="btn sm ghost" href="{{ route($rutaVer, $lista->codigo) }}">{{ __('Abrir') }} <x-icon name="arrow" size="sm" /></a></td>
                         </tr>
                     @empty
                         <tr><td colspan="7"><div class="empty">{{ $filtro === 'todas'
@@ -58,8 +53,8 @@
         @endif
         <div class="divider"></div>
         <div class="notice"><x-icon name="info" /><div><b>{{ __('Una lista no mueve stock ni dinero') }}</b><p>{{ $cyclone
-            ? __('Para enviar una, arma un pedido y pulsa «Enviar a distribuidora».')
-            : __('Para enviar una, arma una compra y pulsa «Enviar a Cyclone».') }}</p></div></div>
+            ? __('Para enviar una, pulsa «Nueva venta».')
+            : __('Para enviar una, pulsa «Nueva compra».') }}</p></div></div>
     </section>
 
     <x-aviso :mensaje="$aviso" :numero="$avisoNumero" />

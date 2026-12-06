@@ -145,10 +145,10 @@ trait CapturaProductos
      */
     private function coincidencias(string $termino): Builder
     {
-        return Producto::filtrarPorTexto(Producto::query()
+        return Producto::filtrarPorTexto($this->limitarCaptura(Producto::query()
             ->where('productos.activo', true)
             ->whereIn('productos.clase', $this->clasesCaptura())
-            ->leftJoin('unidades_medida as um', 'um.id', '=', 'productos.unidad_medida_id'), $termino);
+            ->leftJoin('unidades_medida as um', 'um.id', '=', 'productos.unidad_medida_id')), $termino);
     }
 
     /**
@@ -254,7 +254,7 @@ trait CapturaProductos
             return false;
         }
 
-        $exacto = Producto::query()
+        $exacto = $this->limitarCaptura(Producto::query())
             ->where('activo', true)
             ->whereIn('clase', $this->clasesCaptura())
             ->where(fn (Builder $q) => $q->where('codigo_barras', $termino)->orWhere('sku', $termino))
@@ -295,7 +295,7 @@ trait CapturaProductos
     public function agregarProducto(int $id): bool
     {
         // El scope de empresa impide agregar productos de otra empresa.
-        $producto = Producto::query()->where('activo', true)->whereIn('clase', $this->clasesCaptura())->with('unidad:id,abreviatura')->find($id, ['id', 'nombre', 'contenido', 'unidad_medida_id', 'controla_stock']);
+        $producto = $this->limitarCaptura(Producto::query())->where('activo', true)->whereIn('clase', $this->clasesCaptura())->with('unidad:id,abreviatura')->find($id, ['id', 'nombre', 'contenido', 'unidad_medida_id', 'controla_stock']);
 
         if ($producto === null) {
             $this->mensajeCaptura = __('El producto no está disponible.');
@@ -401,7 +401,7 @@ trait CapturaProductos
      */
     private function baseListado(?int $sucursalId): Builder
     {
-        return Producto::query()
+        return $this->limitarCaptura(Producto::query())
             ->where('productos.activo', true)
             ->whereIn('productos.clase', $this->clasesCaptura())
             // Las pantallas de venta también listan lo que se vende sin mover stock (servicios, platos).
@@ -512,7 +512,7 @@ trait CapturaProductos
             return 0;
         }
 
-        $disponibles = Producto::query()->where('activo', true)->whereIn('clase', $this->clasesCaptura())
+        $disponibles = $this->limitarCaptura(Producto::query())->where('activo', true)->whereIn('clase', $this->clasesCaptura())
             ->when(! $this->admiteSinControlDeStock(), fn (Builder $q) => $q->where('controla_stock', true))->whereIn('id', $ids)->pluck('id')->map(fn ($id): int => (int) $id)->all();
         $this->prepararLineasNuevas(array_values(array_diff($disponibles, array_column($this->lineas, 'id'))));
         $agregados = 0;
@@ -583,6 +583,18 @@ trait CapturaProductos
         return $this->admiteSinControlDeStock()
             ? [Producto::CLASE_VENTA]
             : [Producto::CLASE_VENTA, Producto::CLASE_MATERIA_PRIMA];
+    }
+
+    /**
+     * Restringe lo que ofrece y acepta el buscador (sugerencias, panel, escáner y marcados). Por defecto, nada; las
+     * listas con Cyclone ofrecen solo sus productos. El servidor vuelve a validar al guardar.
+     *
+     * @param  Builder<Producto>  $consulta
+     * @return Builder<Producto>
+     */
+    protected function limitarCaptura(Builder $consulta): Builder
+    {
+        return $consulta;
     }
 
     /**

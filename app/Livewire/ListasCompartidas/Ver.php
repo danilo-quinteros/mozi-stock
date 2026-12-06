@@ -60,6 +60,14 @@ class Ver extends Component
         ['lista' => $lista, 'lado' => $lado] = Listas::visible($this->actor(), $codigo);
         $this->listaId = $lista->id;
         $this->lado = $lado;
+
+        // El enlace de WhatsApp lleva a la URL de la otra empresa: cada una pasa a la suya.
+        if (request()->routeIs(Listas::ruta(Listas::otro($lado), 'ver'))) {
+            $this->redirectRoute(Listas::ruta($lado, 'ver'), $lista->codigo, navigate: false);
+
+            return;
+        }
+
         $this->cargar($lista);
 
         if (is_string($mensaje = session('aviso'))) {
@@ -134,7 +142,7 @@ class Ver extends Component
             $codigo = $this->lista()->codigo;
             $accion->eliminar($this->actor(), $this->listaId);
             session()->flash('aviso', __('Lista :codigo eliminada.', ['codigo' => $codigo]));
-            $this->redirectRoute('listas-compartidas.index', navigate: false);
+            $this->redirectRoute(Listas::ruta($this->lado), navigate: false);
         });
     }
 
@@ -187,7 +195,8 @@ class Ver extends Component
             'pedido' => $pedido,
             'compra' => $compra,
             'whatsapp' => __('Lista :codigo de :empresa: :enlace', ['codigo' => $lista->codigo, 'empresa' => (string) $this->actor()->empresa?->nombre,
-                'enlace' => route('listas-compartidas.ver', $lista->codigo)]),
+                'enlace' => route(Listas::ruta(Listas::otro($this->lado), 'ver'), $lista->codigo)]),
+            'bandeja' => Listas::ruta($this->lado),
         ])->title(__('Lista :codigo', ['codigo' => $lista->codigo]));
     }
 

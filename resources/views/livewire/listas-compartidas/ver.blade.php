@@ -12,7 +12,7 @@
             </p>
         </div>
         <div class="page-actions">
-            <a class="btn ghost" href="{{ route('listas-compartidas.index') }}"><x-icon name="arrow-left" /> {{ $cyclone ? __('Ventas a distribuidoras') : __('Compras a Cyclone') }}</a>
+            <a class="btn ghost" href="{{ route($bandeja) }}"><x-icon name="arrow-left" /> {{ $cyclone ? __('Ventas a distribuidoras') : __('Compras a Cyclone') }}</a>
             @if ($lista->pendiente() && ! $lista->vencida())
                 <a class="btn ghost" href="https://wa.me/?text={{ rawurlencode($whatsapp) }}" target="_blank" rel="noopener noreferrer"><x-icon name="send" /> {{ __('Avisar por WhatsApp') }}</a>
             @endif

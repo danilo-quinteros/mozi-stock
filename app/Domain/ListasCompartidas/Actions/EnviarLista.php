@@ -16,40 +16,37 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Crea la lista (§ 3.1 y 3.2). Solo escribe en listas_compartidas y en la auditoría: nunca llama a ventas, compras,
- * stock, caja ni cuentas. La pantalla de origen (compra o pedido) no se guarda.
+ * Crea la lista desde el formulario de cada lado (§ 3.1 y 3.2). Solo escribe en listas_compartidas y en la auditoría:
+ * nunca llama a ventas, compras, stock, caja ni cuentas.
  */
 final class EnviarLista
 {
     public function __construct(private readonly Auditor $auditor) {}
 
     /**
-     * La distribuidora envía su compra sin guardar: queda Por revisar para Cyclone.
+     * La distribuidora envía su pedido a Cyclone («Nueva compra» de Compras a Cyclone): queda Por revisar.
      *
-     * @param  list<array<string, mixed>>  $lineasCompra
+     * @param  array<int|string, mixed>  $lineas  [{id, cantidad}] del formulario
      */
-    public function desdeCompra(User $actor, array $lineasCompra): ListaCompartida
+    public function deDistribuidora(User $actor, array $lineas): ListaCompartida
     {
         if (Listas::lado($actor) !== Listas::LADO_DISTRIBUIDORA) {
             throw new AuthorizationException;
         }
 
-        $armado = Lineas::desdeCompra((int) $actor->empresa_id, $lineasCompra);
-
-        if ($armado['lineas'] === []) {
-            throw ValidationException::withMessages(['lista' => __('Ningún producto de esta compra es de Cyclone. Agrega productos de su catálogo para enviar.')]);
-        }
+        $armado = self::exigirSinFuera(Lineas::deDistribuidora((int) $actor->empresa_id, $lineas));
 
         return $this->crear($actor, (int) SocioCyclone::empresaId(), (int) $actor->empresa_id, ListaCompartida::INICIA_DISTRIBUIDORA,
-            ListaCompartida::PENDIENTE_CYCLONE, $armado['lineas']);
+            ListaCompartida::PENDIENTE_CYCLONE, $armado);
     }
 
     /**
-     * Cyclone envía su pedido sin guardar a una distribuidora: queda Por aceptar, con el precio de cada línea.
+     * Cyclone envía una lista con precios a una distribuidora («Nueva venta» de Ventas a distribuidoras): queda Por
+     * aceptar.
      *
-     * @param  list<array<string, mixed>>  $lineasPedido
+     * @param  array<int|string, mixed>  $lineas  [{id, cantidad, precio}] del formulario
      */
-    public function desdePedido(User $actor, array $lineasPedido, ?int $pedidoId, int $distribuidoraId): ListaCompartida
+    public function deCyclone(User $actor, int $distribuidoraId, array $lineas): ListaCompartida
     {
         if (Listas::lado($actor) !== Listas::LADO_CYCLONE) {
             throw new AuthorizationException;
@@ -59,14 +56,25 @@ final class EnviarLista
             throw ValidationException::withMessages(['distribuidora' => __('Elige una distribuidora.')]);
         }
 
-        $armado = Lineas::desdePedido((int) $actor->empresa_id, $lineasPedido, $pedidoId);
-
-        if ($armado['lineas'] === []) {
-            throw ValidationException::withMessages(['lista' => __('Ningún producto de este pedido se puede enviar a una distribuidora.')]);
-        }
+        $armado = self::exigirSinFuera(Lineas::deCyclone((int) $actor->empresa_id, $lineas));
 
         return $this->crear($actor, (int) $actor->empresa_id, $distribuidoraId, ListaCompartida::INICIA_CYCLONE,
-            ListaCompartida::PENDIENTE_DISTRIBUIDORA, $armado['lineas']);
+            ListaCompartida::PENDIENTE_DISTRIBUIDORA, $armado);
+    }
+
+    /**
+     * Nada se envía a medias: si una línea no sirve, se dice cuál para corregirla o quitarla.
+     *
+     * @param  array{lineas: list<array{clave: string, nombre: string, cantidad: string, precio: string|null}>, fuera: list<string>}  $armado
+     * @return list<array{clave: string, nombre: string, cantidad: string, precio: string|null}>
+     */
+    private static function exigirSinFuera(array $armado): array
+    {
+        if ($armado['fuera'] !== []) {
+            throw ValidationException::withMessages(['lineas' => __('Corrige o quita: :productos.', ['productos' => implode(', ', $armado['fuera'])])]);
+        }
+
+        return $armado['lineas'];
     }
 
     /**

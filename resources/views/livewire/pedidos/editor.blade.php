@@ -236,7 +236,6 @@
                     <button class="btn ghost" type="button" wire:click="$set('confirmandoCancelacion', true)">{{ __('Cancelar pedido') }}</button>
                 @endif
                 <button class="btn" type="button" wire:click="imprimir" wire:loading.attr="disabled" @disabled($filas === [])><x-icon name="print" /> {{ __('Imprimir cotización') }}</button>
-                @include('livewire.listas-compartidas.pedido', ['parte' => 'boton'])
                 <button class="btn primary" type="button" wire:click="revisar" wire:loading.attr="disabled" @disabled($filas === [])>{{ __('Confirmar venta') }}</button>
             </div>
         </footer>
@@ -317,8 +316,6 @@
             </div>
         </x-modal>
     @endif
-
-    @include('livewire.listas-compartidas.pedido', ['parte' => 'modal'])
 
     @if ($confirmandoCancelacion)
         <x-modal titulo="Cancelar pedido" descripcion="El pedido se conserva como cancelado. No se mueve stock ni dinero." cerrar="$set('confirmandoCancelacion', false)">

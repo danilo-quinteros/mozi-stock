@@ -15,6 +15,7 @@ use App\Enums\EstadoPedido;
 use App\Enums\Permiso;
 use App\Livewire\Compras\NuevaCompra;
 use App\Livewire\ListasCompartidas\Bandeja;
+use App\Livewire\ListasCompartidas\Nueva;
 use App\Livewire\ListasCompartidas\Ver;
 use App\Livewire\Pedidos\Editor;
 use App\Models\Auditoria;
@@ -34,7 +35,6 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 
@@ -91,16 +91,10 @@ beforeEach(function () {
     $this->propioDist = productoDe($this->dist, ['nombre' => 'Trapo propio']);
 });
 
-/** Línea de la pantalla Nueva compra, como la arma nuevaLinea(). */
-function lcLineaCompra(Producto $producto, string $cantidad, string $costo = ''): array
+/** Línea del formulario de la lista: cantidad y, en Cyclone, el precio (columna «costo» de la captura). */
+function lcLinea(Producto $producto, string $cantidad, ?string $precio = null): array
 {
-    return ['id' => $producto->id, 'cantidad' => $cantidad, 'costo' => $costo, 'uid' => 'l'.Str::lower(Str::random(10)), 'lote' => '', 'vencimiento' => '', 'precio' => ''];
-}
-
-/** Línea del editor de pedidos, como la arma nuevaLinea(). */
-function lcLineaPedido(Producto $producto, string $cantidad, string $descuento = '0'): array
-{
-    return ['id' => $producto->id, 'cantidad' => $cantidad, 'tipo_precio' => 'consumidor', 'descuento_tipo' => 'bs', 'descuento_valor' => $descuento];
+    return ['id' => $producto->id, 'cantidad' => $cantidad] + ($precio === null ? [] : ['costo' => $precio]);
 }
 
 /** Conteo de las tablas que una lista nunca debe tocar (§ 8, «Sin efectos»). */
@@ -110,47 +104,45 @@ function lcHuellaSinEfectos(): array
         ->mapWithKeys(fn (string $t): array => [$t => DB::table($t)->count()])->all();
 }
 
-/** La distribuidora envía su compra sin guardar desde la pantalla; devuelve la lista. */
-function lcEnviarDesdeCompra(object $t, array $lineas): ListaCompartida
+/** La distribuidora envía su lista desde «Nueva compra» de Compras a Cyclone; devuelve la lista. */
+function lcEnviarDistribuidora(object $t, array $lineas): ListaCompartida
 {
-    Livewire::actingAs($t->adminDist)->test(NuevaCompra::class)
+    Livewire::actingAs($t->adminDist)->test(Nueva::class)
+        ->assertSee('Nueva compra a Cyclone')
         ->set('lineas', $lineas)
-        ->assertSee('Enviar a Cyclone')
-        ->call('revisarEnvioCyclone')
-        ->assertSee('Esto no se guarda como compra')
-        ->call('enviarACyclone')
+        ->call('enviar')
+        ->assertHasNoErrors()
         ->assertRedirect();
     session()->forget('aviso'); // lo consume la página de la lista tras la redirección
 
     return ListaCompartida::query()->latest('id')->firstOrFail();
 }
 
-/** Cyclone envía un pedido sin guardar a la distribuidora Norte (propuesta por el NIT del cliente); devuelve la lista. */
-function lcEnviarDesdePedido(object $t, array $lineas): ListaCompartida
+/** Cyclone envía su lista a la distribuidora Norte desde «Nueva venta» de Ventas a distribuidoras; devuelve la lista. */
+function lcEnviarCyclone(object $t, array $lineas): ListaCompartida
 {
-    Livewire::actingAs($t->adminCyclone)->test(Editor::class)
+    Livewire::actingAs($t->adminCyclone)->test(Nueva::class)
+        ->assertSee('Nueva venta a distribuidora')
         ->set('lineas', $lineas)
-        ->call('seleccionarCliente', $t->clienteNit->id)
-        ->call('revisarEnvioDistribuidora')
-        ->assertSet('listaDistribuidora', (string) $t->dist->id)
-        ->assertSee('Esto no es una venta')
-        ->call('enviarADistribuidora')
+        ->set('distribuidora', (string) $t->dist->id)
+        ->call('enviar')
+        ->assertHasNoErrors()
         ->assertRedirect();
     session()->forget('aviso'); // lo consume la página de la lista tras la redirección
 
     return ListaCompartida::query()->latest('id')->firstOrFail();
 }
 
-test('flujo A: la distribuidora envía su compra sin guardar, Cyclone la revisa y la distribuidora la acepta, sin mover nada', function () {
+test('flujo A: la distribuidora envía su lista sin precios, Cyclone la revisa y la distribuidora la acepta, sin mover nada', function () {
     $huella = lcHuellaSinEfectos();
-    $lista = lcEnviarDesdeCompra($this, [lcLineaCompra($this->shampooDist, '3', '10.50'), lcLineaCompra($this->propioDist, '2', '1')]);
+    $lista = lcEnviarDistribuidora($this, [lcLinea($this->shampooDist, '3')]);
 
     expect($lista->codigo)->toMatch('/^CY-[A-HJKMNP-Z2-9]{4}-[A-HJKMNP-Z2-9]{4}$/')
         ->and($lista->estado)->toBe(ListaCompartida::PENDIENTE_CYCLONE)
         ->and($lista->iniciada_por)->toBe(ListaCompartida::INICIA_DISTRIBUIDORA)
         ->and($lista->empresa_cyclone_id)->toBe($this->cyclone->id)
         ->and($lista->empresa_distribuidora_id)->toBe($this->dist->id)
-        ->and($lista->lineas)->toBe([['clave' => '101', 'nombre' => $this->shampooDist->nombre, 'cantidad' => '3', 'precio' => '10.50']])
+        ->and($lista->lineas)->toBe([['clave' => '101', 'nombre' => $this->shampooDist->nombre, 'cantidad' => '3', 'precio' => null]])
         ->and($lista->vence_en->isSameDay(now()->addDays(30)))->toBeTrue()
         ->and(Auditoria::query()->where('accion', 'lista_compartida.enviada')->where('empresa_id', $this->dist->id)->exists())->toBeTrue();
 
@@ -158,10 +150,10 @@ test('flujo A: la distribuidora envía su compra sin guardar, Cyclone la revisa 
     Livewire::actingAs($this->adminDist)->test(Ver::class, ['codigo' => $lista->codigo])
         ->assertSee('Esperando a Cyclone')->assertDontSee('¿Estás de acuerdo con la lista?');
 
-    // Cyclone la revisa: cambia cantidad y precio, y la envía.
+    // Cyclone la revisa: pone el precio (sugerido: mayorista o consumidor), cambia la cantidad y la envía.
     Livewire::actingAs($this->adminCyclone)->test(Ver::class, ['codigo' => $lista->codigo])
         ->assertSee('Por revisar')
-        ->assertSet('lineas.0.precio', '10.50')
+        ->assertSet('lineas.0.precio', (string) ($this->shampoo->precio_mayorista ?? $this->shampoo->precio_consumidor))
         ->set('lineas.0.cantidad', '4')
         ->set('lineas.0.precio', '11.9')
         ->call('enviar')
@@ -169,8 +161,9 @@ test('flujo A: la distribuidora envía su compra sin guardar, Cyclone la revisa 
         ->assertSee('Esperando a la distribuidora');
 
     $lista->refresh();
+    // La primera revisión no crea versión: la distribuidora todavía no había visto precios.
     expect($lista->estado)->toBe(ListaCompartida::PENDIENTE_DISTRIBUIDORA)
-        ->and($lista->version)->toBe(2)
+        ->and($lista->version)->toBe(1)
         ->and($lista->lineas)->toBe([['clave' => '101', 'nombre' => 'Shampoo Anticaspa', 'cantidad' => '4', 'precio' => '11.90']]);
 
     // La distribuidora la acepta: queda cerrada.
@@ -183,15 +176,15 @@ test('flujo A: la distribuidora envía su compra sin guardar, Cyclone la revisa 
     expect($lista->refresh()->estado)->toBe(ListaCompartida::ACEPTADA)
         ->and($lista->respondida_por)->toBe($this->adminDist->id)
         ->and(lcHuellaSinEfectos())->toBe($huella)
-        ->and(fn () => app(ResponderLista::class)->revisar($this->adminCyclone, $lista->id, 2, [['clave' => '101', 'cantidad' => '1', 'precio' => '1']]))
+        ->and(fn () => app(ResponderLista::class)->revisar($this->adminCyclone, $lista->id, 1, [['clave' => '101', 'cantidad' => '1', 'precio' => '1']]))
         ->toThrow(ValidationException::class, 'ya fue aceptada');
 });
 
-test('flujo B: Cyclone envía su pedido sin guardar y la distribuidora solo acepta o rechaza', function () {
+test('flujo B: Cyclone envía su lista con precios y la distribuidora solo acepta o rechaza', function () {
     $huella = lcHuellaSinEfectos();
-    $lista = lcEnviarDesdePedido($this, [lcLineaPedido($this->shampoo, '4', '0.40'), lcLineaPedido($this->esponja, '10')]);
+    $lista = lcEnviarCyclone($this, [lcLinea($this->shampoo, '4', '12.25'), lcLinea($this->esponja, '10', '5')]);
 
-    // 12,35 × 4 − 0,40 = 49,00 → 12,25 por unidad. El pedido no se guardó.
+    // 12,25 × 4 + 5,00 × 10 = 99,00. No se guardó ningún pedido.
     expect($lista->estado)->toBe(ListaCompartida::PENDIENTE_DISTRIBUIDORA)
         ->and($lista->iniciada_por)->toBe(ListaCompartida::INICIA_CYCLONE)
         ->and($lista->empresa_distribuidora_id)->toBe($this->dist->id)
@@ -205,7 +198,7 @@ test('flujo B: Cyclone envía su pedido sin guardar y la distribuidora solo acep
     expect(fn () => app(ResponderLista::class)->revisar($this->adminDist, $lista->id, 1, []))->toThrow(AuthorizationException::class);
 
     // Otra distribuidora no la ve.
-    $this->actingAs($this->adminDist2)->get(route('listas-compartidas.ver', $lista->codigo))->assertNotFound();
+    $this->actingAs($this->adminDist2)->get(route('compras-cyclone.ver', $lista->codigo))->assertNotFound();
 
     // Rechazar pide el motivo.
     Livewire::actingAs($this->adminDist)->test(Ver::class, ['codigo' => $lista->codigo])
@@ -230,7 +223,7 @@ test('flujo B: Cyclone envía su pedido sin guardar y la distribuidora solo acep
 });
 
 test('rechazada: Cyclone la corrige y la reenvía, y la versión sube solo si cambian las líneas', function () {
-    $lista = lcEnviarDesdePedido($this, [lcLineaPedido($this->shampoo, '2')]);
+    $lista = lcEnviarCyclone($this, [lcLinea($this->shampoo, '2', '12.35')]);
     app(ResponderLista::class)->rechazar($this->adminDist, $lista->id, 1, 'Precio alto.');
 
     // Cyclone ve el motivo y la lista cuenta como «por atender».
@@ -258,16 +251,24 @@ test('rechazada: Cyclone la corrige y la reenvía, y la versión sube solo si ca
     expect($lista->refresh()->estado)->toBe(ListaCompartida::ACEPTADA);
 });
 
-test('Cyclone envía a revisión sin cambios: la versión no sube', function () {
-    $lista = lcEnviarDesdeCompra($this, [lcLineaCompra($this->shampooDist, '3', '10.50')]);
+test('versiones: reenviar sin cambios no la sube; cambiar una lista que la distribuidora ya vio, sí', function () {
+    $lista = lcEnviarCyclone($this, [lcLinea($this->shampoo, '2', '12.35')]);
 
     Livewire::actingAs($this->adminCyclone)->test(Ver::class, ['codigo' => $lista->codigo])->call('enviar')->assertHasNoErrors();
-
     expect($lista->refresh()->estado)->toBe(ListaCompartida::PENDIENTE_DISTRIBUIDORA)->and($lista->version)->toBe(1);
+
+    Livewire::actingAs($this->adminCyclone)->test(Ver::class, ['codigo' => $lista->codigo])
+        ->set('lineas.0.cantidad', '3')->call('enviar')->assertHasNoErrors();
+    expect($lista->refresh()->version)->toBe(2);
+
+    // Una lista de la distribuidora: la primera revisión de Cyclone pone precios y no cuenta como versión.
+    $deDistribuidora = lcEnviarDistribuidora($this, [lcLinea($this->shampooDist, '1')]);
+    app(ResponderLista::class)->revisar($this->adminCyclone, $deDistribuidora->id, 1, [['clave' => '101', 'cantidad' => '1', 'precio' => '12.00']]);
+    expect($deDistribuidora->refresh()->version)->toBe(1)->and($deDistribuidora->lineas[0]['precio'])->toBe('12.00');
 });
 
 test('eliminar: solo Cyclone y solo una lista rechazada', function () {
-    $lista = lcEnviarDesdePedido($this, [lcLineaPedido($this->shampoo, '1')]);
+    $lista = lcEnviarCyclone($this, [lcLinea($this->shampoo, '1', '12.35')]);
 
     expect(fn () => app(ResponderLista::class)->eliminar($this->adminCyclone, $lista->id))->toThrow(ValidationException::class, 'rechazada');
     app(ResponderLista::class)->rechazar($this->adminDist, $lista->id, 1, 'No lo pedimos.');
@@ -277,16 +278,16 @@ test('eliminar: solo Cyclone y solo una lista rechazada', function () {
         ->set('confirmandoEliminar', true)
         ->assertSee('No se puede deshacer')
         ->call('eliminar')
-        ->assertRedirect(route('listas-compartidas.index'));
+        ->assertRedirect(route('ventas-distribuidoras.index'));
 
     expect(ListaCompartida::query()->whereKey($lista->id)->exists())->toBeFalse()
         ->and(Auditoria::query()->where('accion', 'lista_compartida.eliminada')->where('entidad_id', $lista->id)->value('antes'))
         ->toMatchArray(['codigo' => $lista->codigo, 'motivo_rechazo' => 'No lo pedimos.']);
-    $this->actingAs($this->adminDist)->get(route('listas-compartidas.ver', $lista->codigo))->assertNotFound();
+    $this->actingAs($this->adminDist)->get(route('compras-cyclone.ver', $lista->codigo))->assertNotFound();
 });
 
 test('versión vieja: si Cyclone la cambió mientras la distribuidora la veía, aceptar se rechaza y ofrece ver la nueva', function () {
-    $lista = lcEnviarDesdePedido($this, [lcLineaPedido($this->shampoo, '2')]);
+    $lista = lcEnviarCyclone($this, [lcLinea($this->shampoo, '2', '12.35')]);
     $pantalla = Livewire::actingAs($this->adminDist)->test(Ver::class, ['codigo' => $lista->codigo]);
 
     app(ResponderLista::class)->revisar($this->adminCyclone, $lista->id, 1, [['clave' => '101', 'cantidad' => '5', 'precio' => '12.00']]);
@@ -302,7 +303,7 @@ test('versión vieja: si Cyclone la cambió mientras la distribuidora la veía, 
 });
 
 test('convertir en venta: cotización con los precios acordados y el cliente del NIT, sin duplicar', function () {
-    $lista = lcEnviarDesdePedido($this, [lcLineaPedido($this->shampoo, '4', '0.40')]);
+    $lista = lcEnviarCyclone($this, [lcLinea($this->shampoo, '4', '12.25')]);
     app(ResponderLista::class)->aceptar($this->adminDist, $lista->id, 1);
     $ventas = DB::table('ventas')->count();
 
@@ -340,7 +341,7 @@ test('convertir en venta: cotización con los precios acordados y el cliente del
 });
 
 test('convertir en compra: Nueva compra llenada con Cyclone, una sola compra por lista, y concretada con la venta', function () {
-    $lista = lcEnviarDesdePedido($this, [lcLineaPedido($this->shampoo, '4', '0.40'), lcLineaPedido($this->esponja, '10')]);
+    $lista = lcEnviarCyclone($this, [lcLinea($this->shampoo, '4', '12.25'), lcLinea($this->esponja, '10', '5')]);
 
     expect(fn () => app(ConvertirEnCompra::class)->preparar($this->adminDist, $lista->id))->toThrow(ValidationException::class, 'aceptada');
     app(ResponderLista::class)->aceptar($this->adminDist, $lista->id, 1);
@@ -399,7 +400,7 @@ test('convertir en compra: Nueva compra llenada con Cyclone, una sola compra por
 });
 
 test('vencida: una lista pendiente sin cambios en 30 días ya no se responde y se conserva', function () {
-    $lista = lcEnviarDesdePedido($this, [lcLineaPedido($this->shampoo, '1')]);
+    $lista = lcEnviarCyclone($this, [lcLinea($this->shampoo, '1', '12.35')]);
     DB::table('listas_compartidas')->where('id', $lista->id)->update(['vence_en' => now()->subMinute()]);
 
     expect(fn () => app(ResponderLista::class)->aceptar($this->adminDist, $lista->id, 1))->toThrow(ValidationException::class, 'venció');
@@ -410,13 +411,17 @@ test('vencida: una lista pendiente sin cambios en 30 días ya no se responde y s
 });
 
 test('aislamiento: solo las dos empresas ven la lista, por URL, por id o por código', function () {
-    $lista = lcEnviarDesdeCompra($this, [lcLineaCompra($this->shampooDist, '1')]);
+    $lista = lcEnviarDistribuidora($this, [lcLinea($this->shampooDist, '1')]);
 
-    $this->actingAs($this->adminAjena)->get(route('listas-compartidas.ver', $lista->codigo))->assertNotFound();
-    $this->actingAs($this->adminDist2)->get(route('listas-compartidas.ver', $lista->codigo))->assertNotFound();
-    $this->actingAs($this->adminAjena)->get(route('listas-compartidas.index'))->assertForbidden();
-    $this->actingAs($this->adminCyclone)->get(route('listas-compartidas.ver', strtolower($lista->codigo)))->assertOk();
-    $this->actingAs($this->adminDist)->get(route('listas-compartidas.index'))->assertOk()->assertSee('Compras a Cyclone');
+    foreach (['compras-cyclone.ver', 'ventas-distribuidoras.ver'] as $ruta) {
+        $this->actingAs($this->adminAjena)->get(route($ruta, $lista->codigo))->assertNotFound();
+        $this->actingAs($this->adminDist2)->get(route($ruta, $lista->codigo))->assertNotFound();
+    }
+    $this->actingAs($this->adminAjena)->get(route('compras-cyclone.index'))->assertForbidden();
+    $this->actingAs($this->adminAjena)->get(route('compras-cyclone.crear'))->assertForbidden();
+    $this->actingAs($this->adminAjena)->get('/compartido/'.$lista->codigo)->assertForbidden();
+    $this->actingAs($this->adminCyclone)->get(route('ventas-distribuidoras.ver', strtolower($lista->codigo)))->assertOk();
+    $this->actingAs($this->adminDist)->get(route('compras-cyclone.index'))->assertOk()->assertSee('Compras a Cyclone');
 
     expect(fn () => app(ResponderLista::class)->revisar($this->adminDist2, $lista->id, 1, []))->toThrow(AuthorizationException::class)
         ->and(fn () => app(ConvertirEnCompra::class)->preparar($this->adminDist2, $lista->id))->toThrow(ModelNotFoundException::class)
@@ -425,36 +430,112 @@ test('aislamiento: solo las dos empresas ven la lista, por URL, por id o por có
     // Un vendedor de la distribuidora sin «Compras» no la abre.
     $sinCompras = User::factory()->vendedor($this->sucDist)->create();
     expect($sinCompras->tienePermiso(Permiso::ComprasGestionar))->toBeFalse();
-    $this->actingAs($sinCompras)->get(route('listas-compartidas.ver', $lista->codigo))->assertForbidden();
+    $this->actingAs($sinCompras)->get(route('compras-cyclone.ver', $lista->codigo))->assertForbidden();
 
-    // Una empresa ajena no ve botones ni acceso.
-    Livewire::actingAs($this->adminAjena)->test(NuevaCompra::class)->assertDontSee('Enviar a Cyclone');
-    Livewire::actingAs($this->adminAjena)->test(Editor::class)->assertDontSee('Enviar a distribuidora');
-    $this->actingAs($this->adminAjena)->get(route('compras.index'))->assertDontSee('Compras a Cyclone');
+    // Una empresa ajena no ve el acceso en el menú.
+    $this->actingAs($this->adminAjena)->get(route('compras.index'))->assertDontSee('data-test="nav-listas-compartidas"', false);
 
-    // Cyclone no puede enviar a una empresa que no es su distribuidora.
-    expect(fn () => app(EnviarLista::class)->desdePedido($this->adminCyclone, [lcLineaPedido($this->shampoo, '1')], null, $this->ajena->id))
-        ->toThrow(ValidationException::class, 'Elige una distribuidora');
+    // Cyclone no puede enviar a una empresa que no es su distribuidora, ni la distribuidora enviar como Cyclone.
+    expect(fn () => app(EnviarLista::class)->deCyclone($this->adminCyclone, $this->ajena->id, [lcLinea($this->shampoo, '1', '1')]))
+        ->toThrow(ValidationException::class, 'Elige una distribuidora')
+        ->and(fn () => app(EnviarLista::class)->deCyclone($this->adminDist, $this->dist->id, [lcLinea($this->shampoo, '1', '1')]))
+        ->toThrow(AuthorizationException::class);
 });
 
-test('acceso en Compras y Pedidos con el número de listas por atender', function () {
-    lcEnviarDesdeCompra($this, [lcLineaCompra($this->shampooDist, '1')]);
+test('acceso en el menú principal con las listas por atender, y URLs de cada lado', function () {
+    $lista = lcEnviarDistribuidora($this, [lcLinea($this->shampooDist, '1')]);
 
-    $this->actingAs($this->adminCyclone)->get(route('pedidos.index'))->assertSee('Ventas a distribuidoras')->assertSee('data-acceso-listas', false);
-    Livewire::actingAs($this->adminCyclone)->test(Bandeja::class)->assertSee('Por atender (1)')->assertSee('Distribuidora Norte');
-    Livewire::actingAs($this->adminDist)->test(Bandeja::class)->assertSee('Por atender (0)');
+    $this->actingAs($this->adminCyclone)->get(route('pedidos.index'))
+        ->assertSee('data-test="nav-listas-compartidas"', false)
+        ->assertSee(route('ventas-distribuidoras.index'))
+        ->assertSee('data-test="nav-listas-pendientes"', false)
+        ->assertDontSee('data-acceso-listas', false);
+    $this->actingAs($this->adminDist)->get(route('compras.index'))
+        ->assertSee(route('compras-cyclone.index'))
+        ->assertDontSee('data-test="nav-listas-pendientes"', false);
+    Livewire::actingAs($this->adminCyclone)->test(Bandeja::class)->assertSee('Por atender (1)')->assertSee('Distribuidora Norte')->assertSee('Nueva venta');
+    Livewire::actingAs($this->adminDist)->test(Bandeja::class)->assertSee('Por atender (0)')->assertSee('Nueva compra');
+
+    expect(route('compras-cyclone.index', absolute: false))->toBe('/compras-a-cyclone')
+        ->and(route('ventas-distribuidoras.crear', absolute: false))->toBe('/ventas-a-distribuidoras/nueva');
+
+    // Cada empresa abre la URL del otro lado (el enlace de WhatsApp) y pasa a la suya; también los enlaces anteriores.
+    $this->actingAs($this->adminCyclone)->get(route('compras-cyclone.ver', $lista->codigo))->assertRedirect(route('ventas-distribuidoras.ver', $lista->codigo));
+    $this->actingAs($this->adminCyclone)->get(route('compras-cyclone.index'))->assertRedirect(route('ventas-distribuidoras.index'));
+    $this->actingAs($this->adminDist)->get(route('ventas-distribuidoras.crear'))->assertRedirect(route('compras-cyclone.crear'));
+    $this->actingAs($this->adminDist)->get('/compartido/'.$lista->codigo)->assertRedirect(route('compras-cyclone.ver', $lista->codigo));
+    $this->actingAs($this->adminCyclone)->get('/compartido')->assertRedirect(route('ventas-distribuidoras.index'));
+    Livewire::actingAs($this->adminCyclone)->test(Ver::class, ['codigo' => $lista->codigo])
+        ->assertSee(rawurlencode(route('compras-cyclone.ver', $lista->codigo)), false);
+});
+
+test('formulario de la distribuidora: solo productos de Cyclone, sin precios, y nada se envía a medias', function () {
+    $huella = lcHuellaSinEfectos();
+    $pantalla = Livewire::actingAs($this->adminDist)->test(Nueva::class)
+        ->assertDontSee('Distribuidora')
+        ->call('enviar')
+        ->assertHasErrors('lineas')
+        // El producto propio no es de Cyclone: el buscador no lo ofrece ni lo agrega.
+        ->call('agregarProducto', $this->propioDist->id)
+        ->assertSet('lineas', [])
+        ->call('agregarProducto', $this->shampooDist->id)
+        ->assertSet('lineas', [['id' => $this->shampooDist->id, 'cantidad' => '1']]);
+    expect($pantalla->instance()->sugerencias->pluck('id')->all())->toBe([]);
+    $pantalla->set('busqueda', 'Sham');
+    expect($pantalla->instance()->sugerencias->pluck('id')->all())->toBe([$this->shampooDist->id]);
+
+    // Manipulado desde el navegador: no se envía y dice qué corregir.
+    $pantalla->set('lineas', [lcLinea($this->shampooDist, '2'), lcLinea($this->propioDist, '1')])
+        ->call('enviar')
+        ->assertHasErrors('lineas')
+        ->assertSee('Trapo propio (no es de Cyclone)')
+        ->assertNoRedirect();
+    expect(ListaCompartida::query()->count())->toBe(0)->and(lcHuellaSinEfectos())->toBe($huella);
+});
+
+test('formulario de Cyclone: precio sugerido, distribuidora obligatoria y un doble clic crea una sola lista', function () {
+    $huella = lcHuellaSinEfectos();
+    $sugerido = (string) ($this->shampoo->precio_mayorista ?? $this->shampoo->precio_consumidor);
+    $pantalla = Livewire::actingAs($this->adminCyclone)->test(Nueva::class)
+        ->call('agregarProducto', $this->shampoo->id)
+        ->assertSet('lineas.0.costo', $sugerido)
+        ->call('enviar')
+        ->assertHasErrors('distribuidora')
+        ->set('distribuidora', (string) $this->ajena->id)
+        ->call('enviar')
+        ->assertHasErrors('distribuidora')
+        ->set('distribuidora', (string) $this->dist->id)
+        ->set('lineas.0.costo', '-1')
+        ->call('enviar')
+        ->assertHasErrors('lineas')
+        ->assertSee('precio no válido')
+        ->set('lineas.0.cantidad', '3')
+        ->set('lineas.0.costo', '12.10')
+        ->assertSee('36,30')
+        ->call('enviar')
+        ->assertHasNoErrors();
+
+    $lista = ListaCompartida::query()->sole();
+    $pantalla->assertRedirect(route('ventas-distribuidoras.ver', $lista->codigo))->call('enviar');
+
+    expect(ListaCompartida::query()->count())->toBe(1)
+        ->and($lista->estado)->toBe(ListaCompartida::PENDIENTE_DISTRIBUIDORA)
+        ->and($lista->empresa_distribuidora_id)->toBe($this->dist->id)
+        ->and($lista->lineas)->toBe([['clave' => '101', 'nombre' => 'Shampoo Anticaspa', 'cantidad' => '3', 'precio' => '12.10']])
+        ->and(lcHuellaSinEfectos())->toBe($huella);
 });
 
 test('una cantidad decimal en un producto por unidad no se envía, y Cyclone no puede escribirla al revisar', function () {
-    Livewire::actingAs($this->adminDist)->test(NuevaCompra::class)
-        ->set('lineas', [lcLineaCompra($this->shampooDist, '2.5')])
-        ->call('revisarEnvioCyclone')
-        ->assertSee('cantidad no válida')
-        ->assertSee('Ningún producto de esta compra es de Cyclone');
+    Livewire::actingAs($this->adminDist)->test(Nueva::class)
+        ->set('lineas', [lcLinea($this->shampooDist, '2.5')])
+        ->call('enviar')
+        ->assertHasErrors('lineas')
+        ->assertSee('cantidad no válida');
+    expect(ListaCompartida::query()->count())->toBe(0);
 
-    $lista = lcEnviarDesdeCompra($this, [lcLineaCompra($this->shampooDist, '2')]);
+    $lista = lcEnviarDistribuidora($this, [lcLinea($this->shampooDist, '2')]);
     Livewire::actingAs($this->adminCyclone)->test(Ver::class, ['codigo' => $lista->codigo])
-        // Sin costo de la distribuidora: precio mayorista de Cyclone (o el de consumidor).
+        // La distribuidora no pone precio: se sugiere el mayorista de Cyclone (o el de consumidor).
         ->assertSet('lineas.0.precio', (string) ($this->shampoo->precio_mayorista ?? $this->shampoo->precio_consumidor))
         ->set('lineas.0.cantidad', '1.5')
         ->call('enviar')
@@ -464,7 +545,7 @@ test('una cantidad decimal en un producto por unidad no se envía, y Cyclone no 
 
 test('un vendedor no agrega productos a su catálogo: lo que no tiene queda fuera con aviso', function () {
     $vendedor = darExtras(User::factory()->vendedor($this->sucDist)->create(), Permiso::ComprasGestionar);
-    $lista = lcEnviarDesdePedido($this, [lcLineaPedido($this->shampoo, '1'), lcLineaPedido($this->esponja, '1')]);
+    $lista = lcEnviarCyclone($this, [lcLinea($this->shampoo, '1', '12.35'), lcLinea($this->esponja, '1', '5.00')]);
     app(ResponderLista::class)->aceptar($vendedor, $lista->id, 1);
 
     app(ConvertirEnCompra::class)->preparar($vendedor, $lista->id);
@@ -487,8 +568,8 @@ test('una lista admite hasta 200 productos', function () {
         $lineas[] = ['id' => $id, 'cantidad' => '1'];
     }
 
-    expect(fn () => app(EnviarLista::class)->desdeCompra($this->adminDist, $lineas))->toThrow(ValidationException::class, 'hasta 200');
-    expect(app(EnviarLista::class)->desdeCompra($this->adminDist, array_slice($lineas, 0, 200))->lineas)->toHaveCount(200);
+    expect(fn () => app(EnviarLista::class)->deDistribuidora($this->adminDist, $lineas))->toThrow(ValidationException::class, 'hasta 200');
+    expect(app(EnviarLista::class)->deDistribuidora($this->adminDist, array_slice($lineas, 0, 200))->lineas)->toHaveCount(200);
 });
 
 test('el código se normaliza desde lo que escribe o pega el usuario', function () {
@@ -503,10 +584,12 @@ test('el código se normaliza desde lo que escribe o pega el usuario', function 
     }
 });
 
-test('sin empresa marcada como Cyclone no aparece ningún botón', function () {
+test('sin empresa marcada como Cyclone no aparece el menú ni el formulario', function () {
     app(MarcarEmpresaProveedora::class)->desmarcar($this->superadmin, $this->proveedor);
 
+    $this->actingAs($this->adminDist)->get(route('compras.index'))->assertDontSee('data-test="nav-listas-compartidas"', false);
+    $this->actingAs($this->adminCyclone)->get(route('pedidos.index'))->assertDontSee('data-test="nav-listas-compartidas"', false);
+    $this->actingAs($this->adminDist)->get(route('compras-cyclone.crear'))->assertForbidden();
+    // Nueva compra y el editor de pedidos ya no envían listas.
     Livewire::actingAs($this->adminDist)->test(NuevaCompra::class)->assertDontSee('Enviar a Cyclone');
-    Livewire::actingAs($this->adminCyclone)->test(Editor::class)->assertDontSee('Enviar a distribuidora');
-    $this->actingAs($this->adminDist)->get(route('compras.index'))->assertDontSee('Compras a Cyclone');
 });

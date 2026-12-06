@@ -86,9 +86,9 @@ final class Listas
     }
 
     /**
-     * Botón de acceso en Compras o en Pedidos: título y número de listas por atender, o null si no corresponde.
+     * Entrada del menú principal: título, ruta y número de listas por atender, o null si no corresponde.
      *
-     * @return array{titulo: string, pendientes: int}|null
+     * @return array{titulo: string, corto: string, ruta: string, pendientes: int}|null
      */
     public static function acceso(?User $actor): ?array
     {
@@ -99,9 +99,33 @@ final class Listas
         }
 
         return [
-            'titulo' => Lineas::texto($lado === self::LADO_CYCLONE ? 'Ventas a distribuidoras' : 'Compras a Cyclone'),
+            'titulo' => self::titulo($lado),
+            'corto' => Lineas::texto($lado === self::LADO_CYCLONE ? 'Distribuidoras' : 'Cyclone'),
+            'ruta' => self::ruta($lado),
             'pendientes' => self::porAtender($actor, $lado)->count(),
         ];
+    }
+
+    /** «Ventas a distribuidoras» (Cyclone) o «Compras a Cyclone» (distribuidora). */
+    public static function titulo(string $lado): string
+    {
+        return Lineas::texto($lado === self::LADO_CYCLONE ? 'Ventas a distribuidoras' : 'Compras a Cyclone');
+    }
+
+    /**
+     * Nombre de la ruta de cada lado: /ventas-a-distribuidoras (Cyclone) o /compras-a-cyclone (distribuidora).
+     *
+     * @param  'index'|'crear'|'ver'  $pantalla
+     */
+    public static function ruta(string $lado, string $pantalla = 'index'): string
+    {
+        return ($lado === self::LADO_CYCLONE ? 'ventas-distribuidoras.' : 'compras-cyclone.').$pantalla;
+    }
+
+    /** El lado contrario: la URL que abre la otra empresa (enlace de WhatsApp). */
+    public static function otro(string $lado): string
+    {
+        return $lado === self::LADO_CYCLONE ? self::LADO_DISTRIBUIDORA : self::LADO_CYCLONE;
     }
 
     /**

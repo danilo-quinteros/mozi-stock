@@ -1,5 +1,6 @@
 <?php
 
+use App\Domain\ListasCompartidas\Listas as ListasCompartidas;
 use App\Http\Controllers\AgenteMoziController;
 use App\Http\Controllers\AyudaController;
 use App\Http\Controllers\CatalogoExternoFotoController;
@@ -72,6 +73,7 @@ use App\Livewire\Inventario\NuevoTraspaso;
 use App\Livewire\Inventario\TrazabilidadLote;
 use App\Livewire\Inventario\Vencimientos;
 use App\Livewire\ListasCompartidas\Bandeja as ListaCompartidaBandeja;
+use App\Livewire\ListasCompartidas\Nueva as ListaCompartidaNueva;
 use App\Livewire\ListasCompartidas\Ver as ListaCompartidaVer;
 use App\Livewire\Pedidos\Editor as PedidoEditor;
 use App\Livewire\Pedidos\Lista as PedidoLista;
@@ -191,10 +193,18 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::livewire('pedidos/{pedido}', PedidoEditor::class)->whereNumber('pedido')->name('pedidos.editar');
         Route::get('pedidos/{pedido}/imprimir', PedidoImprimirController::class)->whereNumber('pedido')->name('pedidos.imprimir');
         Route::livewire('ventas/{venta}', VentaDetalle::class)->whereNumber('venta')->name('ventas.ver');
-        // Listas entre Cyclone y sus distribuidoras («Compras a Cyclone» / «Ventas a distribuidoras»). Solo las dos
-        // empresas de cada lista la ven (ListasCompartidas\Listas); el código es también el enlace de WhatsApp.
-        Route::livewire('compartido', ListaCompartidaBandeja::class)->name('listas-compartidas.index');
-        Route::livewire('compartido/{codigo}', ListaCompartidaVer::class)->where('codigo', '[A-Za-z0-9-]{1,20}')->name('listas-compartidas.ver');
+        // Listas entre Cyclone y sus distribuidoras: «Compras a Cyclone» (distribuidora) y «Ventas a distribuidoras»
+        // (Cyclone). Solo las dos empresas de cada lista la ven (ListasCompartidas\Listas); quien abre la URL del otro
+        // lado (el enlace de WhatsApp) pasa a la suya. «nueva» va antes que {codigo}.
+        foreach (['compras-a-cyclone' => 'compras-cyclone', 'ventas-a-distribuidoras' => 'ventas-distribuidoras'] as $url => $nombre) {
+            Route::livewire($url, ListaCompartidaBandeja::class)->name($nombre.'.index');
+            Route::livewire($url.'/nueva', ListaCompartidaNueva::class)->name($nombre.'.crear');
+            Route::livewire($url.'/{codigo}', ListaCompartidaVer::class)->where('codigo', '[A-Za-z0-9-]{1,20}')->name($nombre.'.ver');
+        }
+        // Enlaces anteriores (/compartido/CÓDIGO ya enviados por WhatsApp).
+        Route::get('compartido/{codigo?}', fn (?string $codigo = null) => redirect()->route(
+            ListasCompartidas::ruta(ListasCompartidas::lado(auth()->user()) ?? abort(403), $codigo === null ? 'index' : 'ver'), $codigo === null ? [] : [$codigo]
+        ))->where('codigo', '[A-Za-z0-9-]{1,20}')->name('listas-compartidas.anterior');
         Route::livewire('ventas/{venta}/devolucion', NuevaDevolucion::class)->whereNumber('venta')->middleware('permiso:ventas.devolver')->name('ventas.devolucion');
         // Solo facturas validadas por el SIN; EmpresaScope en el binding y VentaPolicy en el controlador.
         Route::get('facturas/{factura}/imprimir', [FacturaSiatController::class, 'imprimir'])->whereNumber('factura')->name('facturas.imprimir');
