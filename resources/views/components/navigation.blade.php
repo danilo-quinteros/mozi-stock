@@ -21,9 +21,12 @@
     ];
     // Producción (ESPECIFICACION_PRODUCCION.md § 3): permiso produccion.gestionar con la capacidad activa.
     $produce = $usuario->perteneceAEmpresa() && \Illuminate\Support\Facades\Gate::allows('usar-produccion');
+    // Listas con Cyclone (ESPECIFICACION_LISTAS_COMPARTIDAS.md § 2): submenú de Ventas (Cyclone) o de Inventario (distribuidora).
+    $ladoListas = $usuario->perteneceAEmpresa() ? \App\Domain\ListasCompartidas\Listas::lado($usuario) : null;
     $grupos = [
         'Ventas y finanzas' => [
             $enlace('Pedidos', 'pedidos.index', 'pedidos.*|ventas.*|pos', 'cart', $puede(\App\Enums\Permiso::VentasVer), 'Pedidos'),
+            $enlace('Ventas a distribuidoras', 'ventas-distribuidoras.index', 'ventas-distribuidoras.*', 'send', $ladoListas === \App\Domain\ListasCompartidas\Listas::LADO_CYCLONE, 'Distrib.'),
             // Mi caja: quien usa su caja sin supervisar; quien supervisa entra por Caja y arqueo.
             $enlace('Mi caja', 'caja', 'caja', 'cash', $puede(\App\Enums\Permiso::CajaOperar) && ! $usuario->supervisaCajas(), 'Caja'),
             $enlace('Cuentas por cobrar', 'creditos.index', 'creditos.*', 'wallet', $puede(\App\Enums\Permiso::CreditosVer), 'Cobrar'),
@@ -33,6 +36,7 @@
         'Inventario' => [
             $enlace('Productos', 'productos.index', 'productos.*', 'box'),
             $enlace('Compras', 'compras.index', 'compras.*', 'truck', $puede(\App\Enums\Permiso::ComprasGestionar)),
+            $enlace('Compras a Cyclone', 'compras-cyclone.index', 'compras-cyclone.*', 'send', $ladoListas === \App\Domain\ListasCompartidas\Listas::LADO_DISTRIBUIDORA, 'Cyclone'),
             $enlace('Ajustes y traspasos', 'inventario.movimientos', 'inventario.movimientos|inventario.ajuste|inventario.traspaso', 'swap', $puede(\App\Enums\Permiso::InventarioHistorial), 'Ajustes'),
             // Lotes y vencimientos § 4: dentro de Inventario; el permiso solo cuenta con la capacidad activa.
             $enlace('Vencimientos', 'inventario.vencimientos', 'inventario.vencimientos|inventario.lote', 'calendar', $puede(\App\Enums\Permiso::InventarioVencimientos)),
@@ -58,9 +62,6 @@
     // Despachos (rubro distribuidora): es la pestaña Despachos de Pedidos, con acceso directo en el menú.
     $conDespachos = $usuario->perteneceAEmpresa() && \Illuminate\Support\Facades\Gate::allows('capacidad', \App\Enums\Capacidad::Despachos);
     $despachosActivo = $conDespachos && request()->routeIs('pedidos.index') && request()->query('pestana') === 'despachos';
-    // Listas con Cyclone (ESPECIFICACION_LISTAS_COMPARTIDAS.md § 2): solo Cyclone y sus distribuidoras, con su permiso.
-    $accesoListas = $usuario->perteneceAEmpresa() ? \App\Domain\ListasCompartidas\Listas::acceso($usuario) : null;
-    $listasActivo = request()->routeIs('compras-cyclone.*', 'ventas-distribuidoras.*');
     // Con Despachos abierto, Pedidos no se marca como activo.
     $esActivo = fn (array $item): bool => request()->routeIs(...explode('|', $item['patron'])) && ! ($despachosActivo && $item['ruta'] === 'pedidos.index');
     $agenteActivo = request()->routeIs('agente-mozi');
@@ -77,10 +78,6 @@
     @endif
     @if ($conDespachos)
         <a class="nav-item {{ $despachosActivo ? 'active' : '' }}" href="{{ route('pedidos.index', ['pestana' => 'despachos']) }}" title="{{ __('Despachos') }}" @if ($despachosActivo) aria-current="page" @endif data-test="nav-despachos"><span class="nav-symbol"><x-icon name="truck" /></span><span class="nav-text">{{ __('Despachos') }}</span><span class="nav-short">{{ __('Despachos') }}</span></a>
-    @endif
-    {{-- «Compras a Cyclone» (distribuidora) o «Ventas a distribuidoras» (Cyclone), con las listas por atender. --}}
-    @if ($accesoListas)
-        <a class="nav-item {{ $listasActivo ? 'active' : '' }}" href="{{ route($accesoListas['ruta']) }}" title="{{ $accesoListas['titulo'] }}" @if ($listasActivo) aria-current="page" @endif data-test="nav-listas-compartidas"><span class="nav-symbol"><x-icon name="send" /></span><span class="nav-text">{{ $accesoListas['titulo'] }}</span><span class="nav-short">{{ $accesoListas['corto'] }}</span>@if ($accesoListas['pendientes'] > 0)<span class="badge warning" style="margin-left:auto" data-test="nav-listas-pendientes">{{ $accesoListas['pendientes'] }}</span>@endif</a>
     @endif
     @if ($usuario->perteneceAEmpresa())
         @foreach ($grupos as $grupo => $items)
