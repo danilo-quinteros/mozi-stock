@@ -19,6 +19,12 @@ const ENTORNO = resolve(APP, '../.tools/voz');
 const PYTHON = join(ENTORNO, process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
 // Edge entrega MP3 de 48 kbps constantes: 6000 bytes por segundo.
 const BYTES_POR_SEGUNDO = 6000;
+// Pronunciación de marcas en español (la voz lee esto; los subtítulos conservan la grafía original).
+// Cada reemplazo mantiene el mismo número de palabras para que los tiempos por palabra sigan coincidiendo.
+const PRONUNCIACION = [
+    [/\bCyclone\b/g, 'Ciclone'],
+];
+const pronunciar = texto => PRONUNCIACION.reduce((t, [patron, sonido]) => t.replace(patron, sonido), texto);
 
 export const sinVoz = () => process.env.MANUAL_SIN_VOZ === '1';
 
@@ -49,10 +55,11 @@ export function frase(texto) {
         return { audio: silencio(segundos), extension: 'wav', segundos, palabras: [], sinVoz: true };
     }
     mkdirSync(CACHE, { recursive: true });
-    const base = join(CACHE, createHash('sha256').update(`edge|${VOZ}|${VELOCIDAD}|${texto}`).digest('hex').slice(0, 32));
+    const hablado = pronunciar(texto);
+    const base = join(CACHE, createHash('sha256').update(`edge|${VOZ}|${VELOCIDAD}|${hablado}`).digest('hex').slice(0, 32));
     if (!existsSync(`${base}.mp3`) || !existsSync(`${base}.json`) || statSync(`${base}.mp3`).size === 0) {
         const r = spawnSync(PYTHON, [join(APP, 'scripts/manual/voz_edge.py')], {
-            input: JSON.stringify({ texto, voz: VOZ, velocidad: VELOCIDAD, salida: `${base}.mp3` }),
+            input: JSON.stringify({ texto: hablado, voz: VOZ, velocidad: VELOCIDAD, salida: `${base}.mp3` }),
             encoding: 'utf8',
             maxBuffer: 10 * 1024 * 1024,
         });

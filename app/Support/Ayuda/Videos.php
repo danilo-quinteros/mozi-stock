@@ -21,6 +21,7 @@ final class Videos
     public const GRUPOS = [
         'inicio' => 'Empieza a vender hoy',
         'despues' => 'Cuando ya vendes',
+        'cyclone' => 'Distribuidores de Cyclone',
     ];
 
     /** @var array<string, Video>|null */

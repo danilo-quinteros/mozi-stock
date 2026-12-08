@@ -324,7 +324,7 @@
                                             @endif
                                         </span>
                                         <span>
-                                            <b style="color:var(--text, #fff);font-size:13px">{{ $item->nombre_limpio }}</b>
+                                            <b style="color:var(--text, #fff);font-size:13px">{{ $item->nombre_completo }}</b>
                                             <small class="subtle">{{ $item->codigo ? $item->codigo . ' · Cyclone' : 'Cyclone' }}</small>
                                         </span>
                                     </div>

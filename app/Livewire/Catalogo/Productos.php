@@ -402,7 +402,7 @@ class Productos extends Component
 
         $this->resetValidation(['cyclonePrecio', 'cycloneStock', 'cycloneSucursal']);
         $this->agregandoCycloneId = $externo->id;
-        $this->cycloneNombre = (string) ($externo->nombre_limpio ?: $externo->nombre_original);
+        $this->cycloneNombre = $externo->nombre_completo;
         $this->cycloneMedida = $externo->tipo_venta === 'medida';
         $this->cyclonePrecio = $precioActual !== null && Decimal::comparar((string) $precioActual, '0', 2) > 0 ? (string) $precioActual : '';
         $this->cycloneStock = '';

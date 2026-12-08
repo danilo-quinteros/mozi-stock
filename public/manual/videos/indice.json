@@ -58,5 +58,15 @@
         "segundos": 65,
         "con_voz": true,
         "generado": "2026-12-06"
+    },
+    "arma-catalogo-cyclone": {
+        "titulo": "Arma tu catálogo con Cyclone",
+        "descripcion": "Elige qué productos de Cyclone vender, agrega con precio y stock, o suma varios de golpe.",
+        "tema": null,
+        "grupo": "cyclone",
+        "orden": 7,
+        "segundos": 72,
+        "con_voz": true,
+        "generado": "2026-12-08"
     }
 }

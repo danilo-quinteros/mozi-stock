@@ -17,10 +17,11 @@
 // preparar (opcional): [{ url, pasos }] que se hacen antes de grabar, sin que se vean (pasos de demo.mjs → ejecutar).
 // Cada video parte de la base de demostración recién creada.
 //
-// grupo: 'inicio' (Empieza a vender hoy) o 'despues' (Cuando ya vendes); el centro de ayuda los muestra en el orden
-// de esta lista.
+// grupo: 'inicio' (Empieza a vender hoy), 'despues' (Cuando ya vendes) o 'cyclone' (Distribuidores de Cyclone);
+// el centro de ayuda los muestra en el orden de esta lista.
 //
-// Usuarios: los de ManualDemoSeeder (`nueva` es Ferretería El Tornillo, una empresa recién creada y sin productos).
+// Usuarios: los de ManualDemoSeeder (`nueva` es Ferretería El Tornillo; `cyclone` es Distribuidora Brillo Sur,
+// recién creada y vinculada al catálogo central de Cyclone).
 
 const casilla = (fila, columna) => `[data-fila='${fila}'][data-col='${columna}']`;
 
@@ -469,6 +470,92 @@ export const VIDEOS = [
             {
                 texto: 'Listo. La cotización ya es una venta.',
                 pasos: [{ pausa: 800 }],
+            },
+        ],
+    },
+    {
+        id: 'arma-catalogo-cyclone',
+        titulo: 'Arma tu catálogo con Cyclone',
+        descripcion: 'Elige qué productos de Cyclone vender, agrega con precio y stock, o suma varios de golpe.',
+        tema: null,
+        grupo: 'cyclone',
+        como: 'cyclone',
+        // Precarga las fotos del catálogo en caché del navegador antes de grabar, para que aparezcan al instante.
+        preparar: [{
+            url: '/productos?tab=cyclone',
+            pasos: [{
+                evaluar: `Promise.all(Array.from(document.querySelectorAll('table img')).map(img => {
+                    img.loading = 'eager';
+                    return img.complete ? Promise.resolve() : new Promise(r => { img.onload = r; img.onerror = r; });
+                }))`,
+            }],
+        }],
+        escenas: [
+            {
+                url: '/dashboard',
+                texto: 'Como distribuidor de Cyclone ya no necesitas crear tus productos desde cero. En el menú, abre Inventario y entra a Productos.',
+                pasos: [{ pausa: 3200 }, { menu: ['Inventario', 'Productos'] }],
+            },
+            {
+                texto: 'Pulsa Cargar desde Cyclone para ver el catálogo listo con nombres, presentaciones y fotos.',
+                pasos: [
+                    { desplazar: 'section.card.card-pad' },
+                    { pausa: 900 },
+                    { click: 'button:has-text("Cargar desde Cyclone")' },
+                    { esperar: 'input[aria-label="Buscar en catálogo Cyclone"]', despues: 900 },
+                ],
+            },
+            {
+                zoom: 'section.card.card-pad .table-wrap',
+                texto: 'Para agregar un producto con precio y stock inicial, pulsa Agregar en su fila.',
+                pasos: [
+                    { pausa: 1800 },
+                    { click: 'tr:has-text("Cera Automotiva en Crema") button:has-text("Agregar")' },
+                    { esperar: '#cyclonePrecio', despues: 400 },
+                ],
+            },
+            {
+                zoom: '.modal',
+                texto: 'Escribe el precio al que lo vendes y tu stock inicial. Si todavía no tienes unidades, pon cero.',
+                pasos: [
+                    { pausa: 700 },
+                    { teclear: ['#cyclonePrecio', '20'], despues: 500 },
+                    { teclear: ['#cycloneStock', '12'], despues: 800 },
+                ],
+            },
+            {
+                texto: 'Pulsa Agregar y el producto ya queda en tu catálogo, listo para vender.',
+                pasos: [
+                    { click: '.modal-actions button[type="submit"]' },
+                    { esperar: 'tr:has-text("Cera Automotiva en Crema") .badge.success', despues: 1000 },
+                ],
+            },
+            {
+                texto: 'Si quieres sumar varios de golpe, marca sus casillas y pulsa Agregar marcados.',
+                pasos: [
+                    { click: 'tr:has-text("Ambientador Líquido Floral") input[type="checkbox"]', despues: 400 },
+                    { click: 'tr:has-text("Desengrasante Industrial para Motores") input[type="checkbox"]', despues: 400 },
+                    { click: 'tr:has-text("Desinfectante líquido") input[type="checkbox"]', despues: 600 },
+                    { click: '.bulk-bar button:has-text("Agregar marcados")' },
+                    { esperar: 'tr:has-text("Desinfectante líquido") .badge.success', despues: 1000 },
+                ],
+            },
+            {
+                texto: 'Esos productos entran rápido, pero todavía sin precio ni stock. Vuelve a la pestaña Productos para verlos.',
+                pasos: [
+                    { pausa: 2400 },
+                    { click: 'button[role="tab"]:has-text("Productos")' },
+                    { esperar: 'table.catalogo-tabla tbody tr:has-text("Cera Automotiva en Crema")', despues: 1200 },
+                    { desplazar: 'section.card.card-pad .tool-row' },
+                ],
+            },
+            {
+                zoom: 'table.catalogo-tabla',
+                texto: 'Listo. Los que falta completar aparecen como Precio pendiente. Toca su precio para actualizarlo y empezar a vender.',
+                pasos: [
+                    { pausa: 1600 },
+                    { mover: 'tr:has-text("Ambientador Líquido Floral") button[title="Clic para editar precio"]', despues: 1400 },
+                ],
             },
         ],
     },

@@ -16,11 +16,17 @@ test('los datos de demostración del manual se generan con las acciones del sist
     $seeder->run();
 
     expect(Empresa::query()->orderBy('id')->pluck('nombre')->all())
-        ->toBe(['Minimarket Los Andes', 'Laboratorio Limpio', 'Moda Urbana', 'Distribuidora del Valle', 'Café La Esquina', 'Ferretería El Tornillo']);
+        ->toBe(['Minimarket Los Andes', 'Laboratorio Limpio', 'Moda Urbana', 'Distribuidora del Valle', 'Café La Esquina', 'Ferretería El Tornillo', 'Distribuidora Brillo Sur']);
 
     foreach (ManualDemoSeeder::CORREOS as $correo) {
         expect(User::query()->where('email', $correo)->exists())->toBeTrue("Falta el usuario {$correo}");
     }
+
+    $cyclone = Empresa::query()->where('nombre', 'Distribuidora Brillo Sur')->sole();
+    expect(DB::table('empresa_proveedor_externo')->where('empresa_id', $cyclone->id)->where('activo', true)->exists())->toBeTrue()
+        ->and(DB::table('catalogo_externo_productos')->where('disponible', true)->count())->toBe(15)
+        ->and(DB::table('proveedores')->where('empresa_id', $cyclone->id)->where('nombre', 'Cyclone')->exists())->toBeTrue()
+        ->and(DB::table('productos')->where('empresa_id', $cyclone->id)->count())->toBe(0);
 
     $tienda = Empresa::query()->where('nombre', 'Minimarket Los Andes')->sole();
     $carlos = DB::table('clientes')->where('empresa_id', $tienda->id)->where('nombre', 'Carlos Mendoza')->value('id');

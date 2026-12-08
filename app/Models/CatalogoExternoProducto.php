@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
@@ -32,6 +33,7 @@ use Illuminate\Support\Carbon;
  * @property CarbonImmutable|null $origen_updated_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property-read string $nombre_completo
  * @property-read ProveedorExterno $proveedor
  */
 #[Fillable([
@@ -61,6 +63,23 @@ class CatalogoExternoProducto extends Model
             'disponible' => 'boolean',
             'origen_updated_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Nombre comercial completo con contenido y unidad («Ambientador Liquido Floral 100 ml»),
+     * consistente con Producto::formatoNombreCompleto().
+     *
+     * @return Attribute<string, never>
+     */
+    protected function nombreCompleto(): Attribute
+    {
+        return Attribute::make(
+            get: fn (): string => Producto::formatoNombreCompleto(
+                $this->nombre_limpio !== '' ? $this->nombre_limpio : $this->nombre_original,
+                $this->contenido,
+                $this->unidad_sugerida,
+            ),
+        );
     }
 
     /**

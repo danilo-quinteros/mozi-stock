@@ -193,9 +193,10 @@ test('la página Videos agrupa y ordena los videos, y la portada destaca los de 
     file_put_contents($publica.'/manual/videos/indice.json', json_encode([
         'vender' => ['titulo' => 'Video de vender', 'descripcion' => 'Cobra en el mostrador.', 'tema' => 'punto-de-venta', 'grupo' => 'inicio', 'orden' => 2, 'segundos' => 57],
         'credito' => ['titulo' => 'Video de crédito', 'descripcion' => 'Abonos.', 'tema' => 'ventas-a-credito', 'grupo' => 'despues', 'orden' => 3, 'segundos' => 70],
+        'cyclone' => ['titulo' => 'Video de Cyclone', 'descripcion' => 'Catálogo central.', 'tema' => null, 'grupo' => 'cyclone', 'orden' => 4, 'segundos' => 69],
         'productos' => ['titulo' => 'Video de productos', 'descripcion' => 'Nombre, precio y stock.', 'tema' => 'carga-rapida', 'grupo' => 'inicio', 'orden' => 1, 'segundos' => 62],
     ]));
-    foreach (['vender', 'credito', 'productos'] as $id) {
+    foreach (['vender', 'credito', 'cyclone', 'productos'] as $id) {
         file_put_contents($publica."/manual/videos/{$id}.mp4", 'mp4');
     }
     $original = public_path();
@@ -203,12 +204,12 @@ test('la página Videos agrupa y ordena los videos, y la portada destaca los de 
     Videos::olvidar();
 
     try {
-        expect(array_keys(Videos::todos()))->toBe(['productos', 'vender', 'credito'])
-            ->and(array_keys(Videos::agrupados()))->toBe(['Empieza a vender hoy', 'Cuando ya vendes'])
+        expect(array_keys(Videos::todos()))->toBe(['productos', 'vender', 'credito', 'cyclone'])
+            ->and(array_keys(Videos::agrupados()))->toBe(['Empieza a vender hoy', 'Cuando ya vendes', 'Distribuidores de Cyclone'])
             ->and(array_column(Manual::visibles($admin), 'slug')[0])->toBe('videos');
 
         $this->get(route('ayuda.tema', 'videos'))->assertOk()
-            ->assertSeeInOrder(['Empieza a vender hoy', 'Video de productos', 'Video de vender', 'Cuando ya vendes', 'Video de crédito'])
+            ->assertSeeInOrder(['Empieza a vender hoy', 'Video de productos', 'Video de vender', 'Cuando ya vendes', 'Video de crédito', 'Distribuidores de Cyclone', 'Video de Cyclone'])
             ->assertSee('id="video-productos"', false)
             ->assertSee('href="'.route('ayuda.tema', 'carga-rapida').'"', false)
             ->assertSee('1:02')

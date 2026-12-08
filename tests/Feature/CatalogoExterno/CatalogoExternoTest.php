@@ -296,11 +296,13 @@ test('empresa revendedora inicia con catalogo vacio y puede agregar productos in
         ->assertSee('Catálogo Cyclone')
         ->assertSee('Cargar desde Cyclone')
         ->set('pestana', 'cyclone')
-        ->assertSee('Shampoo hidratante')
-        ->assertSee('Detergente líquido')
+        ->assertSee('Shampoo hidratante 350 g')
+        ->assertSee('Detergente líquido 1 L')
         ->assertSee('Disponible')
-        // 3. Agregar el primer producto individualmente
-        ->call('abrirAgregarCyclone', $p1->id)->set('cyclonePrecio', '10')->set('cycloneStock', '0')->call('agregarProductoCyclone')
+        // 3. Agregar el primer producto individualmente (el modal también muestra el nombre completo)
+        ->call('abrirAgregarCyclone', $p1->id)
+        ->assertSet('cycloneNombre', 'Shampoo hidratante 350 g')
+        ->set('cyclonePrecio', '10')->set('cycloneStock', '0')->call('agregarProductoCyclone')
         ->assertHasNoErrors()
         ->assertSee('agregado a tu catálogo a Bs');
 

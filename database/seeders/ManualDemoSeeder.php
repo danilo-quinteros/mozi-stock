@@ -6,6 +6,8 @@ use App\Domain\Caja\Actions\AbrirTurnoCaja;
 use App\Domain\Caja\Actions\CerrarTurnoCaja;
 use App\Domain\Catalogo\Actions\GuardarCategoria;
 use App\Domain\Catalogo\Actions\GuardarModelo;
+use App\Domain\CatalogoExterno\Actions\VincularEmpresaProveedor;
+use App\Domain\CatalogoExterno\InterpretePresentacion;
 use App\Domain\Compras\Actions\GuardarProveedor;
 use App\Domain\Compras\Actions\RegistrarCompra;
 use App\Domain\Creditos\Actions\DefinirCondicionesCredito;
@@ -33,6 +35,7 @@ use App\Domain\Ventas\Actions\VenderEnPos;
 use App\Enums\Rubro;
 use App\Enums\TipoCuenta;
 use App\Models\AjusteGlobal;
+use App\Models\CatalogoExternoProducto;
 use App\Models\CategoriaEgreso;
 use App\Models\Cliente;
 use App\Models\Color;
@@ -42,6 +45,7 @@ use App\Models\Pedido;
 use App\Models\Plan;
 use App\Models\Producto;
 use App\Models\Proveedor;
+use App\Models\ProveedorExterno;
 use App\Models\Rol;
 use App\Models\Sucursal;
 use App\Models\TurnoCaja;
@@ -54,6 +58,8 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 /**
@@ -74,6 +80,7 @@ class ManualDemoSeeder extends Seeder
         'distribuidora' => 'demo-distribuidora@mozistock.test',
         'restaurante' => 'demo-restaurante@mozistock.test',
         'nueva' => 'demo-nueva@mozistock.test',
+        'cyclone' => 'demo-cyclone@mozistock.test',
     ];
 
     /** Contraseña de todos los usuarios demo; el comando la genera en cada ejecución y no se guarda. */
@@ -96,6 +103,8 @@ class ManualDemoSeeder extends Seeder
             $this->restaurante($plan);
             // Empresa recién creada, con la guía de configuración por hacer (captura de Primeros pasos).
             $this->empresa('Ferretería El Tornillo', Rubro::General, 'nueva', 'Sergio Choque', $plan, 0, guia: false);
+            // Distribuidora nueva vinculada al catálogo central de Cyclone (15 productos reales de demostración).
+            $this->distribuidoraCyclone($plan);
             // Agente Mozi en modo demostración: respuestas con datos sintéticos, sin llamar a ningún proveedor de IA.
             $ajustes = AjusteGlobal::actual();
             $ajustes->agente_motor = 'demo';
@@ -429,6 +438,102 @@ class ManualDemoSeeder extends Seeder
         $this->en(0, '09:25', fn () => $this->venta($admin, $matriz, [['CAF-001', '2'], ['SAL-001', '2']], ['metodo' => 'efectivo'], null, 'Mesa 4'));
         $this->en(0, '09:40', fn () => $this->venta($admin, $matriz, [['SAN-001', '1'], ['JUG-001', '1']], ['metodo' => 'electronico'], null, 'Juan, para llevar'));
         $this->en(0, '09:52', fn () => $this->venta($admin, $matriz, [['CAF-001', '1']], ['metodo' => 'efectivo'], null, 'Mesa 2'));
+    }
+
+    // ── Distribuidora nueva vinculada a Cyclone (catálogo central real de 15 productos) ────────────────────
+
+    private function distribuidoraCyclone(Plan $plan): void
+    {
+        [$empresa] = $this->empresa('Distribuidora Brillo Sur', Rubro::General, 'cyclone', 'Andrea Morales', $plan, 0, guia: false);
+
+        $proveedor = ProveedorExterno::query()->firstOrCreate(
+            ['codigo' => 'cyclone'],
+            ['nombre' => 'Cyclone', 'driver' => 'cyclone', 'base_url' => config('services.cyclone.base_url'), 'activo' => true],
+        );
+
+        $catalogo = [
+            ['66', '0AMFL1', 'Ambientador Líquido Floral', '1L', '28', 'Automotriz', 'Ambientador líquido que purifica, desodoriza y refresca el ambiente con su agradable aroma.'],
+            ['12', '0CECR025', 'Cera Automotiva en Crema', '250gr', '17', 'Automotriz', 'Da excelente brillo y protege contra los rayos UV y condiciones atmosféricas adversas.'],
+            ['51', '0DEMO09', 'Desengrasante Industrial para Motores', '900ml', '34', 'Automotriz', 'Detergente ideal para la limpieza de motores, maquinaria agrícola e industrial.'],
+            ['89', '0DELI1', 'Desinfectante líquido', '1L', '28', 'Hogar', 'Desinfectante líquido de uso diario para superficies del hogar y trabajo.'],
+            ['27', '0ESAC09', 'Espuma Activa', '900gr', '17', 'Automotriz', 'Producto ideado para máquinas de espuma en lavaderos de auto, hidrolavadoras o lavado manual.'],
+            ['78', '0JACO0350', 'Jabón Líquido Coco', '350ml', '34', 'Hogar', 'Jabón líquido elaborado para eliminar la suciedad y las bacterias con aroma a coco.'],
+            ['86', '0VA065', 'Lava Vajilla', '650 ml', '34', 'Hogar', 'Detergente elaborado para eliminar manchas y restos de comida de las vajillas.'],
+            ['80', '1LIFL1', 'Limpia Piso Floral', '1L', '28', 'Hogar', 'Detergente elaborado para quitar la suciedad y manchas del piso con aroma floral.'],
+            ['82', '0LILA1', 'Limpia Piso Lavanda', '1L', '28', 'Hogar', 'Detergente elaborado para quitar la suciedad y manchas del piso con aroma a lavanda.'],
+            ['52', '0LITA5', 'Limpia Tapiz', '4.5L', '28', 'Automotriz', 'Potente detergente que elimina suciedad y manchas en asientos de tela, cuero, techos o alfombras.'],
+            ['14', '0LIVI5', 'Limpia Vidrios', '5L', '28', 'Automotriz', 'Detergente ideado para dejar los cristales del vehículo y del hogar relucientes.'],
+            ['31', '0RELL09', 'Renovador de Llantas', '900ml', '34', 'Automotriz', 'Abrillantador de goma y plásticos externos que protege y lubrica para evitar resecamiento.'],
+            ['17', '0SHCE09', 'Shampoo con Cera', '900ml', '34', 'Automotriz', 'Shampoo ideal para limpiezas difíciles en motos, autos o camiones con brillo protector.'],
+            ['22', '0SHDE09', 'Shampoo con Desengrasante', '900ml', '34', 'Automotriz', 'Potente shampoo desengrasante especial para eliminar las manchas y suciedad más pesadas.'],
+            ['35', '0SIEX09', 'Silicona Gel Extra Brillo Chicle', '900ml', '34', 'Automotriz', 'Otorga brillo duradero y protege contra los rayos UV en cuero, vinilo, plásticos y madera.'],
+        ];
+
+        $disco = Storage::disk('local');
+
+        foreach ($catalogo as [$externoId, $codigo, $nombre, $presentacion, $unidadSiat, $linea, $descripcion]) {
+            $info = InterpretePresentacion::interpretar($presentacion, $nombre, $descripcion, $unidadSiat);
+            $fotoLocal = "catalogo_central/1/{$externoId}.png";
+            $fotoCache = $disco->exists($fotoLocal) ? $fotoLocal : null;
+            $hash = hash('sha256', json_encode([
+                'codigo' => $codigo,
+                'nombre' => $info['nombre_limpio'],
+                'contenido' => $info['contenido'],
+                'unidad' => $info['unidad_abreviatura'],
+                'unidad_siat' => $unidadSiat,
+                'tipo_venta' => $info['tipo_venta'],
+                'descripcion' => $descripcion,
+                'linea' => $linea,
+                'foto_url' => null,
+                'activo' => true,
+            ], JSON_THROW_ON_ERROR));
+
+            CatalogoExternoProducto::query()->updateOrCreate(
+                ['proveedor_externo_id' => $proveedor->id, 'externo_id' => $externoId],
+                [
+                    'codigo' => $codigo,
+                    'nombre_original' => $nombre,
+                    'nombre_limpio' => $info['nombre_limpio'],
+                    'contenido' => $info['contenido'],
+                    'unidad_sugerida' => $info['unidad_abreviatura'],
+                    'unidad_siat_sugerida' => $unidadSiat,
+                    'tipo_venta' => $info['tipo_venta'],
+                    'descripcion' => $descripcion,
+                    'linea_nombre' => $linea,
+                    'foto_url' => null,
+                    'foto_cache_path' => $fotoCache,
+                    'activo_origen' => true,
+                    'disponible' => true,
+                    'hash' => $hash,
+                    'origen_updated_at' => $this->hoy,
+                ],
+            );
+        }
+
+        $superadmin = $this->superadmin();
+        Auth::setUser($superadmin);
+        app(VincularEmpresaProveedor::class)->ejecutar($superadmin, $empresa, $proveedor, true);
+        Auth::forgetUser();
+    }
+
+    private function superadmin(): User
+    {
+        $usuario = User::query()->where('email', 'demo-superadmin@mozistock.test')->first();
+        if ($usuario !== null) {
+            return $usuario;
+        }
+
+        $usuario = new User;
+        $usuario->forceFill([
+            'name' => 'Superadmin Demo',
+            'email' => 'demo-superadmin@mozistock.test',
+            'password' => Hash::make($this->clave),
+            'tipo' => TipoCuenta::Superadmin,
+            'activo' => true,
+            'email_verified_at' => $this->hoy,
+        ])->save();
+
+        return $usuario;
     }
 
     // ── Ayudas ─────────────────────────────────────────────────────────────────────────────────────────────
