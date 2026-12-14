@@ -794,3 +794,13 @@ input[type="checkbox"].toggle:disabled {
     .page-head:has(.page-actions > :nth-child(4)) .page-actions{flex:0 0 auto;flex-wrap:nowrap;gap:7px}
     .page-head:has(.page-actions > :nth-child(4)) .page-actions .btn{padding:0 11px;gap:6px;font-size:11.5px}
 }
+
+/* Catálogo Cyclone · «Agregar marcados»: una fila por producto con precio y stock inicial */
+.modal.cyclone-marcados{width:min(780px,100%)}
+.cyclone-marcados-tabla{max-height:52vh;overflow:auto}
+.cyclone-marcados-tabla td{vertical-align:top}
+.cyclone-marcados-tabla td:first-child{min-width:200px;padding-top:15px}
+.cyclone-marcados-tabla .input{min-width:120px}
+.cyclone-marcados-tabla .input.invalid{border-color:var(--danger,#e5484d)}
+.cyclone-marcados-tabla .auth-error{margin:4px 0 0;font-size:11.5px}
+@media(max-width:640px){.cyclone-marcados-tabla td:first-child{min-width:140px}.cyclone-marcados-tabla .input{min-width:90px}}

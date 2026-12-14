@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Catalogo;
 
+use App\Domain\Catalogo\Actions\AsignarPreciosIniciales;
 use App\Domain\Catalogo\Actions\CambiarPrecioVariante;
 use App\Domain\Catalogo\Actions\GuardarCategoria;
 use App\Domain\Catalogo\Actions\GuardarProducto;
@@ -32,6 +33,7 @@ use App\Support\Decimal;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -145,6 +147,21 @@ class Productos extends Component
     /** Clave de idempotencia del formulario: repetir el envío no repite la entrada de stock. */
     #[Locked]
     public string $cycloneClave = '';
+
+    /**
+     * «Agregar marcados»: los productos del catálogo central que se van a agregar, cada uno con su nombre, si se vende
+     * por medida y su clave de idempotencia. Precio y stock de cada uno se escriben en $marcadosPrecio y $marcadosStock.
+     *
+     * @var array<int, array{nombre: string, medida: bool, clave: string}>
+     */
+    #[Locked]
+    public array $marcadosCyclone = [];
+
+    /** @var array<int, string> precio de venta por id del catálogo central */
+    public array $marcadosPrecio = [];
+
+    /** @var array<int, string> stock inicial por id del catálogo central */
+    public array $marcadosStock = [];
 
     /** @var array{producto_id: int, externo_id: string, nombre: string, stock_total: string, unidad: string, sucursales: array<string, string>}|null */
     public ?array $alertaStockIndividual = null;
@@ -450,30 +467,141 @@ class Productos extends Component
                 'precio' => Decimal::bs((string) $producto->precio_consumidor)]));
     }
 
-    public function agregarMarcados(SincronizarEmpresa $sincronizador): void
+    /** Hasta cuántos productos se agregan juntos con precio y stock (la ventana los lista todos). */
+    private const MAX_MARCADOS_CYCLONE = 50;
+
+    /**
+     * «Agregar marcados» abre la misma ventana que «Agregar», con una fila por producto: precio de venta y stock
+     * inicial, los dos obligatorios. Los que ya están en el catálogo de la empresa no se repiten.
+     */
+    public function agregarMarcados(): void
     {
         $actor = $this->actor();
         abort_unless($actor->tienePermiso(Permiso::ProductosGestionar), 403);
 
-        if (empty($this->seleccionadosCyclone)) {
+        $ids = array_values(array_unique(array_map('intval', $this->seleccionadosCyclone)));
+
+        if ($ids === []) {
             return;
         }
 
-        $externoIds = CatalogoExternoProducto::query()
-            ->whereIn('id', $this->seleccionadosCyclone)
-            ->pluck('externo_id')
-            ->all();
+        if (count($ids) > self::MAX_MARCADOS_CYCLONE) {
+            $this->avisar(__('Marca hasta :max productos por vez.', ['max' => self::MAX_MARCADOS_CYCLONE]));
 
-        if (empty($externoIds)) {
             return;
         }
 
-        $proveedor = ProveedorExterno::query()->where('codigo', 'cyclone')->firstOrFail();
-        $sincronizador->ejecutar($actor->empresa, $proveedor, $actor, soloExternoIds: $externoIds);
+        $empresaId = (int) $actor->empresa_id;
+        $externos = CatalogoExternoProducto::query()->where('disponible', true)->whereIn('id', $ids)->orderBy('nombre_limpio')->get();
+        // Producto local de cada uno (activo = ya está en el catálogo; inactivo = se dejó de vender y se reactiva).
+        $locales = DB::table('producto_vinculos_externos')
+            ->join('productos as p', fn ($j) => $j->on('p.id', '=', 'producto_vinculos_externos.producto_id')->on('p.empresa_id', '=', 'producto_vinculos_externos.empresa_id'))
+            ->where('producto_vinculos_externos.empresa_id', $empresaId)
+            ->whereIn('producto_vinculos_externos.externo_id', $externos->pluck('externo_id')->all())
+            ->whereIn('producto_vinculos_externos.proveedor_externo_id', $externos->pluck('proveedor_externo_id')->unique()->all())
+            ->get(['producto_vinculos_externos.externo_id', 'p.activo', 'p.precio_consumidor'])
+            ->keyBy('externo_id');
 
-        $total = count($externoIds);
+        $this->marcadosCyclone = $this->marcadosPrecio = $this->marcadosStock = [];
+        $yaEstan = 0;
+
+        foreach ($externos as $externo) {
+            $local = $locales->get($externo->externo_id);
+
+            if ($local !== null && (bool) $local->activo) {
+                $yaEstan++;
+
+                continue;
+            }
+
+            $precio = $local === null ? null : (string) $local->precio_consumidor;
+            $this->marcadosCyclone[$externo->id] = ['nombre' => $externo->nombre_completo, 'medida' => $externo->tipo_venta === 'medida', 'clave' => (string) Str::uuid()];
+            $this->marcadosPrecio[$externo->id] = $precio !== null && Decimal::comparar($precio, '0', 2) > 0 ? $precio : '';
+            $this->marcadosStock[$externo->id] = '';
+        }
+
+        if ($this->marcadosCyclone === []) {
+            $this->avisar($yaEstan > 0 ? __('Los productos marcados ya están en tu catálogo.') : __('Esos productos ya no están disponibles en el catálogo de Cyclone.'));
+
+            return;
+        }
+
+        $this->resetValidation();
+        $sucursal = $actor->sucursalActivaId() ?? Sucursal::query()->where('activa', true)->orderBy('nombre')->value('id');
+        $this->cycloneSucursal = $sucursal === null ? '' : (string) $sucursal;
+    }
+
+    public function cancelarAgregarMarcados(): void
+    {
+        $this->marcadosCyclone = $this->marcadosPrecio = $this->marcadosStock = [];
+        $this->resetValidation();
+    }
+
+    /**
+     * Agrega todos los marcados con su precio y stock inicial en una sola transacción: o entran todos o ninguno.
+     * Cada producto usa la misma acción que «Agregar» (permiso, precio con auditoría, entrada «Inventario inicial»
+     * idempotente por su clave), así un doble clic no repite el stock.
+     */
+    public function confirmarAgregarMarcados(AgregarProductoExterno $accion): void
+    {
+        if ($this->marcadosCyclone === []) {
+            return;
+        }
+
+        $this->resetValidation();
+        $errores = [];
+
+        // Primero se revisan todas las filas, para mostrar todos los errores juntos.
+        foreach (array_keys($this->marcadosCyclone) as $id) {
+            $precio = trim((string) ($this->marcadosPrecio[$id] ?? ''));
+            $stock = trim((string) ($this->marcadosStock[$id] ?? ''));
+
+            if (AsignarPreciosIniciales::precio($precio) === null) {
+                $errores["marcadosPrecio.{$id}"] = $precio === '' ? __('Escribe el precio.') : __('Mayor a 0, hasta 2 decimales.');
+            }
+
+            $cantidad = $stock === '' ? null : Decimal::normalizar($stock, Decimal::ESCALA_CANTIDAD);
+
+            if ($stock === '') {
+                $errores["marcadosStock.{$id}"] = __('Escribe el stock (0 si no tienes).');
+            } elseif ($cantidad === null || Decimal::comparar($cantidad, '0') < 0) {
+                $errores["marcadosStock.{$id}"] = __('Debe ser 0 o más.');
+            }
+        }
+
+        if ($errores !== []) {
+            throw ValidationException::withMessages($errores);
+        }
+
+        $actor = $this->actor();
+        $sucursal = $this->cycloneSucursal === '' ? null : $this->cycloneSucursal;
+
+        DB::transaction(function () use ($accion, $actor, $sucursal): void {
+            foreach ($this->marcadosCyclone as $id => $marcado) {
+                try {
+                    $accion->agregarConPrecioYStock($actor, (int) $id, (string) $this->marcadosPrecio[$id], (string) $this->marcadosStock[$id], $sucursal, $marcado['clave']);
+                } catch (ValidationException $e) {
+                    // El error del dominio se muestra en la fila de ese producto (o en la sucursal); no queda nada a medias.
+                    $mensajes = [];
+
+                    foreach ($e->errors() as $clave => $lista) {
+                        $campo = match ($clave) {
+                            'stock_sucursal_id' => 'cycloneSucursal',
+                            'stock_inicial', 'stock_lote' => "marcadosStock.{$id}",
+                            default => "marcadosPrecio.{$id}",
+                        };
+                        $mensajes[$campo] = $lista;
+                    }
+
+                    throw ValidationException::withMessages($mensajes);
+                }
+            }
+        });
+
+        $total = count($this->marcadosCyclone);
+        $this->cancelarAgregarMarcados();
         $this->desmarcarCyclone();
-        $this->avisar(__(':total productos agregados a tu catálogo.', ['total' => $total]));
+        $this->avisar(trans_choice(':count producto agregado a tu catálogo, con su precio y stock inicial.|:count productos agregados a tu catálogo, con su precio y stock inicial.', $total));
     }
 
     public function solicitarDejarVender(int $catalogoExternoId, SincronizarEmpresa $sincronizador): void

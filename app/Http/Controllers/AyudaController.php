@@ -10,14 +10,14 @@ use Illuminate\View\View;
 
 /**
  * Centro de ayuda: el manual de usuario por módulo (App\Support\Ayuda\Manual). Solo contenido estático y
- * capturas con datos de demostración; no lee datos de ninguna empresa. Un tema de una función que la empresa
- * no tiene responde 404, como el módulo.
+ * capturas con datos de demostración; no lee datos de ninguna empresa. Es público: sin sesión se ve el manual
+ * completo. Con sesión, un tema de una función que la empresa no tiene responde 404, como el módulo.
  */
 class AyudaController extends Controller
 {
     public function indice(Request $request): View
     {
-        /** @var User $usuario */
+        /** @var User|null $usuario */
         $usuario = $request->user();
 
         return view('ayuda.indice', [
@@ -28,7 +28,7 @@ class AyudaController extends Controller
 
     public function tema(Request $request, string $tema): View
     {
-        /** @var User $usuario */
+        /** @var User|null $usuario */
         $usuario = $request->user();
         $datos = Manual::visible($usuario, $tema);
         $vista = 'ayuda.temas.'.$tema;

@@ -127,8 +127,13 @@ final class ValidadorImportacion
                         $vistos['nombre'][$claveNombre] = $resultado['fila'];
                     }
 
-                    if (isset($nombresCatalogo[CamposImportacion::clave($datos['nombre'].' '.($datos['marca'] ?? ''))])) {
-                        $advertencias[] = __('Ya tienes un producto con este nombre; revisa que no sea el mismo.');
+                    $enCatalogo = $nombresCatalogo[CamposImportacion::clave($datos['nombre'].' '.($datos['marca'] ?? ''))] ?? null;
+
+                    // El aviso nombra lo que ya existe: un servicio o un producto (ESPECIFICACION_SERVICIOS.md).
+                    if ($enCatalogo !== null) {
+                        $advertencias[] = $enCatalogo
+                            ? __('Ya tienes un servicio con este nombre; revisa que no sea el mismo.')
+                            : __('Ya tienes un producto con este nombre; revisa que no sea el mismo.');
                     }
                 }
 
@@ -506,15 +511,17 @@ final class ValidadorImportacion
 
     /**
      * @param  array<int, string>  $nombres
-     * @return array<string, true> clave del nombre => true
+     * @return array<string, bool> clave del nombre => true si solo existe como servicio
      */
     private function nombresEnCatalogo(int $empresaId, array $nombres): array
     {
         $encontrados = [];
 
         foreach (array_chunk(array_values(array_unique($nombres)), 1000) as $lote) {
-            foreach (DB::table('productos')->where('empresa_id', $empresaId)->whereIn('nombre', $lote)->get(['nombre', 'marca']) as $producto) {
-                $encontrados[CamposImportacion::clave($producto->nombre.' '.($producto->marca ?? ''))] = true;
+            foreach (DB::table('productos')->where('empresa_id', $empresaId)->whereIn('nombre', $lote)->get(['nombre', 'marca', 'es_servicio']) as $producto) {
+                $clave = CamposImportacion::clave($producto->nombre.' '.($producto->marca ?? ''));
+                // Si el nombre está como producto y como servicio, gana «producto».
+                $encontrados[$clave] = (bool) $producto->es_servicio && ($encontrados[$clave] ?? true);
             }
         }
 

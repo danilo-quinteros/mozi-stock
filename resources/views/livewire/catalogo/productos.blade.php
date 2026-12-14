@@ -549,5 +549,53 @@
         </x-modal>
     @endif
 
+    {{-- «Agregar marcados»: la misma ventana que «Agregar», con una fila por producto (precio y stock obligatorios). --}}
+    @if ($marcadosCyclone !== [])
+        <x-modal class="cyclone-marcados" titulo="Agregar a mi catálogo" :descripcion="trans_choice(':count producto marcado: escribe su precio de venta y su stock inicial.|:count productos marcados: escribe el precio de venta y el stock inicial de cada uno.', count($marcadosCyclone))" cerrar="cancelarAgregarMarcados">
+            <form wire:submit="confirmarAgregarMarcados" novalidate data-test="cyclone-marcados">
+                <div class="table-wrap cyclone-marcados-tabla">
+                    <table>
+                        <thead><tr><th>{{ __('Producto') }}</th><th>{{ __('Precio de venta (Bs) *') }}</th><th>{{ __('Stock inicial *') }}</th></tr></thead>
+                        <tbody>
+                            @foreach ($marcadosCyclone as $id => $marcado)
+                                <tr wire:key="marcado-cyclone-{{ $id }}">
+                                    <td><b>{{ $marcado['nombre'] }}</b></td>
+                                    <td>
+                                        <input id="marcadoPrecio{{ $id }}" class="input @error('marcadosPrecio.'.$id) invalid @enderror" type="text" inputmode="decimal" wire:model="marcadosPrecio.{{ $id }}" placeholder="{{ __('Ej. 25.50') }}" autocomplete="off" aria-label="{{ __('Precio de venta de :producto', ['producto' => $marcado['nombre']]) }}" @if ($loop->first) autofocus @endif>
+                                        @error('marcadosPrecio.'.$id)<p class="auth-error" role="alert">{{ $message }}</p>@enderror
+                                    </td>
+                                    <td>
+                                        <input id="marcadoStock{{ $id }}" class="input @error('marcadosStock.'.$id) invalid @enderror" type="text" inputmode="{{ $marcado['medida'] ? 'decimal' : 'numeric' }}" wire:model="marcadosStock.{{ $id }}" placeholder="{{ __('0 si aún no tienes') }}" autocomplete="off" aria-label="{{ __('Stock inicial de :producto', ['producto' => $marcado['nombre']]) }}">
+                                        @error('marcadosStock.'.$id)<p class="auth-error" role="alert">{{ $message }}</p>@enderror
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+                @if ($sucursales->count() > 1)
+                    <div class="fields" style="margin-top:14px">
+                        <x-campo etiqueta="Sucursal del stock" campo="cycloneSucursal">
+                            <select id="cycloneSucursal" class="select" wire:model="cycloneSucursal">
+                                @foreach ($sucursales as $sucursal)
+                                    <option value="{{ $sucursal->id }}">{{ $sucursal->nombre }}</option>
+                                @endforeach
+                            </select>
+                        </x-campo>
+                    </div>
+                @elseif ($errors->has('cycloneSucursal'))
+                    <p class="auth-error" role="alert">{{ $errors->first('cycloneSucursal') }}</p>
+                @endif
+                <p class="subtle" style="margin-top:12px;font-size:12px;line-height:1.6">
+                    {{ __('Si pones stock, se registra como entrada «Inventario inicial» en el historial. Con 0 el producto queda en tu catálogo y el stock entra después con una compra o un ajuste.') }}
+                </p>
+                <div class="modal-actions">
+                    <button type="button" class="btn ghost" wire:click="cancelarAgregarMarcados">{{ __('Cancelar') }}</button>
+                    <button class="btn primary" type="submit" wire:loading.attr="disabled" wire:target="confirmarAgregarMarcados" data-test="cyclone-marcados-agregar"><x-icon name="check" /> {{ trans_choice('Agregar :count producto|Agregar :count productos', count($marcadosCyclone)) }}</button>
+                </div>
+            </form>
+        </x-modal>
+    @endif
+
     <x-aviso :mensaje="$aviso" :numero="$avisoNumero" />
 </div>

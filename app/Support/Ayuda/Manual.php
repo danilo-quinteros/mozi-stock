@@ -106,14 +106,15 @@ final class Manual
     }
 
     /**
-     * Temas que ve el usuario: los de capacidades que su empresa no tiene no existen para él.
+     * Temas que ve el usuario: los de capacidades que su empresa no tiene no existen para él. Sin sesión (null),
+     * el manual completo.
      *
      * @return list<Tema>
      */
-    public static function visibles(User $usuario): array
+    public static function visibles(?User $usuario): array
     {
         $saas = config('mozistock.deployment_mode') === 'saas';
-        $empresaId = $usuario->perteneceAEmpresa() ? (int) $usuario->empresa_id : null;
+        $empresaId = $usuario?->perteneceAEmpresa() ? (int) $usuario->empresa_id : null;
         $capacidades = $empresaId === null ? null : app(CapacidadesEmpresa::class)->activas($empresaId);
 
         return array_values(array_filter(self::temas(), function (array $tema) use ($saas, $capacidades): bool {
@@ -126,7 +127,7 @@ final class Manual
                 return false;
             }
 
-            // Sin empresa (MoziStudios) se ve el manual completo.
+            // Sin empresa (MoziStudios) o sin sesión se ve el manual completo.
             return $tema['capacidad'] === null || $capacidades === null || in_array($tema['capacidad'], $capacidades, true);
         }));
     }
@@ -136,7 +137,7 @@ final class Manual
      *
      * @return array<string, list<Tema>>
      */
-    public static function agrupados(User $usuario): array
+    public static function agrupados(?User $usuario): array
     {
         $grupos = array_fill_keys(array_keys(self::GRUPOS), []);
 
@@ -150,7 +151,7 @@ final class Manual
     /**
      * @return Tema|null
      */
-    public static function visible(User $usuario, string $slug): ?array
+    public static function visible(?User $usuario, string $slug): ?array
     {
         foreach (self::visibles($usuario) as $tema) {
             if ($tema['slug'] === $slug) {
@@ -168,13 +169,13 @@ final class Manual
 
     /**
      * Enlace «Abrir esta pantalla» del tema: la primera ruta del tema sin parámetros que el usuario puede abrir.
-     * Null si no pertenece a una empresa o si su rol no la abre (así el manual no lleva a un 403).
+     * Null sin sesión, si no pertenece a una empresa o si su rol no la abre (así el manual no lleva a un 403).
      *
      * @param  Tema  $tema
      */
-    public static function pantalla(User $usuario, array $tema): ?string
+    public static function pantalla(?User $usuario, array $tema): ?string
     {
-        if (! $usuario->perteneceAEmpresa()) {
+        if ($usuario === null || ! $usuario->perteneceAEmpresa()) {
             return null;
         }
 

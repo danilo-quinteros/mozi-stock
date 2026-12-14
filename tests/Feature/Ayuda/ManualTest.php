@@ -16,9 +16,32 @@ function activarCapacidad(int $empresaId, string $capacidad): void
     app(CapacidadesEmpresa::class)->olvidar($empresaId);
 }
 
-test('el centro de ayuda exige iniciar sesión', function () {
-    $this->get(route('ayuda'))->assertRedirect(route('login'));
-    $this->get(route('ayuda.tema', 'primeros-pasos'))->assertRedirect(route('login'));
+test('el centro de ayuda es público: sin sesión se ve completo y ofrece iniciar sesión', function () {
+    $this->assertGuest();
+
+    $this->get(route('ayuda'))->assertOk()
+        ->assertSee('data-test="ayuda-entrar"', false)
+        ->assertSee('href="'.route('login').'"', false)
+        ->assertDontSee('data-test="ayuda-volver"', false)
+        ->assertDontSee('Volver al sistema');
+
+    // Manual completo: también los temas de capacidades (sin empresa no se filtran) y los enlaces entre temas.
+    $this->get(route('ayuda.tema', 'despachos'))->assertOk()->assertSee('data-test="ayuda-entrar"', false);
+    $this->get(route('ayuda.tema', 'primeros-pasos'))->assertOk()
+        ->assertDontSee('Abrir esta pantalla')
+        ->assertSee('class="link ayuda-enlace"', false);
+    $this->get(route('ayuda.tema', 'no-existe'))->assertNotFound();
+    // El resto del sistema sigue exigiendo sesión.
+    $this->get(route('dashboard'))->assertRedirect(route('login'));
+});
+
+test('con sesión el centro de ayuda muestra «Volver al sistema» y no «Iniciar sesión»', function () {
+    [, $admin] = empresaConAdministrador();
+
+    $this->actingAs($admin)->get(route('ayuda'))->assertOk()
+        ->assertSee('data-test="ayuda-volver"', false)
+        ->assertSee('href="'.route('dashboard').'"', false)
+        ->assertDontSee('data-test="ayuda-entrar"', false);
 });
 
 test('cada tema del índice tiene su vista y sus rutas existen', function () {

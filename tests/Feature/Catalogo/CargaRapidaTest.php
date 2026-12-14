@@ -312,3 +312,26 @@ test('switching tabs keeps each tab rows and a services load is rejected if the 
         ->toThrow(AuthorizationException::class);
     expect(Producto::query()->count())->toBe(0);
 });
+
+test('the repeated name warning says service or product depending on what already exists', function () {
+    app(CambiarFuncionesEmpresa::class)->ejecutar($this->admin, $this->empresa, Rubro::Servicios, [Capacidad::Servicios]);
+    productoDe($this->empresa, ['nombre' => 'Lavado', 'controla_stock' => false, 'es_servicio' => true]);
+    productoDe($this->empresa, ['nombre' => 'Aceite 1 L']);
+
+    $importacion = app(PrepararCargaRapida::class)->crear($this->admin, [['nombre' => 'Lavado', 'precio' => '20'], ['nombre' => 'Aceite 1 L', 'precio' => '40']], null, null, true);
+    $avisos = $importacion->filas()->orderBy('fila')->pluck('advertencias')->all();
+
+    expect($avisos[0])->toBe(['Ya tienes un servicio con este nombre; revisa que no sea el mismo.'])
+        ->and($avisos[1])->toBe(['Ya tienes un producto con este nombre; revisa que no sea el mismo.']);
+});
+
+test('the services screen offers the quick load to administrators only', function () {
+    app(CambiarFuncionesEmpresa::class)->ejecutar($this->admin, $this->empresa, Rubro::Servicios, [Capacidad::Servicios]);
+
+    $this->get(route('servicios.index'))->assertOk()
+        ->assertSee('data-test="boton-carga-rapida"', false)
+        ->assertSee(route('productos.carga-rapida'));
+
+    $this->actingAs(User::factory()->vendedor($this->sucursal)->create());
+    $this->get(route('servicios.index'))->assertOk()->assertDontSee(route('productos.carga-rapida'));
+});

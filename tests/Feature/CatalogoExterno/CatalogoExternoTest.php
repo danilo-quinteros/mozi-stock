@@ -313,6 +313,8 @@ test('empresa revendedora inicia con catalogo vacio y puede agregar productos in
         ->set('pestana', 'cyclone')
         ->set('seleccionadosCyclone', [(string) $p2->id])
         ->call('agregarMarcados')
+        ->set("marcadosPrecio.{$p2->id}", '12')->set("marcadosStock.{$p2->id}", '0')
+        ->call('confirmarAgregarMarcados')
         ->assertHasNoErrors();
 
     expect(Producto::withoutGlobalScopes()->where('empresa_id', $this->empresa->id)->count())->toBe(2);
@@ -435,7 +437,10 @@ test('dejar de vender masivamente detecta productos con stock y abre modal de ad
     $comp = Livewire::test(Productos::class)
         ->set('pestana', 'cyclone')
         ->set('seleccionadosCyclone', [(string) $p1->id, (string) $p2->id])
-        ->call('agregarMarcados');
+        ->call('agregarMarcados')
+        ->set("marcadosPrecio.{$p1->id}", '10')->set("marcadosStock.{$p1->id}", '0')
+        ->set("marcadosPrecio.{$p2->id}", '10')->set("marcadosStock.{$p2->id}", '0')
+        ->call('confirmarAgregarMarcados');
 
     $prod1 = Producto::withoutGlobalScopes()->where('empresa_id', $this->empresa->id)->where('sku', 'BULK-1')->sole();
     $prod2 = Producto::withoutGlobalScopes()->where('empresa_id', $this->empresa->id)->where('sku', 'BULK-2')->sole();
@@ -719,4 +724,90 @@ test('un error HTTP de Cyclone tras los reintentos se informa con su código y q
 
     expect($this->proveedor->fresh()->ultimo_error)->toContain('HTTP 503');
     Http::assertSentCount(2); // retry(2) = dos intentos en total
+});
+
+/** Producto del catálogo central para las pruebas de «Agregar marcados». */
+function centralCyclone(ProveedorExterno $proveedor, string $externoId, string $nombre, string $tipoVenta = 'unidad'): CatalogoExternoProducto
+{
+    return CatalogoExternoProducto::query()->create([
+        'proveedor_externo_id' => $proveedor->id, 'externo_id' => $externoId, 'codigo' => 'M-'.$externoId,
+        'nombre_original' => $nombre, 'nombre_limpio' => $nombre, 'contenido' => null, 'unidad_sugerida' => 'und.',
+        'tipo_venta' => $tipoVenta, 'activo_origen' => true, 'disponible' => true, 'hash' => 'h'.$externoId,
+    ]);
+}
+
+test('agregar marcados abre la ventana con precio y stock de cada uno y los agrega todos juntos con su stock inicial', function () {
+    $a = centralCyclone($this->proveedor, '901', 'Ambientador floral');
+    $b = centralCyclone($this->proveedor, '902', 'Desinfectante');
+    $c = centralCyclone($this->proveedor, '903', 'Lava vajilla');
+    app(VincularEmpresaProveedor::class)->ejecutar(User::factory()->superadmin()->create(), $this->empresa, $this->proveedor, true);
+    $productos = fn () => Producto::withoutGlobalScopes()->where('empresa_id', $this->empresa->id);
+
+    $pantalla = Livewire::test(Productos::class)
+        ->set('pestana', 'cyclone')
+        ->set('seleccionadosCyclone', [(string) $a->id, (string) $b->id, (string) $c->id])
+        ->call('agregarMarcados')
+        // Marcar no agrega nada: abre la ventana con una fila por producto.
+        ->assertSee('data-test="cyclone-marcados"', false)
+        ->assertSeeInOrder(['Ambientador floral', 'Desinfectante', 'Lava vajilla', 'Agregar 3 productos']);
+    expect($productos()->count())->toBe(0);
+
+    // Todo vacío o inválido: errores en cada fila y no entra ninguno.
+    $pantalla->set("marcadosPrecio.{$a->id}", '0')->set("marcadosStock.{$a->id}", '-1')
+        ->set("marcadosPrecio.{$b->id}", '12.345')
+        ->call('confirmarAgregarMarcados')
+        ->assertHasErrors(["marcadosPrecio.{$a->id}", "marcadosStock.{$a->id}", "marcadosPrecio.{$b->id}", "marcadosStock.{$b->id}", "marcadosPrecio.{$c->id}", "marcadosStock.{$c->id}"]);
+    expect($productos()->count())->toBe(0);
+
+    // Un producto por unidad con stock 2,5: el dominio lo rechaza y no queda ninguno a medias.
+    $pantalla->set("marcadosPrecio.{$a->id}", '28')->set("marcadosStock.{$a->id}", '6')
+        ->set("marcadosPrecio.{$b->id}", '12.35')->set("marcadosStock.{$b->id}", '0')
+        ->set("marcadosPrecio.{$c->id}", '34')->set("marcadosStock.{$c->id}", '2.5')
+        ->call('confirmarAgregarMarcados')
+        ->assertHasErrors(["marcadosStock.{$c->id}"]);
+    expect($productos()->count())->toBe(0)
+        ->and(DB::table('stock_niveles')->count())->toBe(0);
+
+    $pantalla->set("marcadosStock.{$c->id}", '3')
+        ->call('confirmarAgregarMarcados')
+        ->assertHasNoErrors()
+        ->assertSet('marcadosCyclone', [])
+        ->assertSet('seleccionadosCyclone', [])
+        ->assertSee('3 productos agregados a tu catálogo, con su precio y stock inicial.');
+
+    $creados = $productos()->get()->keyBy('nombre');
+    expect($creados)->toHaveCount(3)
+        ->and((string) $creados['Ambientador floral']->precio_consumidor)->toBe('28.00')
+        ->and((string) $creados['Desinfectante']->precio_consumidor)->toBe('12.35')
+        ->and((string) $creados['Lava vajilla']->precio_consumidor)->toBe('34.00')
+        ->and(DB::table('stock_niveles')->where('sucursal_id', $this->sucursal->id)->pluck('cantidad', 'producto_id')->map(fn ($c) => (string) $c)->all())
+        ->toEqual([$creados['Ambientador floral']->id => '6.000', $creados['Lava vajilla']->id => '3.000']);
+
+    // Volver a marcarlos no los repite: ya están en el catálogo.
+    Livewire::test(Productos::class)
+        ->set('pestana', 'cyclone')
+        ->set('seleccionadosCyclone', [(string) $a->id, (string) $b->id])
+        ->call('agregarMarcados')
+        ->assertSet('marcadosCyclone', [])
+        ->assertSee('Los productos marcados ya están en tu catálogo.');
+    expect($productos()->count())->toBe(3);
+});
+
+test('agregar marcados: un vendedor no puede abrirlo y una empresa sin vínculo con Cyclone no agrega nada', function () {
+    $a = centralCyclone($this->proveedor, '911', 'Cera en crema');
+    $vendedor = User::factory()->vendedor($this->sucursal)->create();
+
+    $this->actingAs($vendedor);
+    Livewire::test(Productos::class)->set('seleccionadosCyclone', [(string) $a->id])->call('agregarMarcados')->assertForbidden();
+
+    // Sin vínculo activo: la ventana se abre (es el catálogo central), pero el dominio rechaza el producto.
+    $this->actingAs($this->admin);
+    Livewire::test(Productos::class)
+        ->set('pestana', 'cyclone')
+        ->set('seleccionadosCyclone', [(string) $a->id])
+        ->call('agregarMarcados')
+        ->set("marcadosPrecio.{$a->id}", '20')->set("marcadosStock.{$a->id}", '0')
+        ->call('confirmarAgregarMarcados')
+        ->assertHasErrors(["marcadosPrecio.{$a->id}"]);
+    expect(Producto::withoutGlobalScopes()->where('empresa_id', $this->empresa->id)->count())->toBe(0);
 });

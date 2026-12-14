@@ -3,41 +3,50 @@ WEBVTT
 00:00:02.601 --> 00:00:07.251
 Como distribuidor de Cyclone ya no necesitas crear tus productos desde cero.
 
-00:00:07.251 --> 00:00:11.521
+00:00:07.251 --> 00:00:11.537
 En el menú, abre Inventario y entra a Productos.
 
-00:00:11.671 --> 00:00:15.140
+00:00:11.687 --> 00:00:15.156
 Pulsa Cargar desde Cyclone para ver el catálogo listo con nombres,
 
-00:00:15.140 --> 00:00:17.918
+00:00:15.156 --> 00:00:17.924
 presentaciones y fotos.
 
-00:00:18.068 --> 00:00:25.593
+00:00:18.074 --> 00:00:23.524
 Para agregar un producto con precio y stock inicial, pulsa Agregar en su fila.
 
-00:00:25.744 --> 00:00:29.199
+00:00:23.674 --> 00:00:27.129
 Escribe el precio al que lo vendes y tu stock inicial.
 
-00:00:29.199 --> 00:00:33.085
+00:00:27.129 --> 00:00:31.019
 Si todavía no tienes unidades, pon cero.
 
-00:00:33.235 --> 00:00:38.230
+00:00:31.169 --> 00:00:36.155
 Pulsa Agregar y el producto ya queda en tu catálogo, listo para vender.
 
-00:00:38.380 --> 00:00:49.750
+00:00:36.305 --> 00:00:44.097
 Si quieres sumar varios de golpe, marca sus casillas y pulsa Agregar marcados.
 
-00:00:49.900 --> 00:00:54.432
-Esos productos entran rápido, pero todavía sin precio ni stock.
+00:00:44.247 --> 00:00:48.069
+Se abre la misma ventana, con una fila por producto.
 
-00:00:54.432 --> 00:00:58.835
+00:00:48.069 --> 00:00:52.589
+Escribe el precio y el stock inicial de cada uno.
+
+00:00:52.739 --> 00:00:55.027
+Pulsa Agregar 3 productos.
+
+00:00:55.027 --> 00:00:59.436
+Entran todos juntos, con su precio y su stock.
+
+00:00:59.586 --> 00:01:05.392
 Vuelve a la pestaña Productos para verlos.
 
-00:00:58.985 --> 00:01:00.392
+00:01:05.542 --> 00:01:06.949
 Listo.
 
-00:01:00.392 --> 00:01:03.919
-Los que falta completar aparecen como Precio pendiente.
+00:01:06.949 --> 00:01:11.068
+Tus productos de Cyclone ya están en tu catálogo, con su precio y su stock,
 
-00:01:03.919 --> 00:01:07.837
-Toca su precio para actualizarlo y empezar a vender.
+00:01:11.068 --> 00:01:13.361
+listos para vender.

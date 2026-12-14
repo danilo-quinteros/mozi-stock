@@ -3618,5 +3618,18 @@
     "Para enviar una, pulsa «Nueva venta».": "To send one, press «New sale».",
     "Para enviar una, pulsa «Nueva compra».": "To send one, press «New purchase».",
     "Revisa cantidad y precio": "Check quantity and price",
-    "Distribuidoras": "Distributors"
+    "Distribuidoras": "Distributors",
+    "Marca hasta :max productos por vez.": "Mark up to :max products at a time.",
+    "Los productos marcados ya están en tu catálogo.": "The marked products are already in your catalog.",
+    "Esos productos ya no están disponibles en el catálogo de Cyclone.": "Those products are no longer available in the Cyclone catalog.",
+    "Escribe el precio.": "Enter the price.",
+    "Mayor a 0, hasta 2 decimales.": "Greater than 0, up to 2 decimals.",
+    "Escribe el stock (0 si no tienes).": "Enter the stock (0 if you have none).",
+    "Debe ser 0 o más.": "Must be 0 or more.",
+    ":count producto agregado a tu catálogo, con su precio y stock inicial.|:count productos agregados a tu catálogo, con su precio y stock inicial.": ":count product added to your catalog, with its price and initial stock.|:count products added to your catalog, with their price and initial stock.",
+    ":count producto marcado: escribe su precio de venta y su stock inicial.|:count productos marcados: escribe el precio de venta y el stock inicial de cada uno.": ":count marked product: enter its selling price and initial stock.|:count marked products: enter the selling price and initial stock of each one.",
+    "Agregar :count producto|Agregar :count productos": "Add :count product|Add :count products",
+    "Precio de venta de :producto": "Selling price of :producto",
+    "Precio de venta (Bs) *": "Selling price (Bs) *",
+    "Stock inicial *": "Initial stock *"
 }

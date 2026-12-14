@@ -106,6 +106,12 @@ require __DIR__.'/sitio.php';
 // Idioma de la interfaz: disponible también en la pantalla de acceso.
 Route::post('idioma', IdiomaController::class)->middleware('throttle:30,1')->name('idioma');
 
+// Centro de ayuda (manual de usuario): público, también sin sesión. Contenido estático, sin datos de ninguna
+// empresa. Sin sesión se ve el manual completo; con sesión, los temas de funciones que su empresa no tiene
+// responden 404 (App\Support\Ayuda\Manual).
+Route::get('ayuda', [AyudaController::class, 'indice'])->name('ayuda');
+Route::get('ayuda/{tema}', [AyudaController::class, 'tema'])->where('tema', '[a-z0-9-]+')->name('ayuda.tema');
+
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
 
@@ -113,11 +119,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('impersonar/salir', [ImpersonacionController::class, 'salir'])->name('impersonar.salir');
     Route::post('impersonar/{usuario}', [ImpersonacionController::class, 'iniciar'])->whereNumber('usuario')->name('impersonar');
     Route::get('catalogo-externo/productos/{productoExterno}/foto', CatalogoExternoFotoController::class)->name('catalogo-externo.foto');
-
-    // Centro de ayuda (manual de usuario): contenido estático, sin datos de la empresa. Los temas de funciones
-    // que la empresa no tiene responden 404 (App\Support\Ayuda\Manual).
-    Route::get('ayuda', [AyudaController::class, 'indice'])->name('ayuda');
-    Route::get('ayuda/{tema}', [AyudaController::class, 'tema'])->where('tema', '[a-z0-9-]+')->name('ayuda.tema');
 
     // Panel de empresa: el contexto tenant sale del usuario autenticado, nunca de la URL. Las rutas con
     // permiso:<clave> responden 403 sin el permiso (ESPECIFICACION_PERMISOS.md § 6.4); la capacidad va antes

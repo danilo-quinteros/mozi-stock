@@ -9,6 +9,7 @@
         </div>
         @if ($administra)
             <div class="page-actions">
+                <a class="btn ghost" href="{{ route('productos.carga-rapida') }}" data-test="boton-carga-rapida"><x-icon name="table" /> {{ __('Carga rápida') }}</a>
                 <a class="btn primary" href="{{ route('servicios.crear') }}" data-test="nuevo-servicio"><x-icon name="plus" /> {{ __('Nuevo servicio') }}</a>
             </div>
         @endif

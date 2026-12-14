@@ -32,7 +32,12 @@
         </label>
         <div class="ayuda-barra-acciones">
             <button type="button" class="top-icon theme-toggle" data-theme-toggle data-label-light="{{ __('Modo claro') }}" data-label-dark="{{ __('Modo oscuro') }}" aria-label="{{ __('Cambiar modo claro u oscuro') }}"><x-icon name="sun" /><span>{{ __('Cambiar tema') }}</span></button>
-            <a class="btn soft ayuda-volver" href="{{ route('dashboard') }}" data-test="ayuda-volver"><x-icon name="arrow-left" size="sm" /> <span>{{ __('Volver al sistema') }}</span></a>
+            {{-- El manual es público: con sesión, «Volver al sistema»; sin sesión, «Iniciar sesión». --}}
+            @auth
+                <a class="btn soft ayuda-volver" href="{{ route('dashboard') }}" data-test="ayuda-volver"><x-icon name="arrow-left" size="sm" /> <span>{{ __('Volver al sistema') }}</span></a>
+            @else
+                <a class="btn soft ayuda-volver" href="{{ route('login') }}" data-test="ayuda-entrar"><x-icon name="user" size="sm" /> <span>{{ __('Iniciar sesión') }}</span></a>
+            @endauth
         </div>
     </header>
 
