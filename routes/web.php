@@ -46,6 +46,8 @@ use App\Livewire\Catalogo\ModeloDetalle;
 use App\Livewire\Catalogo\ModeloFormulario;
 use App\Livewire\Catalogo\ProductoFormulario;
 use App\Livewire\Catalogo\Productos;
+use App\Livewire\Catalogo\ServicioFormulario;
+use App\Livewire\Catalogo\Servicios;
 use App\Livewire\Catalogo\TallasColores;
 use App\Livewire\Compras\Detalle as CompraDetalle;
 use App\Livewire\Compras\Lista as CompraLista;
@@ -151,6 +153,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::livewire('productos/carga-rapida', CargaRapidaProductos::class)->middleware('permiso:productos.gestionar')->name('productos.carga-rapida');
         Route::livewire('productos/{producto}/editar', ProductoFormulario::class)->middleware('permiso:productos.gestionar')->name('productos.editar');
         Route::get('productos/{producto}/imagen', ProductoImagenController::class)->name('productos.imagen');
+        // Servicios (ESPECIFICACION_SERVICIOS.md § 2): sin la capacidad responden 404; crear y editar con productos.gestionar.
+        Route::middleware('capacidad:servicios')->group(function (): void {
+            Route::livewire('servicios', Servicios::class)->name('servicios.index');
+            Route::livewire('servicios/nuevo', ServicioFormulario::class)->middleware('permiso:productos.gestionar')->name('servicios.crear');
+            Route::livewire('servicios/{producto}/editar', ServicioFormulario::class)->whereNumber('producto')->middleware('permiso:productos.gestionar')->name('servicios.editar');
+        });
 
         Route::livewire('inventario', Movimientos::class)->middleware('permiso:inventario.historial')->name('inventario.movimientos');
         Route::get('inventario/exportar', ExportarMovimientosController::class)->middleware('throttle:exportaciones')->middleware('permiso:inventario.historial')->name('inventario.exportar');

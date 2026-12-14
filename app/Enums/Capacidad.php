@@ -14,6 +14,8 @@ enum Capacidad: string
     case Cocina = 'cocina';
     // ESPECIFICACION_PRODUCCION.md § 8: la trae el rubro Fábricas y laboratorios; cualquier otro la activa a mano.
     case Produccion = 'produccion';
+    // ESPECIFICACION_SERVICIOS.md § 5: la trae el rubro Empresas de servicios; cualquier otro la activa a mano.
+    case Servicios = 'servicios';
 
     public function etiqueta(): string
     {
@@ -23,6 +25,7 @@ enum Capacidad: string
             self::Despachos => __('Despachos'),
             self::Cocina => __('Pedidos en cocina'),
             self::Produccion => __('Producción'),
+            self::Servicios => __('Servicios'),
         };
     }
 
@@ -34,6 +37,7 @@ enum Capacidad: string
             self::Despachos => __('Ventas Por despachar → Despachado → Entregado.'),
             self::Cocina => __('Ventas En cocina → Entregado, con botón flotante.'),
             self::Produccion => __('Materias primas, recetas y órdenes de producción. Activa también Lotes y vencimientos.'),
+            self::Servicios => __('Menú Servicios con un formulario simple, sin stock.'),
         };
     }
 
@@ -74,7 +78,7 @@ enum Capacidad: string
     public function disponible(): bool
     {
         return match ($this) {
-            self::Despachos, self::Cocina, self::LotesVencimientos, self::Variantes, self::Produccion => true,
+            self::Despachos, self::Cocina, self::LotesVencimientos, self::Variantes, self::Produccion, self::Servicios => true,
         };
     }
 

@@ -1,6 +1,8 @@
 {{--
     Tarjetas de planes con el precio real de la tabla planes. Qué incluye cada tarjeta sale de sus
     banderas (siat_habilitado, agente_ia); se destaca el más completo. Con 3 planes van en 3 columnas.
+    Con descuento anual (Configuración global) hay un selector Anual/Mensual, anual por defecto: sin JS,
+    con radios y :has() en CSS. El precio anual es el que cobra Mi suscripción al pagar 12 meses.
 --}}
 @props(['planes'])
 @php
@@ -12,11 +14,22 @@
     ];
     $extras = \App\Domain\SitioWeb\PlanesSitio::extras($planes);
     $bs = fn (string $monto): string => \App\Support\Decimal::bs($monto);
+    $descuento = \App\Domain\Suscripciones\DescuentoAnual::porcentaje(isset($sitioAjustes) ? $sitioAjustes->descuento_anual : 0);
     $destacado = $planes->last(fn (array $p): bool => $p['ia'])['codigo'] ?? $planes->last(fn (array $p): bool => $p['siat'])['codigo'] ?? null;
 @endphp
 @if ($planes->isEmpty())
     <div class="callout" style="max-width:640px;margin:0 auto"><x-sitio.i n="wa" /><span>Escríbenos por WhatsApp y te enviamos los precios actualizados.</span></div>
 @else
+    <div @class(['pricing', 'has-anual' => $descuento > 0])>
+    @if ($descuento > 0)
+        <fieldset class="billing">
+            <legend class="sr-only">Forma de pago</legend>
+            <div class="billing-opts">
+                <label class="billing-opt"><input type="radio" name="periodo-pago" value="mensual"><span>Mensual</span></label>
+                <label class="billing-opt"><input type="radio" name="periodo-pago" value="anual" checked><span>Anual <em class="billing-save">{{ $descuento }}% de descuento</em></span></label>
+            </div>
+        </fieldset>
+    @endif
     <div @class(['plans', 'is-3' => $planes->count() >= 3])>
         @foreach ($planes as $plan)
             @php
@@ -39,7 +52,20 @@
                     <h3>@if ($plan['ia'])<x-sitio.i n="sparkles" class="plan-ia-ico" />@endif{{ $plan['nombre'] }}</h3>
                     <p class="plan-desc">{{ $descripcion }}</p>
                 </div>
-                <p class="price"><small>Bs</small><b>{{ $plan['entero'] }}</b>@if ($plan['centavos'] !== '00')<small class="cents">,{{ $plan['centavos'] }}</small>@endif<span>/ mes</span></p>
+                @if ($descuento > 0)
+                    <div class="plan-precio">
+                        <div class="precio-anual" data-periodo="anual">
+                            <p class="price"><small>Bs</small><b>{{ $plan['mes_anual_entero'] }}</b>@if ($plan['mes_anual_centavos'] !== '00')<small class="cents">,{{ $plan['mes_anual_centavos'] }}</small>@endif<span>/ mes</span><s><span class="sr-only">antes </span>Bs {{ $plan['entero'] }}@if ($plan['centavos'] !== '00'),{{ $plan['centavos'] }}@endif</s></p>
+                            <p class="price-note"><b>{{ $bs($plan['anual']) }}</b> al año, en un solo pago</p>
+                        </div>
+                        <div class="precio-mensual" data-periodo="mensual">
+                            <p class="price"><small>Bs</small><b>{{ $plan['entero'] }}</b>@if ($plan['centavos'] !== '00')<small class="cents">,{{ $plan['centavos'] }}</small>@endif<span>/ mes</span></p>
+                            <p class="price-note">Pagas mes a mes</p>
+                        </div>
+                    </div>
+                @else
+                    <p class="price"><small>Bs</small><b>{{ $plan['entero'] }}</b>@if ($plan['centavos'] !== '00')<small class="cents">,{{ $plan['centavos'] }}</small>@endif<span>/ mes</span></p>
+                @endif
                 @if ($plan['sucursales'] !== null || $plan['usuarios'] !== null)
                     <p class="plan-cupo"><x-sitio.i n="store" /><span>Incluye <b>{{ $plan['sucursales'] === null ? 'sucursales sin límite' : trans_choice(':count sucursal|:count sucursales', $plan['sucursales']) }}</b> y <b>{{ $plan['usuarios'] === null ? 'usuarios sin límite' : trans_choice(':count usuario|:count usuarios', $plan['usuarios']) }}</b></span></p>
                 @endif
@@ -72,6 +98,11 @@
     <div class="plan-notes">
         <p class="note"><x-sitio.i n="gift" /><span>{{ $dias }} días de prueba gratis, sin tarjeta. Al terminar eliges tu plan.</span></p>
         <p class="note"><x-sitio.i n="swap" /><span>Cambia de plan cuando quieras. Si subes, pagas solo la diferencia por los días que faltan.</span></p>
-        <p class="note"><x-sitio.i n="qr" /><span>Pagas tu mensualidad con QR, desde el mismo sistema.</span></p>
+        @if ($descuento > 0)
+            <p class="note"><x-sitio.i n="qr" /><span>Pagas con QR desde el mismo sistema: mes a mes, o 12 meses con {{ $descuento }}% de descuento en tu plan (los extras van a precio normal).</span></p>
+        @else
+            <p class="note"><x-sitio.i n="qr" /><span>Pagas tu mensualidad con QR, desde el mismo sistema.</span></p>
+        @endif
+    </div>
     </div>
 @endif

@@ -24,8 +24,12 @@
                         </x-campo>
                         <div class="field"><span class="field-label">{{ __('Moneda') }}</span><div class="input" style="display:flex;align-items:center">{{ __('Bolivianos (Bs)') }}</div></div>
                         <div class="field"><span class="field-label">{{ __('Método activo') }}</span><div class="input" style="display:flex;align-items:center">{{ __('QR + comprobante') }}</div></div>
+                        <x-campo etiqueta="Descuento por pago anual (%)" campo="descuento_anual">
+                            <input id="descuento_anual" class="input" type="number" inputmode="numeric" min="0" max="{{ \App\Domain\Suscripciones\DescuentoAnual::MAXIMO }}" step="1" wire:model="descuento_anual">
+                        </x-campo>
                     </div>
                     <p class="subtle" style="margin:10px 0 0">{{ __('Las respuestas a los correos de aviso llegan al correo de contacto.') }}</p>
+                    <p class="subtle" style="margin:6px 0 0">{{ __('Descuento anual: se aplica al precio del plan cuando la empresa paga 12 meses (los extras no llevan descuento). El sitio web muestra precios anuales con este porcentaje. Con 0, solo se muestran precios mensuales.') }}</p>
                     <div class="divider"></div>
                     <div class="product-upload">
                         <label class="upload-box" for="qr">

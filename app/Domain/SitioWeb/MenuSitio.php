@@ -38,6 +38,7 @@ final class MenuSitio
             'rubro-minimarkets' => ['icono' => 'basket', 'resumen' => 'Cobro ágil y caja cuadrada cada turno.'],
             'rubro-distribuidoras' => ['icono' => 'truck', 'resumen' => 'Pedidos, mayoristas y cobranza.'],
             'rubro-fabricas' => ['icono' => 'flask', 'resumen' => 'Recetas, producción y envasado.'],
+            'rubro-servicios' => ['icono' => 'briefcase', 'resumen' => 'Cobra tu trabajo, créditos y factura SIAT.'],
         ];
     }
 }

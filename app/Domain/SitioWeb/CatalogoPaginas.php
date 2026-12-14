@@ -146,7 +146,7 @@ final class CatalogoPaginas
             // Rubros
             new Pagina('rubros', 'rubros', 'Rubros', 'rubro',
                 'Sistema de ventas e inventario por rubro en Bolivia | MoziStock',
-                'MoziStock se adapta a ferreterías, farmacias, tiendas de ropa y calzado, minimarkets, distribuidoras y fábricas de Bolivia. Mira cómo funciona en tu rubro.',
+                'MoziStock se adapta a ferreterías, farmacias, tiendas de ropa, minimarkets, distribuidoras, fábricas y empresas de servicios de Bolivia. Mira cómo funciona en tu rubro.',
                 'Hola, quiero saber si MoziStock sirve para mi negocio.',
                 tipo: 'CollectionPage'),
             new Pagina('rubro-ferreterias', 'rubros/ferreterias', 'Ferreterías', 'rubro',
@@ -178,6 +178,12 @@ final class CatalogoPaginas
                 'Sistema para fábricas y laboratorios en Bolivia | MoziStock',
                 'Recetas con versiones, órdenes de producción, materia prima con lote y vencimiento, envasado en presentaciones y el costo real de cada lote que fabricas.',
                 'Hola, tengo una fábrica o laboratorio y quiero información sobre MoziStock.',
+                padre: 'rubros', prioridad: '0.7'),
+            // ESPECIFICACION_SERVICIOS.md § 8 (etapa SV2).
+            new Pagina('rubro-servicios', 'rubros/empresas-de-servicios', 'Empresas de servicios', 'rubro',
+                'Sistema para empresas de servicios en Bolivia | MoziStock',
+                'Registra tus servicios sin inventario, véndelos con repuestos, cobra al contado, con QR o a crédito y factura con el SIAT. Para talleres, salones y consultorios.',
+                'Hola, tengo una empresa de servicios y quiero información sobre MoziStock.',
                 padre: 'rubros', prioridad: '0.7'),
 
             // Comercial y confianza

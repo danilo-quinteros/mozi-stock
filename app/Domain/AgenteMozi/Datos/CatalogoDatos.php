@@ -65,6 +65,9 @@ final class CatalogoDatos
     /** Clase del producto (requiere el alias p). */
     private const CLASE = "CASE WHEN p.clase = 'materia_prima' THEN 'materia prima' ELSE 'venta' END";
 
+    /** Servicios (ESPECIFICACION_SERVICIOS.md § 6): producto o servicio, para filtrar o agrupar. */
+    private const TIPO = "CASE WHEN p.es_servicio = 1 THEN 'servicio' ELSE 'producto' END";
+
     /** Número visible de la orden (OP-0015), como OrdenProduccion::formatearCodigo: 4 cifras, sin recortar las más largas. */
     private const ORDEN = "CONCAT('OP-', IF(o.numero < 10000, LPAD(o.numero, 4, '0'), o.numero))";
 
@@ -204,12 +207,13 @@ final class CatalogoDatos
 
     private function productos(): Fuente
     {
-        // Sin control de stock (platos, servicios): stock vacío, no 0, y fuera de «sin stock».
+        // Sin control de stock (platos, servicios): stock vacío, no 0, y fuera de «sin stock». Servicios § 6: tipo dice si
+        // es un servicio y control_stock lo nombra «servicio» en lugar de «sin control de stock».
         $existencia = 'CASE WHEN p.controla_stock = 1 THEN COALESCE(st.existencia, 0) END';
 
         return new Fuente('productos', $this->administrador()
-            ? 'Catálogo con precios y stock actual (suma de las sucursales activas). Los productos sin control de stock (platos, servicios) tienen el stock vacío. Sin fecha principal.'
-            : 'Catálogo con precios y stock actual de tu sucursal. Los productos sin control de stock (platos, servicios) tienen el stock vacío. Sin fecha principal.',
+            ? 'Catálogo con precios y stock actual (suma de las sucursales activas). tipo: producto o servicio. Los servicios y los productos sin control de stock (platos) tienen el stock vacío. Sin fecha principal.'
+            : 'Catálogo con precios y stock actual de tu sucursal. tipo: producto o servicio. Los servicios y los productos sin control de stock (platos) tienen el stock vacío. Sin fecha principal.',
             false,
             fn () => DB::table('productos as p')
                 ->join('unidades_medida as u', 'u.id', '=', 'p.unidad_medida_id')
@@ -224,6 +228,7 @@ final class CatalogoDatos
                 ->where('p.clase', Producto::CLASE_VENTA),
             [
                 $this->campo('nombre', __('Nombre'), 'string', 'p.nombre'),
+                $this->campo('tipo', __('Tipo'), 'string', self::TIPO),
                 $this->campo('sku', __('SKU'), 'string', 'p.sku'),
                 $this->campo('codigo_barras', __('Código de barras'), 'string', 'p.codigo_barras'),
                 $this->campo('categoria', __('Categoría'), 'string', 'cat.nombre'),
@@ -235,7 +240,7 @@ final class CatalogoDatos
                 $this->campo('precio_minorista', __('Precio minorista'), 'money', 'p.precio_minorista'),
                 $this->campo('precio_mayorista', __('Precio mayorista'), 'money', 'p.precio_mayorista'),
                 $this->campo('stock', __('Stock'), 'number', $existencia),
-                $this->campo('control_stock', __('Control de stock'), 'string', "CASE WHEN p.controla_stock = 1 THEN 'controla stock' ELSE 'sin control de stock' END"),
+                $this->campo('control_stock', __('Control de stock'), 'string', "CASE WHEN p.es_servicio = 1 THEN 'servicio' WHEN p.controla_stock = 1 THEN 'controla stock' ELSE 'sin control de stock' END"),
                 $this->campo('stock_minimo', __('Stock mínimo'), 'number', 'p.stock_minimo'),
                 $this->campo('estado', __('Estado'), 'string', "CASE WHEN p.activo = 1 THEN 'activo' ELSE 'inactivo' END"),
                 $this->campo('fecha_alta', __('Fecha de alta'), 'date', "DATE({$this->local('p.created_at')})"),
@@ -343,7 +348,7 @@ final class CatalogoDatos
 
     private function productosVendidos(): Fuente
     {
-        return new Fuente('productos_vendidos', 'Líneas de ventas confirmadas por producto. Fecha principal: fecha de la venta.',
+        return new Fuente('productos_vendidos', 'Líneas de ventas confirmadas por producto o servicio (tipo). Fecha principal: fecha de la venta.',
             false,
             fn () => $this->conSucursal(DB::table('venta_items as vi')
                 ->join('ventas as v', 'v.id', '=', 'vi.venta_id')
@@ -358,6 +363,7 @@ final class CatalogoDatos
                 $this->campo('venta', __('Venta'), 'string', $this->codigo('V', 'v.numero'), orden: 'v.numero'),
                 ...$this->fechas('v.fecha'),
                 $this->campo('producto', __('Producto'), 'string', self::PRODUCTO),
+                $this->campo('tipo', __('Tipo'), 'string', self::TIPO),
                 $this->campo('sku', __('SKU'), 'string', 'p.sku'),
                 $this->campo('categoria', __('Categoría'), 'string', 'cat.nombre'),
                 $this->campo('sucursal', __('Sucursal'), 'string', 's.nombre'),

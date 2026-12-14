@@ -35,6 +35,8 @@
             ],
         'Inventario' => [
             $enlace('Productos', 'productos.index', 'productos.*', 'box'),
+            // Servicios (ESPECIFICACION_SERVICIOS.md § 2): solo con la capacidad; mismo acceso que Productos.
+            $enlace('Servicios', 'servicios.index', 'servicios.*', 'tool', $usuario->perteneceAEmpresa() && \Illuminate\Support\Facades\Gate::allows('capacidad', \App\Enums\Capacidad::Servicios)),
             $enlace('Compras', 'compras.index', 'compras.*', 'truck', $puede(\App\Enums\Permiso::ComprasGestionar)),
             $enlace('Compras a Cyclone', 'compras-cyclone.index', 'compras-cyclone.*', 'send', $ladoListas === \App\Domain\ListasCompartidas\Listas::LADO_DISTRIBUIDORA, 'Cyclone'),
             $enlace('Ajustes y traspasos', 'inventario.movimientos', 'inventario.movimientos|inventario.ajuste|inventario.traspaso', 'swap', $puede(\App\Enums\Permiso::InventarioHistorial), 'Ajustes'),

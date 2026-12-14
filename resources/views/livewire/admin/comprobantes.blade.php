@@ -103,6 +103,9 @@
                 @if ($revisando->precio_plan !== null && (int) $revisando->sucursales_extra + (int) $revisando->paquetes_usuarios > 0)
                     <div class="list-line"><span>{{ __('Mensualidad') }}</span><b>{{ __('Plan :plan + extras :extras', ['plan' => Decimal::bs((string) $revisando->precio_plan), 'extras' => Decimal::bs(Decimal::restar((string) $revisando->precio_mensual, (string) $revisando->precio_plan, 2))]) }}</b></div>
                 @endif
+                @if ($revisando->descuento_porcentaje > 0)
+                    <div class="list-line"><span>{{ __('Descuento anual (:porcentaje% del plan)', ['porcentaje' => $revisando->descuento_porcentaje]) }}</span><b>− {{ Decimal::bs((string) $revisando->descuento_importe) }}</b></div>
+                @endif
             @endif
             <div class="list-line"><span>{{ __('Importe esperado') }}</span><b>{{ $importeTexto }}</b></div>
             @if ($revisando->nota)

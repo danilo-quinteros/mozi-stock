@@ -436,7 +436,7 @@ trait CapturaProductos
             ->when($termino !== '', fn (Builder $q) => Producto::filtrarPorTexto($q, $termino))
             ->when(is_int($tab), fn (Builder $q) => $q->where('productos.categoria_id', $tab))
             ->when($tab === 'stock_bajo', fn (Builder $q) => $q->whereRaw(self::STOCK_BAJO))
-            ->select(['productos.id', 'productos.nombre', 'productos.marca', 'productos.contenido', 'productos.sku', 'productos.unidad_medida_id', 'productos.controla_stock'])
+            ->select(['productos.id', 'productos.nombre', 'productos.marca', 'productos.contenido', 'productos.sku', 'productos.unidad_medida_id', 'productos.controla_stock', 'productos.es_servicio'])
             ->selectRaw('COALESCE(sn.cantidad, 0) as stock')
             ->selectRaw('COALESCE(sn.stock_minimo, productos.stock_minimo) as minimo')
             ->with('unidad:id,abreviatura')

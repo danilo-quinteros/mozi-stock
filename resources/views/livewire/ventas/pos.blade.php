@@ -189,7 +189,7 @@
                             @disabled($alerta === 'sin_stock') aria-label="{{ __('Agregar :producto', ['producto' => $producto->nombre]) }}">
                             <span class="pos-stock {{ $alerta }}"><i></i> {{ match ($alerta) {
                                 'sin_stock' => __('Sin stock'),
-                                'sin_control' => __('Sin control'),
+                                'sin_control' => $producto->es_servicio ? __('Servicio') : __('Sin control'),
                                 default => __(':cantidad disp.', ['cantidad' => Decimal::formatear($producto->stock)]),
                             } }}</span>
                             <span class="pos-visual" style="--tono:{{ $tono($producto) }}">

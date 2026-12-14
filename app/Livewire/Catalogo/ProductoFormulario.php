@@ -160,8 +160,8 @@ class ProductoFormulario extends Component
         }
 
         $this->authorize('update', $producto);
-        // Producción § 4.1: una materia prima se edita en su propio formulario.
-        abort_if($producto->clase === Producto::CLASE_MATERIA_PRIMA, 404);
+        // Producción § 4.1: una materia prima se edita en su propio formulario; un servicio, en Servicios (P4).
+        abort_if($producto->clase === Producto::CLASE_MATERIA_PRIMA || $producto->es_servicio, 404);
         $this->productoId = $producto->id;
         $this->nombre = $producto->nombre_base;
         $this->marca = (string) ($producto->marca ?? '');

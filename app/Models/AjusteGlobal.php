@@ -7,13 +7,14 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 
 /**
- * Ajustes globales de MoziStudios (una sola fila): datos de cobro, motor de Agente Mozi y
+ * Ajustes globales de MoziStudios (una sola fila): datos de cobro, descuento por pago anual, motor de Agente Mozi y
  * datos del sitio web público (WhatsApp, imagen para redes y verificación de Google). Solo el
  * superadministrador los edita. Las columnas agente_* en null usan el valor de config/agente_mozi.php.
  *
  * @property int $id
  * @property string|null $receptor_nombre
  * @property string|null $correo_contacto
+ * @property int $descuento_anual porcentaje sobre el plan al pagar 12 meses (0 = sin descuento)
  * @property string|null $qr_path
  * @property string|null $agente_motor
  * @property string|null $agente_modelo
@@ -31,6 +32,13 @@ class AjusteGlobal extends Model
     public const DISCO = 'local';
 
     protected $table = 'ajustes_globales';
+
+    protected $attributes = ['descuento_anual' => 0];
+
+    protected function casts(): array
+    {
+        return ['descuento_anual' => 'integer'];
+    }
 
     public static function actual(): self
     {

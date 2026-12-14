@@ -91,7 +91,7 @@
 {{-- 2 · Para quién --}}
 <section class="fit" id="para-quien" aria-labelledby="fit-title">
     <div class="wrap">
-        <h2 class="fit-title" id="fit-title">Hecho para negocios que venden o fabrican productos</h2>
+        <h2 class="fit-title" id="fit-title">Hecho para negocios que venden, fabrican o dan servicios</h2>
         <ul class="fit-list">
             <li>@if ($landing) Ferreterías @else<a href="{{ route('sitio.rubro-ferreterias') }}">Ferreterías</a>@endif</li>
             <li>@if ($landing) Farmacias @else<a href="{{ route('sitio.rubro-farmacias') }}">Farmacias</a>@endif</li>
@@ -99,6 +99,7 @@
             <li>@if ($landing) Minimarkets y tiendas @else<a href="{{ route('sitio.rubro-minimarkets') }}">Minimarkets y tiendas</a>@endif</li>
             <li>@if ($landing) Distribuidoras @else<a href="{{ route('sitio.rubro-distribuidoras') }}">Distribuidoras</a>@endif</li>
             <li>@if ($landing) Fábricas y laboratorios @else<a href="{{ route('sitio.rubro-fabricas') }}">Fábricas y laboratorios</a>@endif</li>
+            <li>@if ($landing) Empresas de servicios @else<a href="{{ route('sitio.rubro-servicios') }}">Empresas de servicios</a>@endif</li>
         </ul>
     </div>
 </section>

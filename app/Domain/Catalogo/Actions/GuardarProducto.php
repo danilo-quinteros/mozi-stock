@@ -50,6 +50,10 @@ use Throwable;
  * Presentación (ESPECIFICACION_PRODUCCION.md § 7.1): con `presentacion` en los datos ({granel_id, granel_por_unidad,
  * envases}) y solo para quien usa Producción, Presentaciones valida la sección y sus envases se guardan en la misma
  * transacción. Sin la capacidad (o para un vendedor) la sección se ignora y la configuración queda como está.
+ *
+ * Servicios (ESPECIFICACION_SERVICIOS.md § 4): `es_servicio` solo se fija al crear (GuardarServicio) y después no
+ * cambia por aquí (P4). Un servicio nunca controla stock ni lote, no lleva stock inicial ni presentación: se fuerza
+ * aunque la petición traiga otros valores. La base lo respalda con el CHECK productos_servicio_check.
  */
 final class GuardarProducto
 {
@@ -57,7 +61,7 @@ final class GuardarProducto
 
     private const CAMPOS = ['nombre', 'marca', 'contenido', 'tipo_venta', 'sku', 'codigo_barras', 'descripcion', 'categoria_id', 'unidad_medida_id',
         'precio_consumidor', 'precio_minorista', 'precio_mayorista', 'stock_minimo', 'activo', 'controla_stock', 'controla_vencimiento',
-        'clase', 'stock_maximo', 'observacion', 'costo_promedio', 'granel_id', 'granel_por_unidad'];
+        'clase', 'es_servicio', 'stock_maximo', 'observacion', 'costo_promedio', 'granel_id', 'granel_por_unidad'];
 
     public function __construct(
         private readonly Auditor $auditor,
@@ -89,7 +93,7 @@ final class GuardarProducto
             return $this->guardar($actor, $producto, $datos, $imagen, false, 'producto.creado');
         }
 
-        if (array_key_exists('controla_stock', $datos) && ! (bool) $datos['controla_stock']) {
+        if ((array_key_exists('controla_stock', $datos) && ! (bool) $datos['controla_stock']) || (bool) ($datos['es_servicio'] ?? false)) {
             throw ValidationException::withMessages(['stock_inicial' => __('Un producto sin control de stock no lleva stock inicial.')]);
         }
 
@@ -156,7 +160,7 @@ final class GuardarProducto
 
         $this->aplicar($empresaId, $producto, $datos);
         $envases = array_key_exists('presentacion', $datos) && is_array($datos['presentacion']) && $producto->modelo_id === null
-            && Gate::forUser($actor)->allows('usar-produccion')
+            && ! $producto->es_servicio && Gate::forUser($actor)->allows('usar-produccion')
             ? $this->presentaciones->preparar($empresaId, $producto, $datos['presentacion'])
             : null;
         // «Auto»: sin código escrito, se genera al guardar (la factura del SIN necesita uno por producto).
@@ -311,6 +315,17 @@ final class GuardarProducto
         } elseif (! $producto->controla_stock && ! $this->lotes->activo($empresaId)) {
             // Sin la capacidad la casilla no se ve: dejar de controlar stock quita también la marca de lote (sus saldos
             // por lote ya quedaron en cero al apagar la capacidad; exigirLotesVacios lo vuelve a comprobar).
+            $producto->controla_vencimiento = false;
+        }
+
+        // Servicios § 4: la marca solo se fija al crear; un servicio es de venta y nunca controla stock ni lote.
+        if (! $producto->exists && array_key_exists('es_servicio', $datos)) {
+            $producto->es_servicio = (bool) $datos['es_servicio'];
+        }
+
+        if ($producto->es_servicio) {
+            $producto->clase = Producto::CLASE_VENTA;
+            $producto->controla_stock = false;
             $producto->controla_vencimiento = false;
         }
     }

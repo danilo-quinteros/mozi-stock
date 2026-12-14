@@ -343,7 +343,10 @@
                             @if ($pagaExtras)
                                 <div class="sub-payment-amount">{{ __('Pagas hoy por tus extras') }}<strong aria-live="polite" data-test="importe-extras">{{ Decimal::bs($extras['diferencia']['importe']) }}</strong></div>
                             @else
-                                <div class="sub-payment-amount">{{ __('Importe a pagar') }}<strong aria-live="polite">{{ Decimal::bs(Decimal::multiplicar($precioRenovacion, (string) $mesesElegidos, 2)) }}</strong></div>
+                                <div class="sub-payment-amount">{{ __('Importe a pagar') }}<strong aria-live="polite" data-test="importe-renovacion">{{ Decimal::bs($importes[$mesesElegidos]['importe']) }}</strong></div>
+                                @if ($importes[$mesesElegidos]['porcentaje'] > 0)
+                                    <p class="sub-payment-detail">{{ __(':meses meses :subtotal − descuento anual :porcentaje% del plan :descuento', ['meses' => $mesesElegidos, 'subtotal' => Decimal::bs($importes[$mesesElegidos]['subtotal']), 'porcentaje' => $importes[$mesesElegidos]['porcentaje'], 'descuento' => Decimal::bs($importes[$mesesElegidos]['descuento'])]) }}</p>
+                                @endif
                                 @php($renovacion = $suscripcion->desgloseRenovacion())
                                 @if (Decimal::comparar($renovacion['extras'], '0', 2) > 0)
                                     <p class="sub-payment-detail">{{ __('Cada mes: plan :plan + extras :extras = :total', ['plan' => Decimal::bs($renovacion['plan']), 'extras' => Decimal::bs($renovacion['extras']), 'total' => Decimal::bs($renovacion['total'])]) }}</p>
@@ -368,7 +371,7 @@
                             <x-campo etiqueta="Meses que pagas" campo="meses">
                                 <select id="meses" class="select" wire:model.live="meses">
                                     @foreach (CalendarioSuscripcion::MESES_PAGABLES as $m)
-                                        <option value="{{ $m }}">{{ $m }} {{ $m === 1 ? 'mes' : 'meses' }} · {{ Decimal::bs(Decimal::multiplicar($precioRenovacion, (string) $m, 2)) }}</option>
+                                        <option value="{{ $m }}">{{ $m }} {{ $m === 1 ? 'mes' : 'meses' }} · {{ Decimal::bs($importes[$m]['importe']) }}@if ($importes[$m]['porcentaje'] > 0) {{ __('(ahorras :porcentaje% del plan)', ['porcentaje' => $importes[$m]['porcentaje']]) }}@endif</option>
                                     @endforeach
                                 </select>
                             </x-campo>

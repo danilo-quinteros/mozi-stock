@@ -171,7 +171,8 @@ final class AgruparEnModelo
             throw ValidationException::withMessages(['productos' => __('Agrupa hasta :max productos por vez.', ['max' => self::MAXIMO])]);
         }
 
-        $productos = Producto::query()->where('empresa_id', $empresaId)->where('clase', Producto::CLASE_VENTA)->whereIn('id', $ids)->orderBy('id')
+        // Servicios § 1: un servicio no forma parte de un modelo (CHECK productos_servicio_check); se trata como inexistente.
+        $productos = Producto::query()->where('empresa_id', $empresaId)->where('clase', Producto::CLASE_VENTA)->where('es_servicio', false)->whereIn('id', $ids)->orderBy('id')
             ->when($bloquear, fn ($q) => $q->lockForUpdate())
             ->withExists('vinculoExterno')
             ->get()->keyBy('id');

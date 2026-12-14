@@ -17,6 +17,8 @@ enum Rubro: string
     case Restaurante = 'restaurante';
     /** Fábricas y laboratorios (decisión del propietario, 17/11/2026): enciende Producción (ESPECIFICACION_PRODUCCION.md § 8). */
     case Fabrica = 'fabrica';
+    /** Empresas de servicios (ESPECIFICACION_SERVICIOS.md § 5, decisión del propietario del 14/12/2026): enciende Servicios. */
+    case Servicios = 'servicios';
 
     public function etiqueta(): string
     {
@@ -27,6 +29,7 @@ enum Rubro: string
             self::Distribuidora => __('Distribuidora'),
             self::Restaurante => __('Restaurante'),
             self::Fabrica => __('Fábricas y laboratorios'),
+            self::Servicios => __('Empresas de servicios'),
         };
     }
 
@@ -46,6 +49,7 @@ enum Rubro: string
             self::Distribuidora => __('Mayoristas que entregan pedidos.'),
             self::Restaurante => __('Restaurantes, cafeterías y comida rápida.'),
             self::Fabrica => __('Elaboran sus productos con recetas y materias primas, y los envasan.'),
+            self::Servicios => __('Talleres, peluquerías, consultorios, técnicos y negocios que cobran por su trabajo.'),
         };
     }
 
@@ -64,6 +68,7 @@ enum Rubro: string
             self::Restaurante => [Capacidad::Cocina],
             // Producción necesita Lotes y vencimientos (Capacidad::requeridas): el rubro trae las dos.
             self::Fabrica => [Capacidad::Produccion, Capacidad::LotesVencimientos],
+            self::Servicios => [Capacidad::Servicios],
         };
     }
 
@@ -77,7 +82,8 @@ enum Rubro: string
     public function categoriasSugeridas(): array
     {
         return match ($this) {
-            self::General, self::Fabrica => [],
+            // Servicios (P3): sin categorías iniciales, los servicios son muy distintos entre negocios.
+            self::General, self::Fabrica, self::Servicios => [],
             self::Ropa => [
                 'Ropa de hombre',
                 'Ropa de mujer',

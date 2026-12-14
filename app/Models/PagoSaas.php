@@ -26,6 +26,8 @@ use LogicException;
  * @property string|null $precio_sucursal_extra
  * @property int|null $paquetes_usuarios
  * @property string|null $precio_paquete_usuarios
+ * @property int $descuento_porcentaje descuento anual sobre el plan (solo pagos de 12 meses)
+ * @property string $descuento_importe
  * @property string $importe
  * @property string|null $nota
  * @property string $archivo_path
@@ -61,6 +63,8 @@ class PagoSaas extends Model
             'precio_sucursal_extra' => 'decimal:2',
             'paquetes_usuarios' => 'integer',
             'precio_paquete_usuarios' => 'decimal:2',
+            'descuento_porcentaje' => 'integer',
+            'descuento_importe' => 'decimal:2',
             'importe' => 'decimal:2',
             'archivo_bytes' => 'integer',
             'estado' => EstadoPagoSaas::class,

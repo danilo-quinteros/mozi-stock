@@ -38,6 +38,8 @@ class ExportarProductosController extends Controller
             in_array($tipo, ListadoProductos::TIPOS, true) && Gate::forUser($actor)->allows('capacidad', Capacidad::Variantes) ? $tipo : null,
             (string) $request->query('marca', ''),
             sinPrecio: $request->query('precio') === 'sin_precio',
+            // Servicios § 2: el CSV es el del catálogo de productos.
+            servicios: false,
         )->lazy(500);
 
         return Csv::descargar('productos.csv',

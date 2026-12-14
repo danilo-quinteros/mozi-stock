@@ -176,7 +176,7 @@
                                 <small>
                                     {{ implode(' · ', array_filter([$producto->marca, $producto->sku])) }}@if ($producto->sku || $producto->marca) · @endif
                                     @if (! $producto->controla_stock)
-                                        {{ __('Sin control de stock') }}
+                                        {{ $producto->es_servicio ? __('Servicio') : __('Sin control de stock') }}
                                     @elseif ($listado['conStock'])
                                         <span @class(['multipick-bajo' => $alerta !== 'normal'])>{{ __('Stock :cantidad', ['cantidad' => Decimal::formatear($stock)]) }} {{ $producto->unidadStock() }}@if ($alerta === 'bajo') · {{ __('mín. :minimo', ['minimo' => Decimal::formatear((string) $producto->minimo)]) }}@endif</span>
                                     @else

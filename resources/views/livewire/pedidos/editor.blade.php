@@ -109,7 +109,7 @@
                                         <td>
                                             <b style="font-size:12px">{{ $producto->nombre }}</b>
                                             @if ($fila['stock'] === null)
-                                                <span class="stock-hint">@if ($producto->marca){{ $producto->marca }} · @endif{{ $producto->sku }} · {{ __('Sin control') }}</span>
+                                                <span class="stock-hint">@if ($producto->marca){{ $producto->marca }} · @endif{{ $producto->sku }} · {{ $producto->es_servicio ? __('Servicio') : __('Sin control') }}</span>
                                             @else
                                                 <span class="stock-hint @if ($falta) falta @endif">@if ($producto->marca){{ $producto->marca }} · @endif{{ $producto->sku }} · {{ __('Stock') }} {{ Decimal::formatear($fila['stock']) }} {{ $producto->unidadStock() }}@if ($falta) · {{ __('insuficiente') }} @endif</span>
                                             @endif

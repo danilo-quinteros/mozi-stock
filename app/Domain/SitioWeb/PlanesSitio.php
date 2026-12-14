@@ -2,6 +2,7 @@
 
 namespace App\Domain\SitioWeb;
 
+use App\Domain\Suscripciones\DescuentoAnual;
 use App\Models\Plan;
 use App\Support\Decimal;
 use Illuminate\Support\Collection;
@@ -10,21 +11,24 @@ use Illuminate\Support\Collection;
  * Planes que muestra el sitio público, leídos de la tabla planes para que el precio publicado sea
  * siempre el que cobra el sistema. Los importes se tratan como texto decimal (sin float).
  *
- * @phpstan-type PlanSitio array{codigo: string, nombre: string, siat: bool, ia: bool, precio: string, entero: string, centavos: string, sucursales: int|null, usuarios: int|null, precio_sucursal: string, precio_paquete: string, usuarios_paquete: int}
+ * @phpstan-type PlanSitio array{codigo: string, nombre: string, siat: bool, ia: bool, precio: string, entero: string, centavos: string, sucursales: int|null, usuarios: int|null, precio_sucursal: string, precio_paquete: string, usuarios_paquete: int, anual: string, anual_entero: string, mes_anual: string, mes_anual_entero: string, mes_anual_centavos: string}
  */
 final class PlanesSitio
 {
     /**
      * @return Collection<int, PlanSitio>
      */
-    public static function activos(): Collection
+    public static function activos(int $descuentoAnual = 0): Collection
     {
         return Plan::query()
             ->where('activo', true)
             ->orderBy('orden')
             ->get(['codigo', 'precio_mensual', 'siat_habilitado', 'agente_ia', 'sucursales_incluidas', 'usuarios_incluidos', 'precio_sucursal_extra', 'precio_paquete_usuarios', 'usuarios_por_paquete'])
-            ->map(function (Plan $plan): array {
+            ->map(function (Plan $plan) use ($descuentoAnual): array {
                 [$entero, $centavos] = array_pad(explode('.', (string) $plan->precio_mensual, 2), 2, '00');
+                // Pago anual: el mismo cálculo que cobra Mi suscripción (descuento solo sobre el plan).
+                $anual = DescuentoAnual::plan((string) $plan->precio_mensual, DescuentoAnual::porcentaje($descuentoAnual));
+                [$mesEntero, $mesCentavos] = array_pad(explode('.', $anual['mensual'], 2), 2, '00');
 
                 return [
                     'codigo' => $plan->codigo,
@@ -39,6 +43,11 @@ final class PlanesSitio
                     'precio_sucursal' => (string) $plan->precio_sucursal_extra,
                     'precio_paquete' => (string) $plan->precio_paquete_usuarios,
                     'usuarios_paquete' => $plan->usuarios_por_paquete,
+                    'anual' => $anual['anual'],
+                    'anual_entero' => number_format((int) $anual['anual'], 0, ',', '.'),
+                    'mes_anual' => $anual['mensual'],
+                    'mes_anual_entero' => number_format((int) $mesEntero, 0, ',', '.'),
+                    'mes_anual_centavos' => str_pad(substr($mesCentavos, 0, 2), 2, '0'),
                 ];
             });
     }

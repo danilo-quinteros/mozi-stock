@@ -3,6 +3,7 @@
 namespace App\Livewire\Admin;
 
 use App\Domain\Suscripciones\Actions\GuardarAjustesGlobales;
+use App\Domain\Suscripciones\DescuentoAnual;
 use App\Jobs\EnviarAvisoSuscripcion;
 use App\Livewire\Concerns\MuestraAvisos;
 use App\Models\AjusteGlobal;
@@ -31,6 +32,9 @@ class AjustesGlobales extends Component
 
     public string $correo_contacto = '';
 
+    /** Porcentaje sobre el plan al pagar 12 meses; 0 = sin descuento. */
+    public string $descuento_anual = '0';
+
     /** @var TemporaryUploadedFile|null */
     public $qr = null;
 
@@ -42,6 +46,7 @@ class AjustesGlobales extends Component
         $ajustes = AjusteGlobal::actual();
         $this->receptor_nombre = (string) $ajustes->receptor_nombre;
         $this->correo_contacto = (string) $ajustes->correo_contacto;
+        $this->descuento_anual = (string) $ajustes->descuento_anual;
     }
 
     public function updatedQr(): void
@@ -67,12 +72,13 @@ class AjustesGlobales extends Component
         $this->validate([
             'receptor_nombre' => ['nullable', 'string', 'max:150'],
             'correo_contacto' => ['nullable', 'email', 'max:255'],
+            'descuento_anual' => ['required', 'integer', 'between:0,'.DescuentoAnual::MAXIMO],
             'qr' => self::REGLAS_QR,
-        ], ['qr.max' => __('El QR no puede superar 2 MB.')], ['receptor_nombre' => __('nombre del receptor'), 'correo_contacto' => __('correo de contacto'), 'qr' => 'QR']);
+        ], ['qr.max' => __('El QR no puede superar 2 MB.')], ['receptor_nombre' => __('nombre del receptor'), 'correo_contacto' => __('correo de contacto'), 'descuento_anual' => __('descuento anual'), 'qr' => 'QR']);
 
         /** @var User $actor */
         $actor = Auth::user();
-        $accion->ejecutar($actor, $this->receptor_nombre, $this->correo_contacto, $this->qr, $this->quitarQr);
+        $accion->ejecutar($actor, $this->receptor_nombre, $this->correo_contacto, $this->qr, $this->quitarQr, (int) $this->descuento_anual);
         $this->qr = null;
         $this->quitarQr = false;
         $this->avisar(__('Configuración guardada.'));

@@ -45,6 +45,7 @@ use Illuminate\Support\Facades\DB;
  * @property bool $precio_propio false: usa el precio del modelo; true: el cambio de precio del modelo no la toca
  * @property-read string|null $clave_variante columna generada «modelo-talla-color», única por empresa
  * @property string $clase 'venta' o 'materia_prima' (ESPECIFICACION_PRODUCCION.md § 4): la materia prima nunca se vende
+ * @property bool $es_servicio servicio (ESPECIFICACION_SERVICIOS.md): producto de venta que nunca controla stock; se gestiona en Servicios
  * @property string|null $stock_maximo aviso de sobre stock y sugerencia de compra (materias primas)
  * @property string|null $observacion
  * @property string $costo_promedio costo promedio ponderado (producción § 9), 6 decimales
@@ -94,6 +95,7 @@ class Producto extends Model
         'controla_vencimiento' => false,
         'precio_propio' => false,
         'clase' => self::CLASE_VENTA,
+        'es_servicio' => false,
         'costo_promedio' => '0.000000',
     ];
 
@@ -113,6 +115,7 @@ class Producto extends Model
             'controla_stock' => 'boolean',
             'controla_vencimiento' => 'boolean',
             'precio_propio' => 'boolean',
+            'es_servicio' => 'boolean',
         ];
     }
 

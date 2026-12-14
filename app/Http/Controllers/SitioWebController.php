@@ -42,7 +42,7 @@ final class SitioWebController extends Controller
         $pagina = CatalogoPaginas::buscar($clave);
         $ajustes = AjusteGlobal::actual();
         $seo = Seo::para($pagina, PaginaWeb::query()->where('clave', $clave)->first(), $ajustes);
-        $planes = in_array($clave, self::CON_PLANES, true) ? PlanesSitio::activos() : null;
+        $planes = in_array($clave, self::CON_PLANES, true) ? PlanesSitio::activos($ajustes->descuento_anual) : null;
         // El encabezado, el pie y los botones de WhatsApp de cualquier componente leen estos ajustes.
         View::share('sitioAjustes', $ajustes);
 

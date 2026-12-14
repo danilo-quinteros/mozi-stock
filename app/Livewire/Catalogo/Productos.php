@@ -703,7 +703,7 @@ class Productos extends Component
 
         if ($agrupado) {
             $productos = ListadoProductos::entradas($empresaId, $sucursal?->id, $this->buscar, $categoriaId, $filtroStockValido,
-                in_array($this->tipo, ListadoProductos::TIPOS, true) ? $this->tipo : null, marca: $this->marca, sinPrecio: $sinPrecio);
+                in_array($this->tipo, ListadoProductos::TIPOS, true) ? $this->tipo : null, marca: $this->marca, sinPrecio: $sinPrecio, servicios: false);
             $entradas = collect($productos->items());
             $sueltoIds = array_values($entradas->where('tipo', 'producto')->pluck('entrada_id')->map(fn ($id): int => (int) $id)->all());
             $modeloIds = array_values($entradas->where('tipo', 'modelo')->pluck('entrada_id')->map(fn ($id): int => (int) $id)->all());
@@ -722,7 +722,8 @@ class Productos extends Component
             $resumenModelos = ListadoProductos::resumenModelos($empresaId, $sucursal?->id, $modeloIds);
             $idsPagina = array_merge($sueltoIds, array_values($variantes->flatten(1)->map(fn (Producto $p): int => $p->id)->all()));
         } else {
-            $productos = ListadoProductos::consulta($empresaId, $sucursal?->id, $this->buscar, $categoriaId, $filtroStockValido, marca: $this->marca, sinPrecio: $sinPrecio)->paginate(25);
+            // Servicios § 2: los servicios se listan en su propia pantalla.
+            $productos = ListadoProductos::consulta($empresaId, $sucursal?->id, $this->buscar, $categoriaId, $filtroStockValido, marca: $this->marca, sinPrecio: $sinPrecio, servicios: false)->paginate(25);
             $idsPagina = array_values(array_map(fn (Producto $p): int => $p->id, $productos->items()));
         }
 
@@ -752,7 +753,7 @@ class Productos extends Component
             // Marcas usadas en la empresa (scope; índice empresa_id, marca) para el filtro.
             'marcas' => Producto::query()->whereNotNull('marca')->distinct()->orderBy('marca')->limit(300)->pluck('marca'),
             'unidades' => UnidadMedida::query()->orderBy('nombre')->get(),
-            'totalProductos' => Producto::query()->where('activo', true)->count(),
+            'totalProductos' => Producto::query()->where('activo', true)->where('es_servicio', false)->count(),
             'alertas' => $sucursal === null ? 0 : ListadoProductos::contarAlertas($empresaId, $sucursal->id),
             // «administra» = gestiona productos y precios (productos.gestionar); lo usan también las filas parciales.
             'administra' => $actor->tienePermiso(Permiso::ProductosGestionar),

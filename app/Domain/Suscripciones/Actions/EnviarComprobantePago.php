@@ -5,7 +5,9 @@ namespace App\Domain\Suscripciones\Actions;
 use App\Domain\Auditoria\Auditor;
 use App\Domain\Suscripciones\CalculadoraExtras;
 use App\Domain\Suscripciones\CalendarioSuscripcion;
+use App\Domain\Suscripciones\DescuentoAnual;
 use App\Enums\EstadoPagoSaas;
+use App\Models\AjusteGlobal;
 use App\Models\PagoSaas;
 use App\Models\Scopes\EmpresaScope;
 use App\Models\Suscripcion;
@@ -23,7 +25,7 @@ use Throwable;
 /**
  * La empresa envía el comprobante de un pago QR por 1 a 12 meses (decisión § 8.4) o por los
  * extras que suma a mitad del período. El importe lo calcula el servidor (meses × plan + extras,
- * o la diferencia de los extras) y queda en revisión: no renueva ni activa nada hasta que
+ * menos el descuento anual sobre el plan si paga 12 meses, o la diferencia de los extras) y queda en revisión: no renueva ni activa nada hasta que
  * MoziStudios lo apruebe. Un solo comprobante en revisión por empresa.
  * El archivo va al disco privado, en la carpeta de la empresa y con nombre aleatorio.
  */
@@ -39,7 +41,7 @@ final class EnviarComprobantePago
     public function __construct(private readonly Auditor $auditor) {}
 
     /**
-     * Renovación: meses × mensualidad (plan + extras). El vencimiento avanza al aprobarse.
+     * Renovación: meses × mensualidad (plan + extras) − descuento anual. El vencimiento avanza al aprobarse.
      *
      * @param  array{meses: int|string|null, nota: string|null, clave: string}  $datos
      */
@@ -56,7 +58,10 @@ final class EnviarComprobantePago
             $pago->tipo = PagoSaas::TIPO_RENOVACION;
             $pago->meses = (int) $meses;
             $this->desglose($pago, $desglose);
-            $pago->importe = Decimal::multiplicar($desglose['total'], (string) $meses, Decimal::ESCALA_DINERO);
+            $importe = DescuentoAnual::renovacion($desglose, (int) $meses, DescuentoAnual::porcentaje(AjusteGlobal::actual()->descuento_anual));
+            $pago->descuento_porcentaje = $importe['porcentaje'];
+            $pago->descuento_importe = $importe['descuento'];
+            $pago->importe = $importe['importe'];
         });
     }
 
@@ -157,6 +162,7 @@ final class EnviarComprobantePago
 
                 $this->auditor->registrar('suscripcion.comprobante_enviado', $pago, $actor, $empresaId, despues: [
                     'comprobante' => $pago->codigo(), 'tipo' => $pago->tipo, 'meses' => $pago->meses, 'importe' => $pago->importe,
+                    'descuento_porcentaje' => $pago->descuento_porcentaje, 'descuento_importe' => $pago->descuento_importe,
                     'sucursales_extra' => $pago->sucursales_extra, 'paquetes_usuarios' => $pago->paquetes_usuarios,
                 ]);
 

@@ -10,6 +10,7 @@ use App\Domain\Suscripciones\CalculadoraExtras;
 use App\Domain\Suscripciones\CalculadoraProrrateo;
 use App\Domain\Suscripciones\CalendarioSuscripcion;
 use App\Domain\Suscripciones\CupoSuscripcion;
+use App\Domain\Suscripciones\DescuentoAnual;
 use App\Enums\EstadoPagoSaas;
 use App\Livewire\Concerns\MuestraAvisos;
 use App\Models\AjusteGlobal;
@@ -278,6 +279,18 @@ class MiSuscripcion extends Component
 
         $mesesElegidos = in_array((int) $this->meses, CalendarioSuscripcion::MESES_PAGABLES, true) ? (int) $this->meses : 1;
         $precioRenovacion = $suscripcion ? $suscripcion->precioRenovacion() : '0.00';
+        $ajustes = AjusteGlobal::actual();
+        $descuentoAnual = DescuentoAnual::porcentaje($ajustes->descuento_anual);
+        // Mismo cálculo que el servidor al recibir el comprobante (12 meses: descuento sobre el plan).
+        $importes = [];
+
+        if ($suscripcion !== null) {
+            $desglose = $suscripcion->desgloseRenovacion();
+
+            foreach (CalendarioSuscripcion::MESES_PAGABLES as $m) {
+                $importes[$m] = DescuentoAnual::renovacion($desglose, $m, $descuentoAnual);
+            }
+        }
 
         $enRevision = PagoSaas::query()->where('estado', EstadoPagoSaas::Pendiente)->first();
         $extras = $suscripcion === null ? null : $this->extras($suscripcion, $hoy, $enRevision);
@@ -295,7 +308,8 @@ class MiSuscripcion extends Component
         return view('livewire.empresa.mi-suscripcion', [
             'suscripcion' => $suscripcion,
             'hoy' => $hoy,
-            'ajustes' => AjusteGlobal::actual(),
+            'ajustes' => $ajustes,
+            'importes' => $importes,
             'enRevision' => $enRevision,
             'extras' => $extras,
             'pagos' => PagoSaas::query()->latest('id')->paginate(12),

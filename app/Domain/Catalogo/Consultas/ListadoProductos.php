@@ -19,6 +19,9 @@ use Illuminate\Support\Facades\DB;
  * Tallas y colores (ESPECIFICACION_TALLAS_Y_COLORES.md § 5): con la capacidad activa, la pantalla agrupa las
  * variantes de cada modelo en una fila (entradas()) y filtra «Modelos / Sueltos» (tipo). Sin la capacidad, cada
  * variante se lista como un producto suelto, igual que siempre.
+ *
+ * Servicios (ESPECIFICACION_SERVICIOS.md § 2 y § 3): $servicios = false deja solo productos (catálogo y su CSV), true
+ * solo servicios (pantalla Servicios) y null ambos (POS, materias primas y consultas por id).
  */
 final class ListadoProductos
 {
@@ -29,11 +32,12 @@ final class ListadoProductos
      * @param  string|null  $marca  solo los productos de esa marca (null o vacío = todas)
      * @param  string  $clase  Producto::CLASE_VENTA (catálogo, POS, exportación) o CLASE_MATERIA_PRIMA (producción § 4)
      * @param  bool  $sinPrecio  solo los productos con precio consumidor en 0
+     * @param  bool|null  $servicios  false = solo productos, true = solo servicios, null = ambos
      * @return Builder<Producto>
      */
-    public static function consulta(int $empresaId, ?int $sucursalId, string $buscar = '', ?int $categoriaId = null, ?string $filtroStock = null, ?string $tipo = null, ?string $marca = null, string $clase = Producto::CLASE_VENTA, bool $sinPrecio = false): Builder
+    public static function consulta(int $empresaId, ?int $sucursalId, string $buscar = '', ?int $categoriaId = null, ?string $filtroStock = null, ?string $tipo = null, ?string $marca = null, string $clase = Producto::CLASE_VENTA, bool $sinPrecio = false, ?bool $servicios = null): Builder
     {
-        return self::filtrada($empresaId, $sucursalId, $buscar, $categoriaId, $filtroStock, $tipo, $marca, $clase, $sinPrecio)
+        return self::filtrada($empresaId, $sucursalId, $buscar, $categoriaId, $filtroStock, $tipo, $marca, $clase, $sinPrecio, $servicios)
             ->select('productos.*')
             ->selectRaw('COALESCE(sn.cantidad, 0) as stock')
             ->selectRaw('COALESCE(sn.stock_minimo, productos.stock_minimo) as minimo')
@@ -53,13 +57,13 @@ final class ListadoProductos
      *
      * @return LengthAwarePaginator<int, object{tipo: string, entrada_id: int}>
      */
-    public static function entradas(int $empresaId, ?int $sucursalId, string $buscar, ?int $categoriaId, ?string $filtroStock, ?string $tipo, int $porPagina = 25, bool $soloActivos = false, ?int $pagina = null, ?string $marca = null, bool $sinPrecio = false): LengthAwarePaginator
+    public static function entradas(int $empresaId, ?int $sucursalId, string $buscar, ?int $categoriaId, ?string $filtroStock, ?string $tipo, int $porPagina = 25, bool $soloActivos = false, ?int $pagina = null, ?string $marca = null, bool $sinPrecio = false, ?bool $servicios = null): LengthAwarePaginator
     {
         $esModelo = "CASE WHEN productos.modelo_id IS NULL THEN 'producto' ELSE 'modelo' END";
         $entrada = 'COALESCE(productos.modelo_id, productos.id)';
 
         /** @var LengthAwarePaginator<int, object{tipo: string, entrada_id: int}> */
-        return self::filtrada($empresaId, $sucursalId, $buscar, $categoriaId, $filtroStock, $tipo, $marca, sinPrecio: $sinPrecio)->toBase()
+        return self::filtrada($empresaId, $sucursalId, $buscar, $categoriaId, $filtroStock, $tipo, $marca, sinPrecio: $sinPrecio, servicios: $servicios)->toBase()
             ->leftJoin('modelos as mo', fn (JoinClause $j) => $j->on('mo.id', '=', 'productos.modelo_id')->on('mo.empresa_id', '=', 'productos.empresa_id'))
             ->when($soloActivos, fn ($q) => $q->where('productos.activo', true)->where(fn ($q) => $q->whereNull('productos.modelo_id')->orWhere('mo.activo', true)))
             ->selectRaw("{$esModelo} as tipo")
@@ -112,7 +116,7 @@ final class ListadoProductos
      *
      * @return Builder<Producto>
      */
-    private static function filtrada(int $empresaId, ?int $sucursalId, string $buscar, ?int $categoriaId, ?string $filtroStock, ?string $tipo, ?string $marca = null, string $clase = Producto::CLASE_VENTA, bool $sinPrecio = false): Builder
+    private static function filtrada(int $empresaId, ?int $sucursalId, string $buscar, ?int $categoriaId, ?string $filtroStock, ?string $tipo, ?string $marca = null, string $clase = Producto::CLASE_VENTA, bool $sinPrecio = false, ?bool $servicios = null): Builder
     {
         $termino = trim($buscar);
         $marca = Producto::normalizarMarca($marca);
@@ -120,6 +124,7 @@ final class ListadoProductos
         return Producto::query()
             ->where('productos.empresa_id', $empresaId)
             ->where('productos.clase', $clase)
+            ->when($servicios !== null, fn (Builder $q) => $q->where('productos.es_servicio', $servicios))
             ->leftJoin('stock_niveles as sn', function (JoinClause $join) use ($sucursalId): void {
                 $join->on('sn.producto_id', '=', 'productos.id')
                     ->on('sn.empresa_id', '=', 'productos.empresa_id')
@@ -194,14 +199,15 @@ final class ListadoProductos
     }
 
     /**
-     * Productos de venta activos con precio consumidor en 0 (el aviso de Inicio y el filtro «Sin precio»). Usa el índice
-     * (empresa_id, clase, activo, nombre).
+     * Productos de venta activos con precio consumidor en 0 (el aviso de Inicio y el filtro «Sin precio»), sin los
+     * servicios: el filtro del catálogo no los muestra. Usa el índice (empresa_id, clase, activo, nombre).
      */
     public static function contarSinPrecio(int $empresaId): int
     {
         return DB::table('productos')
             ->where('empresa_id', $empresaId)
             ->where('clase', Producto::CLASE_VENTA)
+            ->where('es_servicio', false)
             ->where('activo', true)
             ->where('precio_consumidor', '<=', 0)
             ->count();
