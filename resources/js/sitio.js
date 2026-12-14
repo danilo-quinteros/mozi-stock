@@ -46,6 +46,7 @@
 
     function alternarMenu(abrir) {
         if (!cabecera || !botonMenu) return;
+        if (abrir) cabecera.style.setProperty('--menu-top', Math.round(cabecera.getBoundingClientRect().bottom) + 'px');
         cabecera.classList.toggle('is-menu', abrir);
         botonMenu.setAttribute('aria-expanded', abrir ? 'true' : 'false');
         botonMenu.setAttribute('aria-label', abrir ? 'Cerrar menú' : 'Abrir menú');

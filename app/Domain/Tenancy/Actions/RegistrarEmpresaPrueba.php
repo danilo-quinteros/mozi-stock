@@ -4,7 +4,9 @@ namespace App\Domain\Tenancy\Actions;
 
 use App\Domain\Auditoria\Auditor;
 use App\Domain\Suscripciones\CalendarioSuscripcion;
+use App\Domain\Suscripciones\PruebaGratis;
 use App\Enums\Rubro;
+use App\Models\AjusteGlobal;
 use App\Models\Plan;
 use App\Models\Suscripcion;
 use App\Models\User;
@@ -53,7 +55,10 @@ final class RegistrarEmpresaPrueba
                     siatHabilitado: $plan->siat_habilitado,
                 );
 
-                $finPrueba = CalendarioSuscripcion::hoy()->addDays((int) config('mozistock.prueba_gratis_dias'));
+                // Con la oferta de lanzamiento vigente (cupos publicados > 0), 6 meses; si no, la prueba normal.
+                $ajustes = AjusteGlobal::actual();
+                $oferta = PruebaGratis::ofertaActiva($ajustes);
+                $finPrueba = PruebaGratis::fin($ajustes, CalendarioSuscripcion::hoy());
 
                 $suscripcion = new Suscripcion;
                 $suscripcion->empresa_id = $nueva->id;
@@ -69,6 +74,7 @@ final class RegistrarEmpresaPrueba
                     'precio_mensual' => (string) $suscripcion->precio_mensual,
                     'prueba_hasta' => $finPrueba->format('Y-m-d'),
                     'origen' => 'registro_publico',
+                    'oferta_lanzamiento' => $oferta,
                 ]);
 
                 return $usuario;

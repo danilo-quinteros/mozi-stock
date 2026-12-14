@@ -4,6 +4,7 @@ namespace App\Domain\Suscripciones\Actions;
 
 use App\Domain\Auditoria\Auditor;
 use App\Domain\Suscripciones\DescuentoAnual;
+use App\Domain\Suscripciones\PruebaGratis;
 use App\Models\AjusteGlobal;
 use App\Models\Suscripcion;
 use App\Models\User;
@@ -17,14 +18,15 @@ use Throwable;
 
 /**
  * Datos de cobro de MoziStudios: receptor, correo de contacto (responde los avisos) y QR,
- * que se guarda en el disco privado con nombre aleatorio, y el descuento por pago anual (DescuentoAnual).
+ * que se guarda en el disco privado con nombre aleatorio, el descuento por pago anual (DescuentoAnual)
+ * y los cupos publicados de la oferta de lanzamiento (PruebaGratis).
  * Solo el superadministrador.
  */
 final class GuardarAjustesGlobales
 {
     public function __construct(private readonly Auditor $auditor) {}
 
-    public function ejecutar(User $actor, ?string $receptor, ?string $correo, ?UploadedFile $qr, bool $quitarQr, int $descuentoAnual): AjusteGlobal
+    public function ejecutar(User $actor, ?string $receptor, ?string $correo, ?UploadedFile $qr, bool $quitarQr, int $descuentoAnual, int $ofertaCupos): AjusteGlobal
     {
         Gate::forUser($actor)->authorize('configurar', Suscripcion::class);
 
@@ -39,6 +41,12 @@ final class GuardarAjustesGlobales
         }
 
         $ajustes->descuento_anual = $descuentoAnual;
+
+        if ($ofertaCupos < 0 || $ofertaCupos > PruebaGratis::OFERTA_TOTAL) {
+            throw ValidationException::withMessages(['oferta_cupos' => __('Los cupos de la oferta van de 0 a :max.', ['max' => PruebaGratis::OFERTA_TOTAL])]);
+        }
+
+        $ajustes->oferta_cupos = $ofertaCupos;
         $qrNuevo = null;
 
         if ($qr !== null) {
@@ -78,6 +86,6 @@ final class GuardarAjustesGlobales
      */
     private function resumen(AjusteGlobal $ajustes): array
     {
-        return ['receptor_nombre' => $ajustes->receptor_nombre, 'correo_contacto' => $ajustes->correo_contacto, 'qr' => $ajustes->qr_path !== null, 'descuento_anual' => $ajustes->descuento_anual];
+        return ['receptor_nombre' => $ajustes->receptor_nombre, 'correo_contacto' => $ajustes->correo_contacto, 'qr' => $ajustes->qr_path !== null, 'descuento_anual' => $ajustes->descuento_anual, 'oferta_cupos' => $ajustes->oferta_cupos];
     }
 }

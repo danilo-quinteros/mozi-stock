@@ -97,9 +97,9 @@ final class GuardarServicio
 
     /**
      * Unidad «Servicio» de la empresa (por nombre, aunque esté inactiva). Si dos altas simultáneas la crean a la vez,
-     * el índice único (empresa_id, nombre) deja pasar una y la otra la vuelve a leer.
+     * el índice único (empresa_id, nombre) deja pasar una y la otra la vuelve a leer. También la usa la carga rápida.
      */
-    private function unidad(int $empresaId): int
+    public function unidad(int $empresaId): int
     {
         if (($id = $this->unidadExistente($empresaId)) !== null) {
             return $id;

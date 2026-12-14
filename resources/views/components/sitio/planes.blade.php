@@ -6,7 +6,7 @@
 --}}
 @props(['planes'])
 @php
-    $dias = config('mozistock.prueba_gratis_dias');
+    $prueba = $sitioPrueba['texto'];
     $lineas = [
         'base' => ['Inventario por sucursal, ajustes y traspasos', 'Pedidos, punto de venta y devoluciones', 'Créditos, abonos y cuentas por pagar', 'Caja por turno, arqueo y egresos', 'Reportes con descarga en CSV', 'Sucursales y usuarios'],
         'siat' => ['Facturación en línea con el SIAT', 'Facturas desde tus ventas confirmadas', 'Modalidad computarizada o electrónica', 'Estado, impresión y XML de cada factura', 'Anulación de facturas desde el sistema'],
@@ -21,6 +21,7 @@
     <div class="callout" style="max-width:640px;margin:0 auto"><x-sitio.i n="wa" /><span>Escríbenos por WhatsApp y te enviamos los precios actualizados.</span></div>
 @else
     <div @class(['pricing', 'has-anual' => $descuento > 0])>
+    <x-sitio.oferta />
     @if ($descuento > 0)
         <fieldset class="billing">
             <legend class="sr-only">Forma de pago</legend>
@@ -74,7 +75,7 @@
                         <li><x-sitio.i n="check" />@if ($loop->first && $anterior !== null && ($plan['siat'] || $plan['ia']))<strong>{{ $linea }}</strong>@else{{ $linea }}@endif</li>
                     @endforeach
                 </ul>
-                <x-sitio.prueba :plan="$plan['codigo']" :class="'btn btn-lg btn-block '.($esDestacado ? 'btn-primary' : 'btn-ghost')">Probar gratis {{ $dias }} días</x-sitio.prueba>
+                <x-sitio.prueba :plan="$plan['codigo']" :class="'btn btn-lg btn-block '.($esDestacado ? 'btn-primary' : 'btn-ghost')">Probar gratis {{ $prueba }}</x-sitio.prueba>
             </article>
         @endforeach
     </div>
@@ -96,7 +97,7 @@
         </div>
     @endif
     <div class="plan-notes">
-        <p class="note"><x-sitio.i n="gift" /><span>{{ $dias }} días de prueba gratis, sin tarjeta. Al terminar eliges tu plan.</span></p>
+        <p class="note"><x-sitio.i n="gift" /><span>{{ $prueba }} de prueba gratis, sin tarjeta. Al terminar eliges tu plan.</span></p>
         <p class="note"><x-sitio.i n="swap" /><span>Cambia de plan cuando quieras. Si subes, pagas solo la diferencia por los días que faltan.</span></p>
         @if ($descuento > 0)
             <p class="note"><x-sitio.i n="qr" /><span>Pagas con QR desde el mismo sistema: mes a mes, o 12 meses con {{ $descuento }}% de descuento en tu plan (los extras van a precio normal).</span></p>

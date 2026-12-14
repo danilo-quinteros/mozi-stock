@@ -74,6 +74,7 @@
 <body>
 <a class="skip" href="#contenido">Saltar al contenido</a>
 <x-sitio.iconos />
+<x-sitio.oferta variante="barra" />
 <x-sitio.encabezado :pagina="$pagina" :secciones="$secciones" />
 
 <main id="contenido">

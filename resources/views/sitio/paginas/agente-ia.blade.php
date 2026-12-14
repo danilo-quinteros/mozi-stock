@@ -77,7 +77,7 @@
                 ['¿Mozi puede ver los datos de otras empresas?', 'No. Mozi consulta solo la información de tu empresa y respeta los permisos de tu usuario: un vendedor no ve lo mismo que un administrador.'],
                 ['¿Mozi puede hacer cambios en mi sistema?', 'Puede preparar acciones como una compra o un traspaso, pero nada se ejecuta sin tu confirmación explícita. Tampoco emite ni anula facturas del SIAT.'],
                 ['¿Tengo que saber de tecnología para usarlo?', 'No. Le escribes tu pregunta en español, como si hablaras con una persona, y te responde con texto, tablas y gráficos.'],
-                ['¿En qué plan está Mozi?', 'Mozi viene en el plan SIAT + Agente IA, con un límite de consultas diarias por empresa. Puedes probarlo gratis '.config('mozistock.prueba_gratis_dias').' días eligiendo ese plan al registrarte.'],
+                ['¿En qué plan está Mozi?', 'Mozi viene en el plan SIAT + Agente IA, con un límite de consultas diarias por empresa. Puedes probarlo gratis '.$sitioPrueba['texto'].' eligiendo ese plan al registrarte.'],
             ]" />
         </div>
     </section>

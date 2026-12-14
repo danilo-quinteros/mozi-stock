@@ -4,8 +4,10 @@ namespace App\Livewire\Auth;
 
 use App\Domain\SitioWeb\PlanesSitio;
 use App\Domain\Suscripciones\CalendarioSuscripcion;
+use App\Domain\Suscripciones\PruebaGratis;
 use App\Domain\Tenancy\Actions\RegistrarEmpresaPrueba;
 use App\Enums\Rubro;
+use App\Models\AjusteGlobal;
 use App\Models\User;
 use App\Support\Decimal;
 use Illuminate\Auth\Events\Registered;
@@ -210,16 +212,19 @@ final class Registro extends Component
     {
         $planes = PlanesSitio::activos();
         $elegido = $planes->firstWhere('codigo', $this->plan);
+        $ajustes = AjusteGlobal::actual();
+        $prueba = PruebaGratis::resumen($ajustes);
 
         return view('livewire.auth.registro', [
             'planes' => $planes,
             'rubros' => Rubro::cases(),
             'elegido' => $elegido,
             'requisitosClave' => $this->requisitosClave(),
-            'dias' => (int) config('mozistock.prueba_gratis_dias'),
-            'finPrueba' => CalendarioSuscripcion::hoy()->addDays((int) config('mozistock.prueba_gratis_dias')),
+            'prueba' => $prueba,
+            'finPrueba' => PruebaGratis::fin($ajustes, CalendarioSuscripcion::hoy()),
         ])->layout('layouts::auth', [
             'panel' => 'registro',
+            'prueba' => $prueba,
             // Precio más bajo comparando texto decimal (nunca float).
             'desde' => $planes->reduce(fn (?array $min, array $p): array => $min === null || Decimal::comparar($p['precio'], $min['precio'], 2) < 0 ? $p : $min)['entero'] ?? null,
         ]);

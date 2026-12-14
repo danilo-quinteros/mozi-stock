@@ -1,5 +1,5 @@
 <x-sitio.layout :pagina="$pagina" :seo="$seo" :esquema="$esquema">
-    @php($dias = config('mozistock.prueba_gratis_dias'))
+    @php($descuento = \App\Domain\Suscripciones\DescuentoAnual::porcentaje($sitioAjustes->descuento_anual))
     <x-sitio.hero :pagina="$pagina"
         etiqueta="Legal"
         titulo="Términos y condiciones"
@@ -9,7 +9,7 @@
     <section class="section" style="padding-top:0">
         <div class="wrap">
             <article class="prose">
-                <p class="updated">Última actualización: 6 de noviembre de 2026.</p>
+                <p class="updated">Última actualización: 14 de diciembre de 2026.</p>
 
                 <h2>1. El servicio</h2>
                 <p>MoziStock es un sistema web de gestión comercial (inventario, ventas, cobros, caja, reportes, facturación en línea con el SIAT y agente de inteligencia artificial) que MoziStudios ofrece como servicio por suscripción. Al crear una cuenta o usar el sistema aceptas estos términos en nombre de tu empresa.</p>
@@ -21,13 +21,16 @@
                     <li>La información que registres (productos, precios, clientes, ventas y demás) debe ser verídica y de tu responsabilidad.</li>
                 </ul>
 
-                <h2>3. Prueba gratis</h2>
-                <p>Las empresas nuevas pueden usar MoziStock gratis durante {{ $dias }} días, sin necesidad de tarjeta. Al terminar la prueba, para seguir usando el sistema debes elegir un plan y pagar la mensualidad. Los datos cargados durante la prueba se conservan.</p>
+                <h2 id="prueba-gratis">3. Prueba gratis y ofertas de lanzamiento</h2>
+                <p>Las empresas nuevas pueden usar MoziStock gratis durante {{ config('mozistock.prueba_gratis_dias') }} días, sin necesidad de tarjeta.</p>
+                <p>MoziStudios puede publicar ofertas de lanzamiento con una prueba más larga, como {{ \App\Domain\Suscripciones\PruebaGratis::OFERTA_MESES }} meses gratis, para una cantidad limitada de negocios. Mientras la oferta esté publicada en este sitio, la empresa que se registra recibe esa duración con cualquier plan. Los cupos disponibles que se muestran los actualiza MoziStudios y la oferta termina cuando se agotan; las empresas que se registren después reciben la prueba normal. La fecha en que termina tu prueba se muestra al crear la cuenta y en la sección Suscripción del sistema.</p>
+                <p>Al terminar la prueba, para seguir usando el sistema debes elegir un plan y pagarlo. Los datos cargados durante la prueba se conservan.</p>
 
                 <h2>4. Planes, pagos y cambios de plan</h2>
                 <ul>
                     <li>Los precios se publican en la página de <a href="{{ route('sitio.precios') }}">precios</a>, en bolivianos y por mes.</li>
-                    <li>La mensualidad se paga por QR desde la sección Suscripción del sistema, adjuntando el comprobante para su revisión.</li>
+                    <li>La mensualidad se paga por QR desde la sección Suscripción del sistema, adjuntando el comprobante para su revisión. Puedes pagar 1, 3, 6 o 12 meses por adelantado.</li>
+                    <li id="pago-anual">Pago anual: al pagar 12 meses juntos se aplica el descuento anual vigente{{ $descuento > 0 ? ' (hoy, '.$descuento.' %)' : '' }} sobre el precio del plan. Las sucursales y los usuarios extra se cobran a precio normal. El importe con descuento se calcula al enviar el comprobante y queda fijo en ese comprobante, aunque el descuento cambie después. Al aprobarse el pago, tu vencimiento avanza los meses pagados y conserva el mismo día del mes.</li>
                     <li>Puedes cambiar de plan en cualquier momento. Si pasas a un plan de mayor precio, pagas la diferencia proporcional a los días que faltan del periodo.</li>
                     <li>Enviamos recordatorios antes y después del vencimiento. La falta de pago no bloquea la cuenta de forma automática; MoziStudios puede suspenderla de forma manual tras comunicarse con la empresa.</li>
                 </ul>

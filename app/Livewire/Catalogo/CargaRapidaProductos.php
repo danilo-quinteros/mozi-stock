@@ -4,6 +4,7 @@ namespace App\Livewire\Catalogo;
 
 use App\Domain\Catalogo\Actions\ConfirmarImportacionProductos;
 use App\Domain\Catalogo\Actions\PrepararCargaRapida;
+use App\Enums\Capacidad;
 use App\Livewire\Concerns\MuestraAvisos;
 use App\Models\ImportacionProducto;
 use App\Models\Producto;
@@ -27,18 +28,32 @@ use Livewire\Component;
  * - si no, se guarda en una sola operación.
  *
  * Las reglas y la escritura son las de la importación (PrepararCargaRapida → ConfirmarImportacionProductos).
+ *
+ * Con la capacidad Servicios hay dos pestañas, «Servicios» (la inicial) y «Productos». Cada una conserva sus filas;
+ * la de servicios pide solo nombre y precio y guarda servicios (ESPECIFICACION_SERVICIOS.md).
  */
 #[Title('Carga rápida de productos')]
 class CargaRapidaProductos extends Component
 {
     use MuestraAvisos;
 
-    public const FILAS_INICIALES = 20;
+    public const FILAS_INICIALES = 10;
 
     public const FILAS_MAS = 10;
 
+    public const SERVICIOS = 'servicios';
+
+    public const PRODUCTOS = 'productos';
+
     /** @var list<array{nombre: string, precio: string, stock: string, codigo: string}> */
     public array $filas = [];
+
+    /** @var list<array{nombre: string, precio: string}> */
+    public array $filasServicios = [];
+
+    /** Pestaña activa: servicios o productos. Sin la capacidad Servicios siempre es productos. */
+    #[Locked]
+    public string $tipo = self::PRODUCTOS;
 
     public string $sucursal_id = '';
 
@@ -62,6 +77,8 @@ class CargaRapidaProductos extends Component
     {
         $this->authorize('create', Producto::class);
         $this->filas = self::vacias(self::FILAS_INICIALES);
+        $this->filasServicios = self::vaciasServicios(self::FILAS_INICIALES);
+        $this->tipo = $this->conServicios() ? self::SERVICIOS : self::PRODUCTOS;
 
         $sucursales = Sucursal::query()->where('activa', true)->pluck('id');
         $propia = $this->actor()->sucursal_id;
@@ -71,22 +88,48 @@ class CargaRapidaProductos extends Component
         }
     }
 
+    public function cambiarTipo(string $tipo): void
+    {
+        if ($this->resultado !== null || ! in_array($tipo, [self::SERVICIOS, self::PRODUCTOS], true)
+            || ($tipo === self::SERVICIOS && ! $this->conServicios())) {
+            return;
+        }
+
+        $this->tipo = $tipo;
+        $this->resetErrorBag();
+        $this->observaciones = [];
+        $this->revisado = null;
+    }
+
     public function agregarFilas(): void
     {
+        if ($this->servicios()) {
+            $faltan = PrepararCargaRapida::MAX_FILAS - count($this->filasServicios);
+            $this->filasServicios = [...$this->filasServicios, ...self::vaciasServicios(min(self::FILAS_MAS, max(0, $faltan)))];
+
+            return;
+        }
+
         $faltan = PrepararCargaRapida::MAX_FILAS - count($this->filas);
         $this->filas = [...$this->filas, ...self::vacias(min(self::FILAS_MAS, max(0, $faltan)))];
     }
 
     public function quitarFila(int $indice): void
     {
-        if (! isset($this->filas[$indice])) {
-            return;
-        }
+        if ($this->servicios()) {
+            if (! isset($this->filasServicios[$indice])) {
+                return;
+            }
 
-        array_splice($this->filas, $indice, 1);
+            array_splice($this->filasServicios, $indice, 1);
+            $this->filasServicios = $this->filasServicios === [] ? self::vaciasServicios(1) : $this->filasServicios;
+        } else {
+            if (! isset($this->filas[$indice])) {
+                return;
+            }
 
-        if (count($this->filas) === 0) {
-            $this->filas = self::vacias(1);
+            array_splice($this->filas, $indice, 1);
+            $this->filas = $this->filas === [] ? self::vacias(1) : $this->filas;
         }
 
         $this->observaciones = [];
@@ -100,7 +143,9 @@ class CargaRapidaProductos extends Component
         }
 
         $this->resetErrorBag();
-        $huella = hash('sha256', json_encode([$this->filas, $this->sucursal_id], JSON_THROW_ON_ERROR));
+        $servicios = $this->servicios();
+        $filas = $servicios ? $this->filasServicios : $this->filas;
+        $huella = hash('sha256', json_encode([$this->tipo, $filas, $this->sucursal_id], JSON_THROW_ON_ERROR));
         $anterior = $this->importacionId === null ? null : ImportacionProducto::query()->find($this->importacionId);
 
         // Segunda pulsación sin cambios después de ver los avisos: se guarda lo ya revisado.
@@ -110,7 +155,7 @@ class CargaRapidaProductos extends Component
             return;
         }
 
-        $importacion = $preparar->crear($this->actor(), $this->filas, $this->sucursal_id === '' ? null : (int) $this->sucursal_id, $this->importacionId);
+        $importacion = $preparar->crear($this->actor(), $filas, $this->sucursal_id === '' ? null : (int) $this->sucursal_id, $this->importacionId, $servicios);
         $this->importacionId = $importacion->id;
         $this->observaciones = $this->leerObservaciones($importacion);
         $resumen = $importacion->resumen ?? [];
@@ -137,6 +182,7 @@ class CargaRapidaProductos extends Component
     {
         $this->reset('importacionId', 'revisado', 'observaciones', 'resultado');
         $this->filas = self::vacias(self::FILAS_INICIALES);
+        $this->filasServicios = self::vaciasServicios(self::FILAS_INICIALES);
     }
 
     public function render(): View
@@ -148,6 +194,8 @@ class CargaRapidaProductos extends Component
             'conAvisos' => $this->revisado !== null,
             'resumen' => $importacion->resumen ?? [],
             'puedeVender' => Gate::allows('permiso', 'ventas.vender'),
+            'conServicios' => $this->conServicios(),
+            'servicios' => $this->servicios(),
             'guardados' => $this->resultado === null || $importacion === null ? [] : $this->guardados($importacion),
         ]);
     }
@@ -192,7 +240,9 @@ class CargaRapidaProductos extends Component
         $this->observaciones = [];
         $this->revisado = null;
         $creados = (int) ($resultado['creados'] ?? 0);
-        $this->avisar(trans_choice('{1} Se guardó 1 producto.|[2,*] Se guardaron :total productos.', $creados, ['total' => $creados]));
+        $this->avisar($this->servicios()
+            ? trans_choice('{1} Se guardó 1 servicio.|[2,*] Se guardaron :total servicios.', $creados, ['total' => $creados])
+            : trans_choice('{1} Se guardó 1 producto.|[2,*] Se guardaron :total productos.', $creados, ['total' => $creados]));
     }
 
     /**
@@ -219,6 +269,25 @@ class CargaRapidaProductos extends Component
     private static function vacias(int $cantidad): array
     {
         return array_fill(0, $cantidad, ['nombre' => '', 'precio' => '', 'stock' => '', 'codigo' => '']);
+    }
+
+    /**
+     * @return list<array{nombre: string, precio: string}>
+     */
+    private static function vaciasServicios(int $cantidad): array
+    {
+        return array_fill(0, $cantidad, ['nombre' => '', 'precio' => '']);
+    }
+
+    private function conServicios(): bool
+    {
+        return Gate::allows('capacidad', Capacidad::Servicios);
+    }
+
+    /** Pestaña Servicios activa. Si la capacidad se apagó mientras tanto, PrepararCargaRapida rechaza el guardado. */
+    private function servicios(): bool
+    {
+        return $this->tipo === self::SERVICIOS;
     }
 
     private function actor(): User

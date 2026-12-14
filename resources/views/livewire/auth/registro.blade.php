@@ -3,7 +3,7 @@
     $titulos = [
         1 => [__('Crea tu cuenta'), __('Empecemos por ti. Con este correo y contraseña entrarás al sistema.')],
         2 => [__('Cuéntanos de tu negocio'), __('Con esto preparamos tu empresa, tu sucursal principal y tu caja.')],
-        3 => [__('Elige tu plan'), __('Los primeros :dias días son gratis con cualquier plan. Podrás cambiarlo después.', ['dias' => $dias])],
+        3 => [__('Elige tu plan'), __('Los primeros :prueba son gratis con cualquier plan. Podrás cambiarlo después.', ['prueba' => $prueba['texto']])],
     ];
 @endphp
 <div>

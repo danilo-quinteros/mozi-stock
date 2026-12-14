@@ -1,6 +1,10 @@
 <?php
 
+use App\Domain\Catalogo\Actions\ConfirmarImportacionProductos;
 use App\Domain\Catalogo\Actions\PrepararCargaRapida;
+use App\Domain\Tenancy\Actions\CambiarFuncionesEmpresa;
+use App\Enums\Capacidad;
+use App\Enums\Rubro;
 use App\Livewire\Catalogo\CargaRapidaProductos;
 use App\Livewire\Catalogo\ImportarProductos;
 use App\Models\ImportacionProducto;
@@ -232,4 +236,79 @@ test('the products screen offers the quick load and the file import screen does 
 
     productoDe($this->empresa);
     $this->get(route('productos.index'))->assertOk()->assertDontSee('data-test="productos-vacio"', false);
+});
+
+test('the quick load starts with 10 empty rows and shows no tabs without the Servicios capacity', function () {
+    Livewire::test(CargaRapidaProductos::class)
+        ->assertCount('filas', 10)
+        ->assertSet('tipo', CargaRapidaProductos::PRODUCTOS)
+        ->assertDontSee('data-test="carga-rapida-tipos"', false)
+        ->assertSee('Guardar productos')
+        // Sin la capacidad no se puede pasar a servicios, ni llamando al método.
+        ->call('cambiarTipo', CargaRapidaProductos::SERVICIOS)
+        ->assertSet('tipo', CargaRapidaProductos::PRODUCTOS);
+
+    expect(fn () => app(PrepararCargaRapida::class)->crear($this->admin, [['nombre' => 'Lavado', 'precio' => '20']], null, null, true))
+        ->toThrow(AuthorizationException::class);
+});
+
+test('with Servicios the quick load opens on the Servicios tab and saves services without stock', function () {
+    app(CambiarFuncionesEmpresa::class)->ejecutar($this->admin, $this->empresa, Rubro::Servicios, [Capacidad::Servicios]);
+
+    $pantalla = Livewire::test(CargaRapidaProductos::class)
+        ->assertSet('tipo', CargaRapidaProductos::SERVICIOS)
+        ->assertSee('data-test="carga-rapida-tipos"', false)
+        ->assertSeeInOrder(['Servicios', 'Productos'])
+        ->assertSee('Nombre del servicio')
+        ->assertDontSee('Stock actual')
+        ->assertCount('filasServicios', 10)
+        ->set('filas', filasCargaRapida([['Aceite 1 L', '40', '6']]))
+        // Una petición manipulada con stock y código en la fila de un servicio no los guarda.
+        ->set('filasServicios', [['nombre' => 'Cambio de aceite', 'precio' => '50', 'stock' => '9', 'codigo' => '777'], ['nombre' => 'Lavado', 'precio' => '25,50']])
+        ->call('guardar')
+        ->assertHasNoErrors()
+        ->assertSee('Servicios guardados')
+        ->assertSee('Ver servicios');
+
+    $servicios = Producto::query()->get()->keyBy('nombre');
+    $unidad = UnidadMedida::query()->findOrFail($servicios['Lavado']->unidad_medida_id);
+
+    expect($servicios)->toHaveCount(2)
+        ->and($servicios->every(fn (Producto $p) => $p->es_servicio && ! $p->controla_stock && ! $p->controla_vencimiento && $p->codigo_barras === null))->toBeTrue()
+        ->and($servicios['Lavado']->precio_consumidor)->toBe('25.50')
+        ->and([$unidad->nombre, $unidad->unidad_medida_sin])->toBe(['Servicio', 58])
+        ->and(DB::table('stock_niveles')->exists())->toBeFalse()
+        ->and(OperacionInventario::query()->exists())->toBeFalse();
+
+    // La pestaña Productos conservó su fila y guarda productos con stock, como siempre.
+    $pantalla->call('nuevaCarga')
+        ->call('cambiarTipo', CargaRapidaProductos::PRODUCTOS)
+        ->assertSee('Stock actual')
+        ->set('filas', filasCargaRapida([['Aceite 1 L', '40', '6']]))
+        ->call('guardar')
+        ->assertHasNoErrors()
+        ->assertSee('Productos guardados');
+
+    $aceite = Producto::query()->where('nombre', 'Aceite 1 L')->sole();
+    expect($aceite->es_servicio)->toBeFalse()->and($aceite->controla_stock)->toBeTrue()
+        ->and((string) DB::table('stock_niveles')->where('producto_id', $aceite->id)->value('cantidad'))->toBe('6.000');
+});
+
+test('switching tabs keeps each tab rows and a services load is rejected if the capacity is turned off before saving', function () {
+    app(CambiarFuncionesEmpresa::class)->ejecutar($this->admin, $this->empresa, Rubro::Servicios, [Capacidad::Servicios]);
+
+    Livewire::test(CargaRapidaProductos::class)
+        ->set('filasServicios.0.nombre', 'Diagnóstico')
+        ->call('cambiarTipo', CargaRapidaProductos::PRODUCTOS)
+        ->set('filas.0.nombre', 'Bujía')
+        ->call('cambiarTipo', CargaRapidaProductos::SERVICIOS)
+        ->assertSet('filasServicios.0.nombre', 'Diagnóstico')
+        ->assertSet('filas.0.nombre', 'Bujía');
+
+    $importacion = app(PrepararCargaRapida::class)->crear($this->admin, [['nombre' => 'Diagnóstico', 'precio' => '80']], null, null, true);
+    app(CambiarFuncionesEmpresa::class)->ejecutar($this->admin, $this->empresa, Rubro::General, []);
+
+    expect(fn () => app(ConfirmarImportacionProductos::class)->ejecutar($this->admin, $importacion->refresh(), false, (string) $importacion->resumen['firma']))
+        ->toThrow(AuthorizationException::class);
+    expect(Producto::query()->count())->toBe(0);
 });

@@ -23,7 +23,7 @@
             <p class="hero-lead">{{ $lead }}</p>
             @if ($ctas)
                 <div class="hero-cta">
-                    <x-sitio.prueba class="btn btn-primary btn-lg"><x-sitio.i n="gift" />Probar gratis {{ config('mozistock.prueba_gratis_dias') }} días</x-sitio.prueba>
+                    <x-sitio.prueba class="btn btn-primary btn-lg"><x-sitio.i n="gift" />Probar gratis {{ $sitioPrueba['texto'] }}</x-sitio.prueba>
                     <x-sitio.wa class="btn btn-ghost btn-lg" :mensaje="$mensaje ?? $pagina->mensajeWhatsapp"><x-sitio.i n="wa" />Pedir una demostración</x-sitio.wa>
                 </div>
             @endif

@@ -1,6 +1,6 @@
 <x-sitio.layout :pagina="$pagina" :seo="$seo" :esquema="$esquema">
     @php
-        $dias = config('mozistock.prueba_gratis_dias');
+        $prueba = $sitioPrueba['texto'];
         $grupos = [
             'Sobre MoziStock' => [
                 ['¿Qué es MoziStock?', 'Es un sistema web de inventario, ventas, cobros, caja, reportes y facturación SIAT para negocios de Bolivia, con un agente de inteligencia artificial llamado Mozi.'],
@@ -10,7 +10,7 @@
                 ['¿Es difícil de usar?', 'No. Tiene pocos menús, formularios simples y una guía que te lleva paso a paso: productos, inventario inicial y primera venta.'],
             ],
             'Prueba gratis y precios' => [
-                ['¿Cómo funciona la prueba gratis?', 'Tienes '.$dias.' días para usar MoziStock con todos los módulos y tus propios datos. No pedimos tarjeta.'],
+                ['¿Cómo funciona la prueba gratis?', 'Tienes '.$prueba.' para usar MoziStock con todos los módulos y tus propios datos. No pedimos tarjeta.'],
                 ['¿Qué pasa cuando termina la prueba?', 'Eliges tu plan, pagas con QR y sigues trabajando con toda la información que cargaste.'],
                 ['¿Cómo pago?', 'Con QR desde la sección Suscripción del sistema. Subes el comprobante y lo revisamos.'],
                 ['¿Puedo cambiar de plan?', 'Sí, cuando quieras. Si subes al plan con SIAT pagas solo la diferencia por los días que faltan.'],

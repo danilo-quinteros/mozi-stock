@@ -6,6 +6,7 @@ use App\Domain\SitioWeb\CatalogoPaginas;
 use App\Domain\SitioWeb\EsquemaJsonLd;
 use App\Domain\SitioWeb\PlanesSitio;
 use App\Domain\SitioWeb\Seo;
+use App\Domain\Suscripciones\PruebaGratis;
 use App\Models\AjusteGlobal;
 use App\Models\PaginaWeb;
 use Illuminate\Contracts\View\View as Vista;
@@ -45,6 +46,8 @@ final class SitioWebController extends Controller
         $planes = in_array($clave, self::CON_PLANES, true) ? PlanesSitio::activos($ajustes->descuento_anual) : null;
         // El encabezado, el pie y los botones de WhatsApp de cualquier componente leen estos ajustes.
         View::share('sitioAjustes', $ajustes);
+        // Duración de la prueba (15 días u oferta de lanzamiento de 6 meses) y cupos que se publican.
+        View::share('sitioPrueba', PruebaGratis::resumen($ajustes));
 
         $vista = $pagina->vista();
 

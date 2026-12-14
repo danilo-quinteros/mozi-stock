@@ -592,6 +592,32 @@ h2 { font-size: clamp(2rem, 3.8vw, 2.9rem); line-height: 1.08; letter-spacing: -
 .note { display: flex; align-items: center; gap: 12px; max-width: 440px; padding: 13px 18px; border: 1px dashed var(--border); border-radius: 16px; color: var(--muted); font-size: 14.5px; line-height: 1.5; }
 .note .ico { color: var(--accent); }
 
+/* Oferta de lanzamiento (6 meses gratis, cupos que publica el superadmin). */
+.offer-bar { border-bottom: 1px solid var(--accent-border); background: linear-gradient(90deg, rgba(223, 131, 65, .2), rgba(223, 131, 65, .08)), var(--bg); color: var(--text); font-size: 14px; }
+.offer-bar-in { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 12px; min-height: 42px; padding-block: 8px; text-align: center; }
+.offer-bar-in > .ico { flex-shrink: 0; width: 18px; height: 18px; color: var(--accent); }
+.offer-bar b { color: var(--strong); font-weight: 760; }
+.offer-bar .offer-cupos, .offer-note .offer-cupos { color: var(--accent); white-space: nowrap; }
+.offer-bar-link { color: var(--accent); font-weight: 780; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+.offer-bar-link:hover { color: var(--strong); }
+.offer-note { display: flex; align-items: center; gap: 10px; margin-top: 18px; color: var(--muted); font-size: 14.5px; line-height: 1.5; }
+.offer-note .pulse { flex-shrink: 0; }
+.offer-note b { color: var(--strong); font-weight: 740; }
+.offer-card { display: flex; align-items: center; gap: 16px; max-width: 900px; margin: 0 auto 28px; padding: 18px 22px; border: 1px solid var(--accent-border); border-radius: 20px; background: linear-gradient(120deg, var(--accent-soft), transparent 70%), var(--panel); }
+.offer-card-icon { display: grid; place-items: center; flex-shrink: 0; width: 46px; height: 46px; border-radius: 14px; background: var(--grad); color: var(--on-brand); box-shadow: var(--shadow-btn); }
+.offer-card-text { flex: 1; min-width: 0; color: var(--muted); font-size: 14.5px; line-height: 1.55; }
+.offer-card-title { margin-bottom: 3px; color: var(--strong); font-size: 18px; font-weight: 800; letter-spacing: -.02em; }
+.offer-card-cupos { flex-shrink: 0; padding: 7px 14px; border: 1px solid var(--accent-border); border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 14px; font-weight: 800; white-space: nowrap; }
+.pricing:has(.plans.is-3) .offer-card { max-width: 1180px; }
+@media (max-width: 640px) {
+    .offer-bar { font-size: 13px; }
+    .offer-bar-in { display: block; min-height: 0; padding-block: 7px; line-height: 1.45; }
+    .offer-bar-in > .ico { display: none; }
+    .offer-bar-link { margin-left: 6px; }
+    .offer-card { flex-wrap: wrap; align-items: flex-start; }
+    .offer-card-cupos { margin-left: 62px; }
+}
+
 /* Selector Anual/Mensual de los planes (solo con descuento anual). Sin JS: radios y :has(); sin
    :has() se queda el precio anual, que es el marcado por defecto. */
 .billing { display: flex; justify-content: center; margin: 0 0 34px; padding: 0; border: 0; min-width: 0; }
@@ -885,7 +911,8 @@ h2 { font-size: clamp(2rem, 3.8vw, 2.9rem); line-height: 1.08; letter-spacing: -
     .header-actions { margin-left: auto; }
     .nav {
         position: fixed;
-        top: 68px;
+        /* Bajo el encabezado: más abajo si arriba está la barra de la oferta (sitio.js fija --menu-top). */
+        top: var(--menu-top, 68px);
         left: 0;
         right: 0;
         bottom: 0;

@@ -1,5 +1,5 @@
 <x-sitio.layout :pagina="$pagina" :seo="$seo" :esquema="$esquema">
-    @php($dias = config('mozistock.prueba_gratis_dias'))
+    @php($prueba = $sitioPrueba['texto'])
     <x-sitio.hero :pagina="$pagina"
         etiqueta="Contacto"
         titulo="Hablemos por <span class='hl'>WhatsApp</span>"
@@ -18,7 +18,7 @@
                 <article class="contact-card reveal" style="--d:80ms">
                     <span class="module-icon"><x-sitio.i n="gift" /></span>
                     <h2>Prueba gratis</h2>
-                    <p>Activa tus {{ $dias }} días de prueba con todos los módulos. Sin tarjeta y sin compromiso.</p>
+                    <p>Activa tus {{ $prueba }} de prueba con todos los módulos. Sin tarjeta y sin compromiso.</p>
                     <x-sitio.prueba class="btn btn-primary"><x-sitio.i n="gift" />Activar prueba gratis</x-sitio.prueba>
                 </article>
                 <article class="contact-card reveal" style="--d:160ms">

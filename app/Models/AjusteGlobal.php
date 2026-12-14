@@ -15,6 +15,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $receptor_nombre
  * @property string|null $correo_contacto
  * @property int $descuento_anual porcentaje sobre el plan al pagar 12 meses (0 = sin descuento)
+ * @property int $oferta_cupos cupos que publica el sitio para la oferta de 6 meses gratis (0 = sin oferta)
  * @property string|null $qr_path
  * @property string|null $agente_motor
  * @property string|null $agente_modelo
@@ -33,11 +34,11 @@ class AjusteGlobal extends Model
 
     protected $table = 'ajustes_globales';
 
-    protected $attributes = ['descuento_anual' => 0];
+    protected $attributes = ['descuento_anual' => 0, 'oferta_cupos' => 0];
 
     protected function casts(): array
     {
-        return ['descuento_anual' => 'integer'];
+        return ['descuento_anual' => 'integer', 'oferta_cupos' => 'integer'];
     }
 
     public static function actual(): self

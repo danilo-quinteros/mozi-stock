@@ -4,6 +4,7 @@ namespace App\Livewire\Admin;
 
 use App\Domain\Suscripciones\Actions\GuardarAjustesGlobales;
 use App\Domain\Suscripciones\DescuentoAnual;
+use App\Domain\Suscripciones\PruebaGratis;
 use App\Jobs\EnviarAvisoSuscripcion;
 use App\Livewire\Concerns\MuestraAvisos;
 use App\Models\AjusteGlobal;
@@ -35,6 +36,9 @@ class AjustesGlobales extends Component
     /** Porcentaje sobre el plan al pagar 12 meses; 0 = sin descuento. */
     public string $descuento_anual = '0';
 
+    /** Cupos que publica el sitio para la oferta de 6 meses gratis; 0 = oferta terminada. */
+    public string $oferta_cupos = '0';
+
     /** @var TemporaryUploadedFile|null */
     public $qr = null;
 
@@ -47,6 +51,7 @@ class AjustesGlobales extends Component
         $this->receptor_nombre = (string) $ajustes->receptor_nombre;
         $this->correo_contacto = (string) $ajustes->correo_contacto;
         $this->descuento_anual = (string) $ajustes->descuento_anual;
+        $this->oferta_cupos = (string) $ajustes->oferta_cupos;
     }
 
     public function updatedQr(): void
@@ -73,12 +78,13 @@ class AjustesGlobales extends Component
             'receptor_nombre' => ['nullable', 'string', 'max:150'],
             'correo_contacto' => ['nullable', 'email', 'max:255'],
             'descuento_anual' => ['required', 'integer', 'between:0,'.DescuentoAnual::MAXIMO],
+            'oferta_cupos' => ['required', 'integer', 'between:0,'.PruebaGratis::OFERTA_TOTAL],
             'qr' => self::REGLAS_QR,
-        ], ['qr.max' => __('El QR no puede superar 2 MB.')], ['receptor_nombre' => __('nombre del receptor'), 'correo_contacto' => __('correo de contacto'), 'descuento_anual' => __('descuento anual'), 'qr' => 'QR']);
+        ], ['qr.max' => __('El QR no puede superar 2 MB.')], ['receptor_nombre' => __('nombre del receptor'), 'correo_contacto' => __('correo de contacto'), 'descuento_anual' => __('descuento anual'), 'oferta_cupos' => __('cupos de la oferta'), 'qr' => 'QR']);
 
         /** @var User $actor */
         $actor = Auth::user();
-        $accion->ejecutar($actor, $this->receptor_nombre, $this->correo_contacto, $this->qr, $this->quitarQr, (int) $this->descuento_anual);
+        $accion->ejecutar($actor, $this->receptor_nombre, $this->correo_contacto, $this->qr, $this->quitarQr, (int) $this->descuento_anual, (int) $this->oferta_cupos);
         $this->qr = null;
         $this->quitarQr = false;
         $this->avisar(__('Configuración guardada.'));

@@ -21,7 +21,7 @@
                     <a class="nav-link" href="{{ $ancla }}">{{ $texto }}</a>
                 @endforeach
                 <div class="nav-mobile-actions">
-                    <x-sitio.prueba class="btn btn-primary btn-lg btn-block">Probar gratis {{ config('mozistock.prueba_gratis_dias') }} días</x-sitio.prueba>
+                    <x-sitio.prueba class="btn btn-primary btn-lg btn-block">Probar gratis {{ $sitioPrueba['texto'] }}</x-sitio.prueba>
                 </div>
             @else
             <div class="nav-group" data-dropdown>
@@ -57,7 +57,7 @@
             <a class="nav-link" href="{{ route('sitio.contacto') }}" @if ($actual === 'contacto') aria-current="page" @endif>Contacto</a>
 
             <div class="nav-mobile-actions">
-                <x-sitio.prueba class="btn btn-primary btn-lg btn-block">Probar gratis {{ config('mozistock.prueba_gratis_dias') }} días</x-sitio.prueba>
+                <x-sitio.prueba class="btn btn-primary btn-lg btn-block">Probar gratis {{ $sitioPrueba['texto'] }}</x-sitio.prueba>
                 @if ($conSesion)
                     <a class="btn btn-ghost btn-lg btn-block" href="{{ route('dashboard') }}"><x-sitio.i n="dashboard" />Ir a mi panel</a>
                 @else

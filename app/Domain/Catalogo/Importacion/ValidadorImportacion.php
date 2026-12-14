@@ -67,8 +67,18 @@ final class ValidadorImportacion
 
         $resultados = [];
 
+        // Carga rápida de servicios (ESPECIFICACION_SERVICIOS.md): sin stock, sin lote y sin código de barras.
+        $servicios = ($valores['servicios'] ?? false) === true;
+
         foreach ($filas as $fila) {
-            $resultados[] = $this->interpretar($fila, $mapeo, $valores, $usarStock, $importacion->unidad_defecto_id, $unidades, $categorias, $conLotes);
+            $resultado = $this->interpretar($fila, $mapeo, $valores, $usarStock, $importacion->unidad_defecto_id, $unidades, $categorias, $conLotes);
+
+            if ($servicios) {
+                $resultado['datos'] = ['codigo_barras' => null, 'tipo_venta' => 'unidad', 'stock' => null, 'stock_minimo' => '0.000',
+                    'controla_stock' => false, 'controla_vencimiento' => false, 'lote' => null, 'es_servicio' => true] + $resultado['datos'];
+            }
+
+            $resultados[] = $resultado;
         }
 
         $existentesSku = $this->existentes($empresaId, 'sku', array_filter(array_column(array_column($resultados, 'datos'), 'sku')));

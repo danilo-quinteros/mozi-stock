@@ -1,13 +1,13 @@
 <x-sitio.layout :pagina="$pagina" :seo="$seo" :esquema="$esquema">
     @php
-        $dias = config('mozistock.prueba_gratis_dias');
+        $prueba = $sitioPrueba['texto'];
         $descuento = \App\Domain\Suscripciones\DescuentoAnual::porcentaje($sitioAjustes->descuento_anual);
         $pagoAnual = $descuento > 0 ? ' Puedes pagar mes a mes o 12 meses juntos con '.$descuento.'% de descuento en el precio del plan.' : '';
     @endphp
     <x-sitio.hero :pagina="$pagina"
         etiqueta="Precios en bolivianos"
         titulo="Precios de MoziStock en <span class='hl'>Bolivia</span>"
-        lead="{{ $descuento > 0 ? 'Planes en bolivianos, mensuales o anuales con '.$descuento.'% de descuento' : 'Planes mensuales en bolivianos' }}: empieza con inventario y ventas, suma la facturación SIAT y, si quieres, a Mozi, tu agente de IA. Pruébalo gratis {{ $dias }} días, sin tarjeta, y paga tu mensualidad con QR."
+        lead="{{ $descuento > 0 ? 'Planes en bolivianos, mensuales o anuales con '.$descuento.'% de descuento' : 'Planes mensuales en bolivianos' }}: empieza con inventario y ventas, suma la facturación SIAT y, si quieres, a Mozi, tu agente de IA. Pruébalo gratis {{ $prueba }}, sin tarjeta, y paga tu mensualidad con QR."
         :ctas="false" />
 
     <section class="section" style="padding-top:0" aria-labelledby="pr-planes">
@@ -74,7 +74,7 @@
                 <h2 id="pr-faq">Preguntas sobre precios y pagos</h2>
             </header>
             <x-sitio.faq :preguntas="[
-                ['¿Cuánto dura la prueba gratis?', 'La prueba dura '.$dias.' días con el plan que elijas. No pedimos tarjeta. Al terminar decides si continúas y sigues con la misma información.'],
+                ['¿Cuánto dura la prueba gratis?', 'La prueba dura '.$prueba.' con el plan que elijas. No pedimos tarjeta. Al terminar decides si continúas y sigues con la misma información.'],
                 ['¿Cómo pago la mensualidad?', 'Con QR desde la sección Suscripción del sistema. Subes tu comprobante y lo revisamos.'.$pagoAnual],
                 ['¿Puedo cambiar de plan?', 'Sí, cuando quieras. Si subes de plan, pagas solo la diferencia por los días que faltan de tu mes.'],
                 ['¿Qué diferencia hay entre los planes?', 'El plan Inventario tiene inventario, ventas, créditos, compras, caja y reportes. Inventario + SIAT suma la facturación en línea. SIAT + Agente IA suma además a Mozi, el agente de IA que analiza tu negocio.'],

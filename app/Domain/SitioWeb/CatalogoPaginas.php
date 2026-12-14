@@ -211,7 +211,7 @@ final class CatalogoPaginas
             // con menú por secciones. No compite con Inicio en Google.
             new Pagina('empieza', 'empieza', 'Landing para anuncios', 'comercial',
                 'Sistema de inventario y ventas para tu negocio | MoziStock',
-                'Registra tus ventas y controla tu stock, tu caja y tus cobros desde el celular. Si facturas, también con el SIAT. Prueba MoziStock gratis 15 días.',
+                'Registra tus ventas y controla tu stock, tu caja y tus cobros desde el celular. Si facturas, también con el SIAT. Prueba MoziStock gratis.',
                 'Hola, vi su anuncio y quiero información sobre MoziStock.',
                 prioridad: '0.1', frecuencia: 'yearly', indexable: false),
 

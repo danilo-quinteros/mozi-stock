@@ -21,7 +21,7 @@ use Illuminate\Support\Carbon;
  * @property int $hoja
  * @property int $fila_encabezados
  * @property array<string, int>|null $mapeo campo => índice de columna
- * @property array{categorias?: array<string, array<string, mixed>>, unidades?: array<string, array<string, mixed>>}|null $valores
+ * @property array{categorias?: array<string, array<string, mixed>>, unidades?: array<string, array<string, mixed>>, servicios?: bool}|null $valores
  * @property int|null $unidad_defecto_id
  * @property bool|null $usar_stock
  * @property int|null $sucursal_stock_id

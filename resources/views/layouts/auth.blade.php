@@ -14,7 +14,7 @@
 
             <div class="acceso-mensaje">
                 @if ($panel === 'registro')
-                    <span class="acceso-etiqueta"><x-icon name="sparkles" size="sm" /> {{ __(':dias días gratis', ['dias' => config('mozistock.prueba_gratis_dias')]) }}</span>
+                    <span class="acceso-etiqueta"><x-icon name="sparkles" size="sm" /> {{ __(':prueba gratis', ['prueba' => ($prueba ?? \App\Domain\Suscripciones\PruebaGratis::resumen(\App\Models\AjusteGlobal::actual()))['texto']]) }}</span>
                     <h2>{{ __('Prueba MoziStock en tu negocio, sin pagar nada') }}<span class="accent-text">.</span></h2>
                     <p>{{ __('Crea tu cuenta en un par de minutos y empieza a cargar tus productos hoy mismo.') }}</p>
                     <ul class="acceso-lista">

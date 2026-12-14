@@ -45,7 +45,7 @@
                 <h2>Tu cuenta</h2>
                 <ul>
                     <li><a href="{{ route('login') }}" rel="nofollow">Iniciar sesión</a></li>
-                    <li><x-sitio.prueba>Prueba gratis {{ config('mozistock.prueba_gratis_dias') }} días</x-sitio.prueba></li>
+                    <li><x-sitio.prueba>Prueba gratis {{ $sitioPrueba['texto'] }}</x-sitio.prueba></li>
                     @if (filled($sitioAjustes->correo_contacto))
                         <li><a href="mailto:{{ $sitioAjustes->correo_contacto }}">{{ $sitioAjustes->correo_contacto }}</a></li>
                     @endif

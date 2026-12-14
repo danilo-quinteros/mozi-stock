@@ -7,6 +7,7 @@ use App\Domain\Catalogo\Importacion\ValidadorImportacion;
 use App\Domain\Inventario\LibroLotes;
 use App\Domain\Inventario\LibroStock;
 use App\Domain\Tenancy\ResolverSucursal;
+use App\Enums\Capacidad;
 use App\Enums\TipoOperacionInventario;
 use App\Models\ImportacionProducto;
 use App\Models\ImportacionProductoFila;
@@ -56,6 +57,11 @@ final class ConfirmarImportacionProductos
 
         if ($importacion->empresa_id !== (int) $actor->empresa_id) {
             abort(404);
+        }
+
+        // Carga rápida de servicios: la capacidad se comprueba de nuevo al confirmar.
+        if (($importacion->valores['servicios'] ?? false) === true) {
+            Gate::forUser($actor)->authorize('capacidad', Capacidad::Servicios);
         }
 
         if ($importacion->estado === ImportacionProducto::COMPLETADA) {
@@ -166,6 +172,7 @@ final class ConfirmarImportacionProductos
 
         foreach ($filas as $fila) {
             $datos = (array) $fila->normalizado;
+            $servicio = ($datos['es_servicio'] ?? false) === true;
             $productos[] = [
                 'empresa_id' => $empresaId,
                 'categoria_id' => isset($datos['categoria']['crear']) ? $categoriasNuevas[$datos['categoria']['crear']] : ($datos['categoria']['id'] ?? null),
@@ -183,8 +190,9 @@ final class ConfirmarImportacionProductos
                 'precio_mayorista' => $datos['precio_mayorista'],
                 'stock_minimo' => $datos['stock_minimo'],
                 // Filas revisadas antes de K3 no traen la marca: controlan stock, como todo producto existente.
-                'controla_stock' => (bool) ($datos['controla_stock'] ?? true),
-                'controla_vencimiento' => $conLotes && (bool) ($datos['controla_stock'] ?? true) && (bool) ($datos['controla_vencimiento'] ?? false),
+                'controla_stock' => ! $servicio && (bool) ($datos['controla_stock'] ?? true),
+                'controla_vencimiento' => ! $servicio && $conLotes && (bool) ($datos['controla_stock'] ?? true) && (bool) ($datos['controla_vencimiento'] ?? false),
+                'es_servicio' => $servicio,
                 'activo' => true,
                 'importacion_id' => $importacion->id,
                 'importacion_fila' => $fila->fila,

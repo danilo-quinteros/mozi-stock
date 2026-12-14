@@ -3,7 +3,7 @@
     Con $landing = true no hay enlaces a otras páginas del sitio: un solo objetivo, la prueba gratis.
 --}}
 @php($landing ??= false)
-@php($dias = config('mozistock.prueba_gratis_dias'))
+@php($prueba = $sitioPrueba['texto'])
 
 {{-- 1 · Portada --}}
 <section class="hero" id="inicio">
@@ -13,9 +13,10 @@
             <h1>Sistema de inventario y ventas para tu negocio en <span class="hl">Bolivia</span></h1>
             <p class="hero-lead">Registra tus ventas, controla tu stock, tu caja y tus cobros en un solo lugar. Desde el celular o la computadora, sin instalar nada. Y si emites facturas, hazlo directamente desde MoziStock con el SIAT.</p>
             <div class="hero-cta">
-                <x-sitio.prueba class="btn btn-primary btn-lg"><x-sitio.i n="gift" />Probar gratis {{ $dias }} días</x-sitio.prueba>
+                <x-sitio.prueba class="btn btn-primary btn-lg"><x-sitio.i n="gift" />Probar gratis {{ $prueba }}</x-sitio.prueba>
                 <x-sitio.wa class="btn btn-ghost btn-lg" mensaje="Hola, quiero una demostración de MoziStock."><x-sitio.i n="wa" />Pedir una demostración</x-sitio.wa>
             </div>
+            <x-sitio.oferta variante="nota" />
             <ul class="hero-points">
                 <li><x-sitio.i n="check" />Facturación SIAT incluida</li>
                 <li><x-sitio.i n="check" />Varias sucursales</li>
@@ -257,7 +258,7 @@
         <header class="section-head">
             <p class="eyebrow">Precios</p>
             <h2 id="planes-title">Elige tu plan</h2>
-            <p class="lead">Empieza con inventario y ventas, suma la facturación SIAT y, si quieres, a Mozi, tu agente de IA. Prueba gratis {{ $dias }} días.</p>
+            <p class="lead">Empieza con inventario y ventas, suma la facturación SIAT y, si quieres, a Mozi, tu agente de IA. Prueba gratis {{ $prueba }}.</p>
         </header>
         <x-sitio.planes :planes="$planes" />
     </div>
@@ -272,7 +273,7 @@
         </header>
         <x-sitio.faq :preguntas="[
             ['¿Qué es MoziStock?', 'Es un sistema web de inventario, ventas, cobros, caja, reportes y facturación SIAT para negocios de Bolivia. Funciona desde el navegador del celular, tablet o computadora.'],
-            ['¿Cómo funciona la prueba gratis?', 'Tienes '.$dias.' días para usar MoziStock con todos los módulos y tus propios productos. No pedimos tarjeta. Al terminar eliges tu plan y sigues trabajando con la misma información.'],
+            ['¿Cómo funciona la prueba gratis?', 'Tienes '.$prueba.' para usar MoziStock con todos los módulos y tus propios productos. No pedimos tarjeta. Al terminar eliges tu plan y sigues trabajando con la misma información.'],
             ['¿MoziStock emite facturas del SIAT?', 'Sí. Con el plan Inventario + SIAT emites facturas en línea con el Servicio de Impuestos Nacionales desde tus ventas confirmadas, en modalidad computarizada o electrónica.'],
             ['¿Sirve si tengo varias sucursales?', 'Sí. Cada sucursal tiene su propio stock y su caja, y puedes traspasar productos entre ellas. Tú ves todo; cada vendedor, solo su sucursal.'],
             ['¿Otra empresa puede ver mis datos?', 'No. Cada empresa trabaja solo con su propia información: productos, clientes, ventas y usuarios. Y dentro de tu empresa, cada usuario ve lo que le corresponde.'],

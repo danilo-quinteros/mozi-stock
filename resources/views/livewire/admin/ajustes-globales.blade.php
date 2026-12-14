@@ -27,9 +27,13 @@
                         <x-campo etiqueta="Descuento por pago anual (%)" campo="descuento_anual">
                             <input id="descuento_anual" class="input" type="number" inputmode="numeric" min="0" max="{{ \App\Domain\Suscripciones\DescuentoAnual::MAXIMO }}" step="1" wire:model="descuento_anual">
                         </x-campo>
+                        <x-campo etiqueta="Oferta 6 meses gratis: cupos disponibles" campo="oferta_cupos">
+                            <input id="oferta_cupos" class="input" type="number" inputmode="numeric" min="0" max="{{ \App\Domain\Suscripciones\PruebaGratis::OFERTA_TOTAL }}" step="1" wire:model="oferta_cupos">
+                        </x-campo>
                     </div>
                     <p class="subtle" style="margin:10px 0 0">{{ __('Las respuestas a los correos de aviso llegan al correo de contacto.') }}</p>
                     <p class="subtle" style="margin:6px 0 0">{{ __('Descuento anual: se aplica al precio del plan cuando la empresa paga 12 meses (los extras no llevan descuento). El sitio web muestra precios anuales con este porcentaje. Con 0, solo se muestran precios mensuales.') }}</p>
+                    <p class="subtle" style="margin:6px 0 0">{{ __('Oferta de lanzamiento: mientras haya cupos (de 1 a :total), el sitio muestra «Quedan N cupos» y quien se registre recibe :meses meses gratis con cualquier plan. Los cupos no bajan solos: los cambias solo aquí. Con 0 la oferta termina y el registro vuelve a :dias días.', ['total' => \App\Domain\Suscripciones\PruebaGratis::OFERTA_TOTAL, 'meses' => \App\Domain\Suscripciones\PruebaGratis::OFERTA_MESES, 'dias' => config('mozistock.prueba_gratis_dias')]) }}</p>
                     <div class="divider"></div>
                     <div class="product-upload">
                         <label class="upload-box" for="qr">
