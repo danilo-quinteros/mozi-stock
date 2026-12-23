@@ -43,7 +43,6 @@
     "Sucursales": "Branches",
     "Usuarios": "Users",
     "Caja y arqueo": "Cash and count",
-    ":caja · Ver en Caja y arqueo": ":caja · View in Cash and count",
     "Reportes generales": "General reports",
     "Panel general": "Main panel",
     "Empresas": "Companies",
@@ -1840,6 +1839,7 @@
     "Ver todos los videos": "See all videos",
     "Cuando ya vendes": "Once you are selling",
     "Distribuidores de Cyclone": "Cyclone distributors",
+    "Empresas de servicios": "Service businesses",
     "Leer el tema paso a paso": "Read the step-by-step topic",
     "¡Bienvenido a MoziStock!": "Welcome to MoziStock!",
     "Tu negocio está casi listo. Completa estos pasos para comenzar a gestionar tus productos, ventas y cobros.": "Your business is almost ready. Complete these steps to start managing your products, sales and payments.",
@@ -3631,5 +3631,15 @@
     "Agregar :count producto|Agregar :count productos": "Add :count product|Add :count products",
     "Precio de venta de :producto": "Selling price of :producto",
     "Precio de venta (Bs) *": "Selling price (Bs) *",
-    "Stock inicial *": "Initial stock *"
+    "Stock inicial *": "Initial stock *",
+    "Agregado: :cantidad": "Added: :cantidad",
+    "Modificar": "Edit",
+    "Nuevo fondo inicial (Bs)": "New opening float (Bs)",
+    ":nombre cambió el fondo inicial de :antes a :despues el :fecha.": ":nombre changed the opening float from :antes to :despues on :fecha.",
+    "Este turno ya está cerrado: su fondo inicial no se puede modificar.": "This shift is already closed: its opening float can't be changed.",
+    "Solo el administrador o el encargado pueden modificar el fondo inicial.": "Only the administrator or the branch manager can change the opening float.",
+    "Ir a la caja": "Go to the register",
+    ":caja · Ver turno": ":caja · View shift",
+    "La caja está cerrada": "The register is closed",
+    "No hay un turno abierto. Ábrela para empezar a vender y cobrar.": "There is no open shift. Open it to start selling and collecting."
 }

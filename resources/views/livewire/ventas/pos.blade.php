@@ -158,9 +158,10 @@
                                 $resumen = $resumenModelos[$producto->id] ?? ['variantes' => 0, 'stock' => '0', 'sin_control' => 0];
                                 $alerta = $resumen['sin_control'] >= $resumen['variantes'] ? 'sin_control'
                                     : ($resumen['sin_control'] === 0 && Decimal::comparar($resumen['stock'], '0') <= 0 ? 'sin_stock' : 'normal');
+                                $agregado = $enVenta['modelos'][$producto->id] ?? null;
                             @endphp
-                            <button type="button" class="pos-product" wire:key="pos-modelo-{{ $producto->id }}" wire:click="abrirSelector({{ $producto->id }})"
-                                @disabled($alerta === 'sin_stock') aria-label="{{ __('Elegir combinación de :producto', ['producto' => $producto->nombre]) }}" data-test="pos-modelo-{{ $producto->id }}">
+                            <button type="button" @class(['pos-product', 'en-venta' => $agregado !== null]) wire:key="pos-modelo-{{ $producto->id }}" wire:click="abrirSelector({{ $producto->id }})"
+                                @disabled($alerta === 'sin_stock') aria-label="{{ __('Elegir combinación de :producto', ['producto' => $producto->nombre]) }}{{ $agregado === null ? '' : '. '.__('Agregado: :cantidad', ['cantidad' => Decimal::formatear($agregado)]) }}" data-test="pos-modelo-{{ $producto->id }}">
                                 <span class="pos-stock {{ $alerta }}"><i></i> {{ match ($alerta) {
                                     'sin_stock' => __('Sin stock'),
                                     'sin_control' => __('Sin control'),
@@ -171,6 +172,9 @@
                                         <img src="{{ route('productos.modelos.imagen', $producto) }}" alt="" loading="lazy">
                                     @else
                                         <span class="pos-initials">{{ $iniciales($producto) }}</span>
+                                    @endif
+                                    @if ($agregado !== null)
+                                        <span class="pos-marca" data-test="pos-agregado-modelo-{{ $producto->id }}"><x-icon name="check" size="sm" /> {{ __('Agregado: :cantidad', ['cantidad' => Decimal::formatear($agregado)]) }}</span>
                                     @endif
                                 </span>
                                 <span class="pos-name">{{ $producto->nombre }}</span>
@@ -184,9 +188,11 @@
                         @endif
                         @php
                             $alerta = ListadoProductos::alerta((string) $producto->stock, (string) $producto->minimo, $producto->controla_stock);
+                            // Ya está en la venta activa: la tarjeta se marca con la cantidad agregada.
+                            $agregado = $enVenta['productos'][$producto->id] ?? null;
                         @endphp
-                        <button type="button" class="pos-product" wire:key="pos-producto-{{ $producto->id }}" wire:click="agregarProducto({{ $producto->id }})"
-                            @disabled($alerta === 'sin_stock') aria-label="{{ __('Agregar :producto', ['producto' => $producto->nombre]) }}">
+                        <button type="button" @class(['pos-product', 'en-venta' => $agregado !== null]) wire:key="pos-producto-{{ $producto->id }}" wire:click="agregarProducto({{ $producto->id }})"
+                            @disabled($alerta === 'sin_stock') aria-label="{{ __('Agregar :producto', ['producto' => $producto->nombre]) }}{{ $agregado === null ? '' : '. '.__('Agregado: :cantidad', ['cantidad' => Decimal::formatear($agregado)]) }}">
                             <span class="pos-stock {{ $alerta }}"><i></i> {{ match ($alerta) {
                                 'sin_stock' => __('Sin stock'),
                                 'sin_control' => $producto->es_servicio ? __('Servicio') : __('Sin control'),
@@ -197,6 +203,9 @@
                                     <img src="{{ route('productos.imagen', $producto) }}" alt="" loading="lazy">
                                 @else
                                     <span class="pos-initials">{{ $iniciales($producto) }}</span>
+                                @endif
+                                @if ($agregado !== null)
+                                    <span class="pos-marca" data-test="pos-agregado-{{ $producto->id }}"><x-icon name="check" size="sm" /> {{ __('Agregado: :cantidad', ['cantidad' => Decimal::formatear($agregado)]) }}</span>
                                 @endif
                             </span>
                             <span class="pos-name">{{ $producto->nombre }}</span>

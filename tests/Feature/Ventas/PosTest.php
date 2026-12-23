@@ -3,12 +3,14 @@
 use App\Domain\Caja\Actions\AbrirTurnoCaja;
 use App\Domain\Ventas\Actions\VenderEnPos;
 use App\Enums\EstadoPedido;
+use App\Enums\ModoFacturacion;
 use App\Livewire\Ventas\Pos;
 use App\Models\Cliente;
 use App\Models\MovimientoCaja;
 use App\Models\MovimientoStock;
 use App\Models\PagoVenta;
 use App\Models\Pedido;
+use App\Models\SiatConfiguracion;
 use App\Models\Sucursal;
 use App\Models\User;
 use App\Models\Venta;
@@ -272,11 +274,11 @@ test('the POS finishes sale with venta-finalizada and displays roll print button
 
 test('the POS displays SIAT invoice checkbox above confirm button when SIAT is enabled in manual mode', function () {
     $this->empresa->forceFill(['siat_habilitado' => true])->save();
-    $configuracion = new \App\Models\SiatConfiguracion([
+    $configuracion = new SiatConfiguracion([
         'empresa_id' => $this->empresa->id,
         'nit' => 1023456029,
         'razon_social' => 'Empresa Test',
-        'modo' => \App\Enums\ModoFacturacion::Manual,
+        'modo' => ModoFacturacion::Manual,
     ]);
     $configuracion->save();
 
@@ -289,4 +291,29 @@ test('the POS displays SIAT invoice checkbox above confirm button when SIAT is e
         ->set('emitirFactura', true)
         ->assertSet('emitirFactura', true)
         ->assertDontSeeHtml('id="tipo_documento"'); // Solo muestra el check
+});
+
+test('el catálogo marca los productos que ya están en la venta con su cantidad', function () {
+    $otro = productoDe($this->empresa, ['nombre' => 'Arroz 1kg', 'precio_consumidor' => '8.00']);
+    cargarStock($this->admin, $this->sucursal, $otro, '20');
+    $marca = 'data-test="pos-agregado-'.$this->producto->id.'"';
+
+    $pos = Livewire::test(Pos::class)
+        ->assertDontSeeHtml('data-test="pos-agregado-')
+        ->call('agregarProducto', $this->producto->id)
+        ->assertSeeHtml($marca)
+        ->assertSee('Agregado: 1')
+        ->call('agregarProducto', $this->producto->id)
+        ->assertSee('Agregado: 2')
+        // El producto que no se agregó sigue sin marca.
+        ->assertDontSeeHtml('data-test="pos-agregado-'.$otro->id.'"')
+        // La marca sigue la cantidad escrita en el carrito.
+        ->set('lineas.0.cantidad', '7')
+        ->assertSee('Agregado: 7');
+
+    // Cada venta abierta marca lo suyo: la nueva empieza sin marcas y la anterior las conserva.
+    $primera = $pos->get('ventaActiva');
+    $pos->call('nuevaVenta')->assertDontSeeHtml($marca)
+        ->call('cambiarVenta', $primera)->assertSeeHtml($marca)->assertSee('Agregado: 7')
+        ->call('quitarIndice', 0)->assertDontSeeHtml($marca);
 });

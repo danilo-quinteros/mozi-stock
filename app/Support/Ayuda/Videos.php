@@ -2,6 +2,8 @@
 
 namespace App\Support\Ayuda;
 
+use App\Models\User;
+
 /**
  * Videos del manual (fase 2). Los genera `npm run manual:videos` (scripts/manual/videos.mjs) en public/manual/videos:
  * {id}.mp4, {id}.jpg (portada), {id}.vtt (subtítulos, también grabados en la imagen) e indice.json con el título, la
@@ -21,6 +23,7 @@ final class Videos
     public const GRUPOS = [
         'inicio' => 'Empieza a vender hoy',
         'despues' => 'Cuando ya vendes',
+        'servicios' => 'Empresas de servicios',
         'cyclone' => 'Distribuidores de Cyclone',
     ];
 
@@ -68,16 +71,28 @@ final class Videos
     }
 
     /**
-     * Videos por grupo (título del grupo => videos), sin grupos vacíos.
+     * Videos que ve el usuario: el de un tema que no existe para él (una función que su empresa no tiene, como
+     * Servicios) no aparece. Sin sesión, todos.
+     *
+     * @return array<string, Video>
+     */
+    public static function visibles(?User $usuario): array
+    {
+        return array_filter(self::todos(), fn (array $video): bool => $video['tema'] === null || Manual::visible($usuario, $video['tema']) !== null);
+    }
+
+    /**
+     * Videos por grupo (título del grupo => videos), sin grupos vacíos. Con usuario, solo los que ve (visibles()).
      *
      * @return array<string, list<Video>>
      */
-    public static function agrupados(): array
+    public static function agrupados(?User $usuario = null, bool $filtrar = false): array
     {
         $grupos = [];
+        $videos = $filtrar ? self::visibles($usuario) : self::todos();
 
         foreach (self::GRUPOS as $clave => $titulo) {
-            $lista = array_values(array_filter(self::todos(), fn (array $video): bool => $video['grupo'] === $clave));
+            $lista = array_values(array_filter($videos, fn (array $video): bool => $video['grupo'] === $clave));
 
             if ($lista !== []) {
                 $grupos[$titulo] = $lista;

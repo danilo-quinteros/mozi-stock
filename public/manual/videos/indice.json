@@ -5,9 +5,9 @@
         "tema": "carga-rapida",
         "grupo": "inicio",
         "orden": 1,
-        "segundos": 67,
+        "segundos": 66,
         "con_voz": true,
-        "generado": "2026-12-06"
+        "generado": "2026-12-15"
     },
     "compra-stock": {
         "titulo": "Carga tu stock con una compra",
@@ -17,7 +17,7 @@
         "orden": 2,
         "segundos": 75,
         "con_voz": true,
-        "generado": "2026-12-06"
+        "generado": "2026-12-15"
     },
     "vender-pos": {
         "titulo": "Vende en el punto de venta",
@@ -25,9 +25,9 @@
         "tema": "punto-de-venta",
         "grupo": "inicio",
         "orden": 3,
-        "segundos": 62,
+        "segundos": 64,
         "con_voz": true,
-        "generado": "2026-12-06"
+        "generado": "2026-12-14"
     },
     "venta-credito": {
         "titulo": "Vende a crédito y cobra abonos",
@@ -35,9 +35,9 @@
         "tema": "ventas-a-credito",
         "grupo": "despues",
         "orden": 4,
-        "segundos": 61,
+        "segundos": 63,
         "con_voz": true,
-        "generado": "2026-12-06"
+        "generado": "2026-12-15"
     },
     "cotizacion": {
         "titulo": "Prepara una cotización",
@@ -45,9 +45,9 @@
         "tema": "pedidos-y-ventas",
         "grupo": "despues",
         "orden": 6,
-        "segundos": 58,
+        "segundos": 68,
         "con_voz": true,
-        "generado": "2026-12-06"
+        "generado": "2026-12-15"
     },
     "compra-credito": {
         "titulo": "Compra a crédito y paga al proveedor",
@@ -55,18 +55,28 @@
         "tema": "cuentas-por-pagar",
         "grupo": "despues",
         "orden": 5,
-        "segundos": 65,
+        "segundos": 76,
         "con_voz": true,
-        "generado": "2026-12-06"
+        "generado": "2026-12-14"
     },
     "arma-catalogo-cyclone": {
         "titulo": "Arma tu catálogo con Cyclone",
         "descripcion": "Elige qué productos de Cyclone vender, agrega con precio y stock, o suma varios de golpe.",
         "tema": null,
         "grupo": "cyclone",
-        "orden": 7,
+        "orden": 8,
         "segundos": 78,
         "con_voz": true,
-        "generado": "2026-12-14"
+        "generado": "2026-12-15"
+    },
+    "vende-servicios": {
+        "titulo": "Vende tus servicios",
+        "descripcion": "Crea un servicio con nombre y precio, sin stock, y cóbralo en el punto de venta.",
+        "tema": "servicios",
+        "grupo": "servicios",
+        "orden": 7,
+        "segundos": 59,
+        "con_voz": true,
+        "generado": "2026-12-15"
     }
 }

@@ -17,6 +17,9 @@
 <p>En Turnos y cierres, <x-ayuda.ui>Ver</x-ayuda.ui> abre el arqueo del turno: quién abrió y cerró, el fondo, los cobros, lo esperado, lo contado y la diferencia con su motivo. Se puede imprimir.</p>
 <p>Arriba aparecen avisos cuando una caja <b>sigue abierta desde un día anterior</b> o cuando un cierre tuvo <b>faltante</b> o <b>sobrante</b>.</p>
 
+<h2>Corregir el fondo inicial</h2>
+<p>El administrador y el encargado pueden corregir el fondo inicial de un turno <b>abierto</b>: en <x-ayuda.ui>Ver turno</x-ayuda.ui>, pulsa <x-ayuda.ui>Modificar</x-ayuda.ui> junto al fondo, escribe el importe y guarda. El detalle del turno muestra quién lo cambió, cuándo y los dos importes. Un turno cerrado ya no se modifica.</p>
+
 <h2>Efectivo fuera de caja</h2>
 <p>Quien supervisa cajas puede registrar un cobro o un pago en efectivo <b>fuera de caja</b>, por ejemplo dinero que recibió el dueño directamente. Ese dinero cuenta en los reportes, pero no entra ni sale del arqueo de ninguna caja.</p>
 <x-ayuda.nota tipo="consejo">Cada pago aparece una sola vez, en la fecha y hora en que se recibió o pagó. <x-ayuda.ui>Exportar</x-ayuda.ui> descarga los movimientos del período.</x-ayuda.nota>

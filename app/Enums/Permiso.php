@@ -95,7 +95,7 @@ enum Permiso: string
             self::CreditosCrear => __('Cuentas por cobrar manuales.'),
             self::CobrosAnular => __('Anular cobros y cuentas por cobrar.'),
             self::CajaOperar => __('Abrir y cerrar turno en su caja asignada; pantalla Mi caja.'),
-            self::CajaSupervisar => __('Caja y arqueo, elegir cualquier caja, cerrar turnos ajenos y registrar efectivo fuera de caja.'),
+            self::CajaSupervisar => __('Caja y arqueo, elegir cualquier caja, cerrar turnos ajenos, modificar el fondo inicial de un turno abierto y registrar efectivo fuera de caja.'),
             self::EgresosGestionar => __('Ver y registrar egresos y sus categorías.'),
             self::CuentasPagarGestionar => __('Ver, crear, pagar y anular cuentas por pagar.'),
             self::ProductosGestionar => __('Crear y editar productos, precios, categorías, unidades, modelos, tallas y colores.'),

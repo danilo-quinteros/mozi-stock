@@ -5,9 +5,10 @@ namespace App\Livewire\Caja;
 use App\Domain\Caja\Actions\AbrirTurnoCaja;
 use App\Domain\Caja\Actions\CerrarTurnoCaja;
 use App\Domain\Caja\CajaOperacion;
+use App\Domain\Caja\Consultas\ReporteCaja;
+use App\Livewire\Concerns\CorrigeFondoInicial;
 use App\Livewire\Concerns\MuestraAvisos;
 use App\Models\Caja;
-use App\Models\Sucursal;
 use App\Models\TurnoCaja;
 use App\Models\User;
 use App\Support\Decimal;
@@ -19,14 +20,18 @@ use Livewire\Attributes\On;
 use Livewire\Component;
 
 /**
- * Caja de la barra superior y los modales de apertura y cierre. Caja y arqueo y Mi caja los
+ * Caja de la barra superior: su popup «ver turno» con «Ir a la caja» (igual para todos los usuarios, decisión del
+ * propietario, 23/12/2026) y los modales de apertura y cierre. Caja y arqueo y Mi caja los
  * abren con un evento: el administrador puede abrir cualquier caja activa de su empresa y
  * cerrar cualquier turno abierto de ella (decisión del propietario, 06/11/2026). Las acciones
  * vuelven a validar la caja, el turno y los permisos al confirmar.
  */
 class ControlCajaTopbar extends Component
 {
-    use MuestraAvisos;
+    use CorrigeFondoInicial, MuestraAvisos;
+
+    /** Popup de la píldora: el turno abierto de la caja o, si no hay, su estado. */
+    public bool $modalTurnoAbierto = false;
 
     public bool $modalAperturaAbierto = false;
 
@@ -52,6 +57,20 @@ class ControlCajaTopbar extends Component
         // Re-render reactivo
     }
 
+    /** Clic en la caja de la barra: muestra su turno abierto, o que está cerrada o la usa otra persona. */
+    public function verTurno(): void
+    {
+        $turno = $this->turnoActual();
+        $this->mostrarDetalle($turno !== null && $this->turnoVisible($turno->id) ? $turno->id : null);
+        $this->modalTurnoAbierto = true;
+    }
+
+    public function cerrarDetalleTurno(): void
+    {
+        $this->modalTurnoAbierto = false;
+        $this->mostrarDetalle(null);
+    }
+
     #[On('abrir-apertura-caja')]
     public function abrirModalApertura(?int $cajaId = null): void
     {
@@ -69,6 +88,7 @@ class ControlCajaTopbar extends Component
             return;
         }
 
+        $this->cerrarDetalleTurno();
         $this->resetValidation(['fondoInicial', 'caja_nombre']);
         $this->cajaAperturaId = $cajaId === null ? null : $caja->id;
         $this->fondoInicial = '0.00';
@@ -212,12 +232,13 @@ class ControlCajaTopbar extends Component
         $turnoCierre = $this->modalCierreAbierto ? $this->turnoCierre()?->loadMissing(['caja', 'sucursal:id,nombre', 'usuarioApertura:id,name']) : null;
 
         return view('livewire.caja.control-caja-topbar', [
+            ...($this->modalTurnoAbierto ? $this->datosDetalle() : ['turnoDetalle' => null]),
             'visible' => true,
             'caja' => $caja,
-            // La píldora lleva a Caja y arqueo filtrado por esta sucursal y caja. Quien usa su caja ve solo «Mi caja», que
-            // no usa filtros, así que va a la ruta sin parámetros. Arqueo vuelve a validar los ids contra la empresa.
+            // «Ir a la caja» abre «Mi caja» para todos. Quien supervisa la ve con la caja de la barra (Arqueo vuelve a
+            // validar el id contra su alcance); el resto ve siempre la suya, así que va a la ruta sin parámetros.
             'enlaceCaja' => $caja === null ? null : ($actor->supervisaCajas()
-                ? route('caja', ['sucursal' => $caja->sucursal_id, 'caja' => $caja->id])
+                ? route('caja', ['vista' => Arqueo::VISTA_MI_CAJA, 'caja' => $caja->id])
                 : route('caja')),
             'turno' => $turno,
             'otrosTurnos' => $misTurnos->reject(fn (TurnoCaja $t): bool => $t->id === $turno?->id)->values(),
@@ -228,25 +249,27 @@ class ControlCajaTopbar extends Component
         ]);
     }
 
-    /**
-     * Quien usa su caja: la asignada de su sucursal. Quien supervisa: en la sucursal activa (o, si no
-     * eligió una, en la de su primer turno abierto), la caja del turno que él abrió, la principal
-     * o la primera activa de su alcance (CajaOperacion::cajaDe).
-     */
     private function cajaActual(): ?Caja
     {
-        $actor = $this->actor();
+        return app(CajaOperacion::class)->cajaHabitual($this->actor());
+    }
 
-        if (! $actor->perteneceAEmpresa()) {
-            return null;
+    /**
+     * Turnos que muestra el popup: quien supervisa, los de su alcance; quien usa su caja, el que puede operar o uno en
+     * el que trabajó. El turno individual de otra persona no muestra sus importes.
+     */
+    private function turnoVisible(int $turnoId): bool
+    {
+        $actor = $this->actor();
+        $turno = TurnoCaja::withoutGlobalScopes()->where('empresa_id', $actor->empresa_id)->find($turnoId);
+
+        if ($turno === null) {
+            return false;
         }
 
-        $sucursalId = $actor->sucursalActivaId() ?? ($actor->supervisaCajas()
-            ? (app(CajaOperacion::class)->turnosAbiertosDe($actor)->first()->sucursal_id
-                ?? Sucursal::withoutGlobalScopes()->where('empresa_id', $actor->empresa_id)->where('activa', true)->orderBy('id')->value('id'))
-            : null);
-
-        return $sucursalId === null ? null : app(CajaOperacion::class)->cajaDe($actor, (int) $sucursalId);
+        return $actor->supervisaCajas()
+            ? $actor->alcanzaSucursal((int) $turno->sucursal_id)
+            : $turno->usuarioPuedeOperar($actor) || ReporteCaja::turnosDeUsuario($actor)->whereKey($turnoId)->exists();
     }
 
     /**

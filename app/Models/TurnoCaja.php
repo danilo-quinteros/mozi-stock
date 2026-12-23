@@ -167,6 +167,12 @@ class TurnoCaja extends Model
         return $usuario->caja_id === $this->caja_id || $this->usuario_apertura_id === $usuario->id;
     }
 
+    /** Fondo inicial de un turno abierto: solo quien supervisa cajas (administrador o encargado), en su alcance. */
+    public function usuarioPuedeCorregirFondo(User $usuario): bool
+    {
+        return $this->estaAbierto() && $usuario->supervisaCajas() && $this->esDelEquipo($usuario);
+    }
+
     /**
      * Usuario activo de la empresa del turno (ESPECIFICACION_PERMISOS.md § 6.3): quien supervisa cajas, si la
      * sucursal está en su alcance; quien usa su caja, si es de su sucursal asignada. Una caja nunca se usa desde

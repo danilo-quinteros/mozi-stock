@@ -1,5 +1,6 @@
 @use('App\Support\Decimal')
-{{-- Arqueo de un turno: la cuenta del efectivo paso a paso, el conteo y lo electrónico aparte. --}}
+{{-- Arqueo de un turno: la cuenta del efectivo paso a paso, el conteo y lo electrónico aparte. Las variables salen de
+     CorrigeFondoInicial::datosDetalle(); la barra superior agrega $enlaceCaja («Ir a la caja»). --}}
 @if ($turnoDetalle && $arqueoDetalle)
     @php($hora = fn ($f) => $f?->copy()->timezone($zona))
     @php($resultado = $turnoDetalle->resultado())
@@ -26,7 +27,21 @@
         </p>
 
         <div class="caja-formula">
-            <div class="list-line"><span>{{ __('Fondo inicial') }}</span><b>{{ Decimal::bs($arqueoDetalle['monto_apertura']) }}</b></div>
+            <div class="list-line"><span class="caja-fondo">{{ __('Fondo inicial') }}
+                @if ($puedeCorregirFondo && ! $editandoFondo)<button type="button" class="btn ghost sm" wire:click="editarFondo" data-test="editar-fondo"><x-icon name="edit" size="sm" /> {{ __('Modificar') }}</button>@endif
+            </span><b>{{ Decimal::bs($arqueoDetalle['monto_apertura']) }}</b></div>
+            @if ($puedeCorregirFondo && $editandoFondo)
+                <form class="caja-fondo-form" wire:submit="guardarFondo">
+                    <x-campo etiqueta="Nuevo fondo inicial (Bs)" campo="fondoNuevo">
+                        <input id="fondoNuevo" class="input" type="number" step="0.01" min="0" wire:model="fondoNuevo" required autofocus>
+                    </x-campo>
+                    <button type="button" class="btn ghost" wire:click="cancelarFondo">{{ __('Cancelar') }}</button>
+                    <button type="submit" class="btn primary" wire:loading.attr="disabled" wire:target="guardarFondo"><x-icon name="check" size="sm" /> {{ __('Guardar') }}</button>
+                </form>
+            @endif
+            @foreach ($cambiosFondo as $cambio)
+                <p class="subtle caja-fondo-cambio">{{ __(':nombre cambió el fondo inicial de :antes a :despues el :fecha.', ['nombre' => $cambio['usuario'], 'antes' => Decimal::bs($cambio['antes']), 'despues' => Decimal::bs($cambio['despues']), 'fecha' => $hora($cambio['fecha'])->format('d/m/Y H:i')]) }}</p>
+            @endforeach
             <div class="list-line"><span>{{ __('+ Cobros en efectivo') }}</span><b class="success-text">{{ Decimal::bs($arqueoDetalle['ingresos_efectivo']) }}</b></div>
             <div class="list-line"><span>{{ __('− Salidas en efectivo') }}</span><b class="danger-text">{{ Decimal::bs($arqueoDetalle['egresos_efectivo']) }}</b></div>
             <div class="list-line total"><b>{{ __('= Debe haber en efectivo') }}</b><strong class="callout-number">{{ Decimal::bs($turnoDetalle->efectivo_esperado ?? $arqueoDetalle['efectivo_esperado']) }}</strong></div>
@@ -57,6 +72,9 @@
             @can('ver-reportes')
                 <a class="btn soft" href="{{ route('caja.imprimir', $filtrosImprimir) }}" target="_blank"><x-icon name="print" size="sm" /> {{ __('Imprimir') }}</a>
             @endcan
+            @isset($enlaceCaja)
+                <a class="btn primary" href="{{ $enlaceCaja }}" data-test="ir-a-la-caja"><x-icon name="arrow" size="sm" /> {{ __('Ir a la caja') }}</a>
+            @endisset
         </div>
     </x-modal>
 @endif

@@ -2,10 +2,12 @@
 
 namespace App\Livewire\Caja;
 
+use App\Domain\Caja\CajaOperacion;
 use App\Domain\Caja\Consultas\ReporteCaja;
 use App\Domain\Reportes\Consultas\Cobros;
 use App\Domain\Reportes\Periodo;
 use App\Enums\Permiso;
+use App\Livewire\Concerns\CorrigeFondoInicial;
 use App\Livewire\Concerns\UsaSucursalActiva;
 use App\Models\Caja;
 use App\Models\Sucursal;
@@ -14,7 +16,6 @@ use App\Models\User;
 use App\Support\Decimal;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
-use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
@@ -29,13 +30,21 @@ use Livewire\WithPagination;
  *   y días.
  * - Vendedor (decisión del propietario, 01/11/2026): solo su caja asignada, su turno, lo que él
  *   cobró y sus turnos. Los filtros de la URL no se usan en su vista.
+ * - Quien supervisa también ve Mi caja con «Ir a la caja» de la barra superior (?vista=mi-caja&caja=ID, decisión del
+ *   propietario, 23/12/2026); Caja y arqueo sigue en el menú Reportes.
  */
 #[Title('Caja y arqueo')]
 class Arqueo extends Component
 {
-    use UsaSucursalActiva, WithPagination;
+    use CorrigeFondoInicial, UsaSucursalActiva, WithPagination;
 
     public const PESTANAS = ['turnos', 'movimientos', 'responsables', 'dias'];
+
+    public const VISTA_MI_CAJA = 'mi-caja';
+
+    /** 'mi-caja' muestra Mi caja también a quien supervisa; el resto la ve siempre. */
+    #[Url(except: '')]
+    public string $vista = '';
 
     #[Url(except: '')]
     public string $fecha = '';
@@ -61,9 +70,6 @@ class Arqueo extends Component
 
     #[Url(except: '')]
     public string $buscar = '';
-
-    #[Locked]
-    public ?int $turnoDetalleId = null;
 
     public function mount(): void
     {
@@ -126,17 +132,36 @@ class Arqueo extends Component
     public function verDetalleTurno(int $turnoId): void
     {
         abort_unless($this->turnoVisible($turnoId), 403);
-        $this->turnoDetalleId = $turnoId;
+        $this->mostrarDetalle($turnoId);
     }
 
     public function cerrarDetalleTurno(): void
     {
-        $this->turnoDetalleId = null;
+        $this->mostrarDetalle(null);
     }
 
-    /** «Cerrar caja» de Mi caja: el cierre lo hace el control de la barra superior. */
+    /** «Modificar» junto al fondo inicial de Mi caja: abre el turno con el importe listo para corregir. */
+    public function modificarFondo(int $turnoId): void
+    {
+        $this->verDetalleTurno($turnoId);
+        $this->editarFondo();
+    }
+
+    /**
+     * «Cerrar caja» de Mi caja: el cierre lo hace el control de la barra superior. Quien supervisa envía el turno que
+     * está viendo, porque su barra puede mostrar otra caja.
+     */
     public function cerrarMiCaja(): void
     {
+        $actor = $this->actor();
+        $turno = $actor->supervisaCajas() ? $this->miCaja($actor)?->turnoActivo : null;
+
+        if ($turno !== null) {
+            $this->dispatch('abrir-cierre-caja', turnoId: $turno->id)->to(ControlCajaTopbar::class);
+
+            return;
+        }
+
         $this->dispatch('abrir-cierre-caja')->to(ControlCajaTopbar::class);
     }
 
@@ -160,20 +185,11 @@ class Arqueo extends Component
     public function render(): View
     {
         $actor = $this->actor();
-        $turnoDetalle = $this->turnoDetalleId !== null && $this->turnoVisible($this->turnoDetalleId)
-            ? TurnoCaja::withoutGlobalScopes()->where('empresa_id', $actor->empresa_id)
-                ->with(['caja', 'sucursal', 'usuarioApertura', 'usuarioCierre', 'participantes.usuario'])
-                ->find($this->turnoDetalleId)
-            : null;
-        $comunes = [
-            'zona' => Periodo::zona(),
-            'turnoDetalle' => $turnoDetalle,
-            'arqueoDetalle' => $turnoDetalle?->calcularArqueo(),
-        ];
+        $comunes = $this->datosDetalle();
 
-        return $actor->supervisaCajas()
+        return $actor->supervisaCajas() && $this->vista !== self::VISTA_MI_CAJA
             ? view('livewire.caja.arqueo', [...$comunes, ...$this->datosAdministrador($actor)])
-            : view('livewire.caja.mi-caja', [...$comunes, ...$this->datosVendedor($actor)])->title(__('Mi caja'));
+            : view('livewire.caja.mi-caja', [...$comunes, ...$this->datosMiCaja($actor)])->title(__('Mi caja'));
     }
 
     /**
@@ -252,15 +268,36 @@ class Arqueo extends Component
     }
 
     /**
+     * Caja de la vista Mi caja. Quien usa su caja: solo la asignada, sin mirar la URL. Quien supervisa: la pedida, si está
+     * activa y en su alcance (y en la sucursal fija del menú), o la que muestra la barra superior.
+     */
+    private function miCaja(User $actor): ?Caja
+    {
+        if (! $actor->supervisaCajas()) {
+            return $actor->caja_id === null ? null : Caja::query()->where('empresa_id', (int) $actor->empresa_id)
+                ->where('sucursal_id', $actor->sucursal_id)->with('sucursal:id,nombre')->find($actor->caja_id);
+        }
+
+        $pedida = ! ctype_digit($this->caja) ? null : Caja::query()->where('empresa_id', (int) $actor->empresa_id)
+            ->where('activa', true)
+            ->when($this->sucursalFija, fn ($q) => $q->where('sucursal_id', (int) $this->sucursal))
+            ->with('sucursal:id,nombre')->find((int) $this->caja);
+
+        return $pedida !== null && $actor->alcanzaSucursal((int) $pedida->sucursal_id)
+            ? $pedida
+            : app(CajaOperacion::class)->cajaHabitual($actor)?->loadMissing('sucursal:id,nombre');
+    }
+
+    /**
      * @return array<string, mixed>
      */
-    private function datosVendedor(User $actor): array
+    private function datosMiCaja(User $actor): array
     {
         $empresaId = (int) $actor->empresa_id;
-        $caja = $actor->caja_id === null ? null : Caja::query()->where('empresa_id', $empresaId)
-            ->where('sucursal_id', $actor->sucursal_id)->with('sucursal:id,nombre')->find($actor->caja_id);
+        $caja = $this->miCaja($actor);
         $turno = $caja?->turnoActivo?->load(['usuarioApertura:id,name', 'participantes.usuario:id,name']);
-        $operable = $turno !== null && $turno->usuarioPuedeOperar($actor);
+        // Quien supervisa ve también el turno individual de otra persona (como en Caja y arqueo); el resto, solo el que opera.
+        $operable = $turno !== null && ($actor->supervisaCajas() || $turno->usuarioPuedeOperar($actor));
         $totales = $operable ? ReporteCaja::totalesTurnos($empresaId, [$turno->id])[$turno->id] : null;
         $mios = $operable ? ReporteCaja::totalesTurnos($empresaId, [$turno->id], $actor->id)[$turno->id] : null;
         $misTurnos = ReporteCaja::turnosDeUsuario($actor)->where('estado', 'cerrado')
@@ -270,6 +307,7 @@ class Arqueo extends Component
             'miCaja' => $caja,
             'turno' => $turno,
             'operable' => $operable,
+            'corrigeFondo' => $turno !== null && $turno->usuarioPuedeCorregirFondo($actor),
             'totales' => $totales,
             'mios' => $mios,
             'esperado' => $operable ? ReporteCaja::esperado($turno, $totales) : null,

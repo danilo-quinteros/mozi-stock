@@ -4,6 +4,7 @@ namespace App\Domain\Caja;
 
 use App\Enums\Permiso;
 use App\Models\Caja;
+use App\Models\Sucursal;
 use App\Models\TurnoCaja;
 use App\Models\User;
 use App\Support\Decimal;
@@ -96,6 +97,24 @@ final class CajaOperacion
         return $cajas()->whereHas('turnoActivo', fn ($q) => $q->where('usuario_apertura_id', $actor->id))
             ->orderByDesc('es_principal')->orderBy('id')->first()
             ?? $cajas()->orderByDesc('es_principal')->orderBy('id')->first();
+    }
+
+    /**
+     * Caja de la barra superior y de «Mi caja». Quien usa su caja: la asignada de su sucursal. Quien supervisa: en la
+     * sucursal activa (o, si no eligió una, en la de su primer turno abierto), la que devuelve cajaDe().
+     */
+    public function cajaHabitual(User $actor): ?Caja
+    {
+        if (! $actor->perteneceAEmpresa()) {
+            return null;
+        }
+
+        $sucursalId = $actor->sucursalActivaId() ?? ($actor->supervisaCajas()
+            ? ($this->turnosAbiertosDe($actor)->first()->sucursal_id
+                ?? Sucursal::withoutGlobalScopes()->where('empresa_id', $actor->empresa_id)->where('activa', true)->orderBy('id')->value('id'))
+            : null);
+
+        return $sucursalId === null ? null : $this->cajaDe($actor, (int) $sucursalId);
     }
 
     /**

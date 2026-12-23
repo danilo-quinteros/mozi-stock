@@ -6,6 +6,7 @@ use App\Domain\Caja\Actions\AbrirTurnoCaja;
 use App\Domain\Caja\Actions\CerrarTurnoCaja;
 use App\Domain\Catalogo\Actions\GuardarCategoria;
 use App\Domain\Catalogo\Actions\GuardarModelo;
+use App\Domain\Catalogo\Actions\GuardarServicio;
 use App\Domain\CatalogoExterno\Actions\VincularEmpresaProveedor;
 use App\Domain\CatalogoExterno\InterpretePresentacion;
 use App\Domain\Compras\Actions\GuardarProveedor;
@@ -81,6 +82,7 @@ class ManualDemoSeeder extends Seeder
         'restaurante' => 'demo-restaurante@mozistock.test',
         'nueva' => 'demo-nueva@mozistock.test',
         'cyclone' => 'demo-cyclone@mozistock.test',
+        'servicios' => 'demo-servicios@mozistock.test',
     ];
 
     /** Contraseña de todos los usuarios demo; el comando la genera en cada ejecución y no se guarda. */
@@ -105,6 +107,8 @@ class ManualDemoSeeder extends Seeder
             $this->empresa('Ferretería El Tornillo', Rubro::General, 'nueva', 'Sergio Choque', $plan, 0, guia: false);
             // Distribuidora nueva vinculada al catálogo central de Cyclone (15 productos reales de demostración).
             $this->distribuidoraCyclone($plan);
+            // Taller del rubro «Empresas de servicios» (menú Servicios), para el tema y el video de servicios.
+            $this->taller($plan);
             // Agente Mozi en modo demostración: respuestas con datos sintéticos, sin llamar a ningún proveedor de IA.
             $ajustes = AjusteGlobal::actual();
             $ajustes->agente_motor = 'demo';
@@ -438,6 +442,19 @@ class ManualDemoSeeder extends Seeder
         $this->en(0, '09:25', fn () => $this->venta($admin, $matriz, [['CAF-001', '2'], ['SAL-001', '2']], ['metodo' => 'efectivo'], null, 'Mesa 4'));
         $this->en(0, '09:40', fn () => $this->venta($admin, $matriz, [['SAN-001', '1'], ['JUG-001', '1']], ['metodo' => 'electronico'], null, 'Juan, para llevar'));
         $this->en(0, '09:52', fn () => $this->venta($admin, $matriz, [['CAF-001', '1']], ['metodo' => 'efectivo'], null, 'Mesa 2'));
+    }
+
+    // ── Taller mecánico: empresa de servicios (sin stock) ──────────────────────────────────────────────────
+
+    private function taller(Plan $plan): void
+    {
+        [, $admin] = $this->empresa('Taller Mecánico El Pistón', Rubro::Servicios, 'servicios', 'Rodrigo Vargas', $plan, 6);
+
+        $this->en(-6, '09:00', function () use ($admin): void {
+            foreach ([['Cambio de aceite (mano de obra)', '50.00'], ['Alineado y balanceado', '120.00'], ['Diagnóstico computarizado', '150.00']] as [$nombre, $precio]) {
+                app(GuardarServicio::class)->crear($admin, ['nombre' => $nombre, 'sku_auto' => true, 'precio_consumidor' => $precio]);
+            }
+        });
     }
 
     // ── Distribuidora nueva vinculada a Cyclone (catálogo central real de 15 productos) ────────────────────

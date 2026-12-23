@@ -150,7 +150,11 @@ test('POS: a model is one card that opens the selector, scanning a variant adds 
         ->call('elegirVariante', $this->mNegro->id)
         ->assertSet('lineas.1.id', $this->mNegro->id)
         ->assertSet('lineas.1.cantidad', '2')
-        ->assertSee('No hay más existencias de Polera Básica · M · Negro en esta sucursal.');
+        ->assertSee('No hay más existencias de Polera Básica · M · Negro en esta sucursal.')
+        // La tarjeta del modelo marca la suma (1 L + 2 M) y el selector, la cantidad de cada combinación.
+        ->assertSeeHtml('data-test="pos-agregado-modelo-'.$this->modelo->id.'"')
+        ->assertSee('Agregado: 3')
+        ->assertSeeInOrder(['selector-agregado', 'Agregado: 2', 'selector-agregado', 'Agregado: 1'], false);
 });
 
 test('purchases: the grid becomes one normal line per combination with the shared cost, editable per line', function () {

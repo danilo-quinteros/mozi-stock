@@ -95,6 +95,25 @@ test('un tema de una función que la empresa no tiene no existe para ella', func
     $this->get(route('ayuda.tema', 'despachos'))->assertOk();
 });
 
+test('el tema Servicios solo existe con la función Servicios y lleva a la pantalla', function () {
+    [$empresa, $admin] = empresaConAdministrador();
+    $this->actingAs($admin);
+
+    $this->get(route('ayuda.tema', 'servicios'))->assertNotFound();
+    $this->get(route('ayuda'))->assertOk()->assertDontSee(route('ayuda.tema', 'servicios'));
+
+    activarCapacidad($empresa->id, 'servicios');
+    $this->get(route('ayuda.tema', 'servicios'))->assertOk()
+        ->assertSee('Nuevo servicio')
+        ->assertSee('href="'.route('servicios.index').'"', false);
+    $this->get(route('ayuda'))->assertOk()->assertSee(route('ayuda.tema', 'servicios'));
+    expect(Manual::slugParaRuta($admin, 'servicios.crear'))->toBe('servicios');
+
+    // Sin sesión se ve, como todo el manual.
+    auth()->logout();
+    $this->get(route('ayuda.tema', 'servicios'))->assertOk()->assertDontSee('Abrir esta pantalla');
+});
+
 test('el tema de suscripción solo existe en el modo SaaS', function () {
     [, $admin] = empresaConAdministrador();
     $this->actingAs($admin);
@@ -216,10 +235,11 @@ test('la página Videos agrupa y ordena los videos, y la portada destaca los de 
     file_put_contents($publica.'/manual/videos/indice.json', json_encode([
         'vender' => ['titulo' => 'Video de vender', 'descripcion' => 'Cobra en el mostrador.', 'tema' => 'punto-de-venta', 'grupo' => 'inicio', 'orden' => 2, 'segundos' => 57],
         'credito' => ['titulo' => 'Video de crédito', 'descripcion' => 'Abonos.', 'tema' => 'ventas-a-credito', 'grupo' => 'despues', 'orden' => 3, 'segundos' => 70],
-        'cyclone' => ['titulo' => 'Video de Cyclone', 'descripcion' => 'Catálogo central.', 'tema' => null, 'grupo' => 'cyclone', 'orden' => 4, 'segundos' => 69],
+        'cyclone' => ['titulo' => 'Video de Cyclone', 'descripcion' => 'Catálogo central.', 'tema' => null, 'grupo' => 'cyclone', 'orden' => 5, 'segundos' => 69],
+        'servicios' => ['titulo' => 'Video de servicios', 'descripcion' => 'Sin stock.', 'tema' => 'servicios', 'grupo' => 'servicios', 'orden' => 4, 'segundos' => 70],
         'productos' => ['titulo' => 'Video de productos', 'descripcion' => 'Nombre, precio y stock.', 'tema' => 'carga-rapida', 'grupo' => 'inicio', 'orden' => 1, 'segundos' => 62],
     ]));
-    foreach (['vender', 'credito', 'cyclone', 'productos'] as $id) {
+    foreach (['vender', 'credito', 'cyclone', 'productos', 'servicios'] as $id) {
         file_put_contents($publica."/manual/videos/{$id}.mp4", 'mp4');
     }
     $original = public_path();
@@ -227,8 +247,11 @@ test('la página Videos agrupa y ordena los videos, y la portada destaca los de 
     Videos::olvidar();
 
     try {
-        expect(array_keys(Videos::todos()))->toBe(['productos', 'vender', 'credito', 'cyclone'])
-            ->and(array_keys(Videos::agrupados()))->toBe(['Empieza a vender hoy', 'Cuando ya vendes', 'Distribuidores de Cyclone'])
+        expect(array_keys(Videos::todos()))->toBe(['productos', 'vender', 'credito', 'servicios', 'cyclone'])
+            ->and(array_keys(Videos::agrupados()))->toBe(['Empieza a vender hoy', 'Cuando ya vendes', 'Empresas de servicios', 'Distribuidores de Cyclone'])
+            // El video de servicios es de un tema que esta empresa no tiene: no lo ve (el de Cyclone no tiene tema).
+            ->and(array_keys(Videos::visibles($admin)))->toBe(['productos', 'vender', 'credito', 'cyclone'])
+            ->and(array_keys(Videos::visibles(null)))->toBe(['productos', 'vender', 'credito', 'servicios', 'cyclone'])
             ->and(array_column(Manual::visibles($admin), 'slug')[0])->toBe('videos');
 
         $this->get(route('ayuda.tema', 'videos'))->assertOk()
@@ -239,7 +262,15 @@ test('la página Videos agrupa y ordena los videos, y la portada destaca los de 
             // Tarjetas pequeñas como en la portada, y un solo reproductor en un diálogo.
             ->assertSee('class="ayuda-video-mini" id="video-productos"', false)
             ->assertSee('data-test="ayuda-video-dialogo"', false)
-            ->assertDontSee('<video controls', false);
+            ->assertDontSee('<video controls', false)
+            ->assertDontSee('Video de servicios')
+            ->assertDontSee('Empresas de servicios');
+
+        // Con la función Servicios aparece en su grupo, con su tema.
+        activarCapacidad((int) $admin->empresa_id, 'servicios');
+        $this->get(route('ayuda.tema', 'videos'))->assertOk()
+            ->assertSeeInOrder(['Cuando ya vendes', 'Empresas de servicios', 'Video de servicios', 'Distribuidores de Cyclone'])
+            ->assertSee('href="'.route('ayuda.tema', 'servicios').'"', false);
 
         $this->get(route('ayuda'))->assertOk()
             ->assertSee('data-test="ayuda-videos-portada"', false)

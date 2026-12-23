@@ -108,11 +108,16 @@
                         @else
                             @php
                                 $celda = $boton['celda'];
+                                // El POS envía lo que ya está en la venta; Pedidos no lo marca.
+                                $agregado = $enVenta['productos'][$celda['id']] ?? null;
                             @endphp
-                            <button type="button" class="selector-variante-btn" wire:key="selector-variante-{{ $celda['id'] }}" wire:click="elegirVariante({{ $celda['id'] }})"
+                            <button type="button" @class(['selector-variante-btn', 'en-venta' => $agregado !== null]) wire:key="selector-variante-{{ $celda['id'] }}" wire:click="elegirVariante({{ $celda['id'] }})"
                                 @disabled(! $celda['disponible']) aria-label="{{ __('Agregar :producto', ['producto' => $celda['nombre']]) }}">
                                 <b>{{ $boton['nombre'] }}</b>
                                 <small>{{ $etiquetaStock($celda) }}</small>
+                                @if ($agregado !== null)
+                                    <small class="selector-agregado">{{ __('Agregado: :cantidad', ['cantidad' => Decimal::formatear($agregado)]) }}</small>
+                                @endif
                                 @if (Decimal::comparar($celda['precio_consumidor'], (string) $modelo->precio_consumidor) !== 0)
                                     <small class="selector-precio">Bs {{ Decimal::formatear($celda['precio_consumidor'], 2, 2) }}</small>
                                 @endif

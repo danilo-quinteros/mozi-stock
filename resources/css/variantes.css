@@ -116,6 +116,9 @@
 .selector-variante-btn:hover:not(:disabled) { border-color: var(--accent-border); background: var(--accent-soft); }
 .selector-variante-btn:disabled, .selector-variante-btn.is-vacia { opacity: .45; cursor: not-allowed; }
 .selector-variante-btn .selector-precio { color: var(--brand-bright); }
+/* POS: combinación que ya está en la venta activa, con su cantidad. */
+.selector-variante-btn.en-venta, .selector-variante-btn.en-venta:hover:not(:disabled) { border-color: var(--brand); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--brand); }
+.selector-variante-btn .selector-agregado { padding: 2px 7px; border-radius: 999px; background: var(--brand); color: #231409; font-weight: 830; }
 .selector-mensaje { min-height: 18px; margin: 0; }
 .selector-precio-base { margin-right: auto; align-self: center; color: var(--muted); font-size: 12px; }
 .selector-celda { min-width: 86px; vertical-align: top; }

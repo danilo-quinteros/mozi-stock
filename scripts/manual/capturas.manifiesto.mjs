@@ -2,7 +2,7 @@
 // que el componente <x-ayuda.captura id="…"> muestra según el tema del lector.
 //
 //   id       nombre del archivo (el mismo que usa la vista del tema)
-//   como     usuario demo: clave de ManualDemoSeeder::CORREOS (tienda, vendedor, fabrica, ropa, distribuidora, restaurante, nueva)
+//   como     usuario demo: clave de ManualDemoSeeder::CORREOS (tienda, vendedor, fabrica, ropa, distribuidora, restaurante, nueva, cyclone, servicios)
 //   url      ruta a abrir; {nombre} se reemplaza por los ids que devuelve mozistock:manual-demo
 //   pasos    acciones antes de capturar (ver ejecutar() en demo.mjs)
 //   recorte  selector: captura solo ese elemento en lugar de la ventana
@@ -40,6 +40,9 @@ export default [
     // Inventario
     { id: 'productos-lista', como: 'tienda', url: '/productos' },
     { id: 'producto-formulario', como: 'tienda', url: '/productos/nuevo' },
+    { id: 'servicios-lista', como: 'servicios', url: '/servicios' },
+    { id: 'servicio-formulario', como: 'servicios', url: '/servicios/nuevo',
+        pasos: [{ escribir: ['#nombre', 'Lavado de motor'] }, { escribir: ['#descripcion', 'Lavado a presión del motor con desengrasante.'] }, { escribir: ['#precio_consumidor', '60'] }] },
     { id: 'importar-productos', como: 'tienda', url: '/productos/importar',
         pasos: [{ archivo: ['#archivo', 'scripts/manual/ejemplo-productos.csv'] }, { esperar: 'text=¿Qué dato tiene cada columna?' }] },
     { id: 'tallas-colores', como: 'ropa', url: '/configuracion/tallas-y-colores' },

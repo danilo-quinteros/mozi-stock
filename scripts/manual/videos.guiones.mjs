@@ -17,11 +17,12 @@
 // preparar (opcional): [{ url, pasos }] que se hacen antes de grabar, sin que se vean (pasos de demo.mjs → ejecutar).
 // Cada video parte de la base de demostración recién creada.
 //
-// grupo: 'inicio' (Empieza a vender hoy), 'despues' (Cuando ya vendes) o 'cyclone' (Distribuidores de Cyclone);
+// grupo: 'inicio' (Empieza a vender hoy), 'despues' (Cuando ya vendes), 'servicios' (Empresas de servicios) o
+// 'cyclone' (Distribuidores de Cyclone);
 // el centro de ayuda los muestra en el orden de esta lista.
 //
 // Usuarios: los de ManualDemoSeeder (`nueva` es Ferretería El Tornillo; `cyclone` es Distribuidora Brillo Sur,
-// recién creada y vinculada al catálogo central de Cyclone).
+// recién creada y vinculada al catálogo central de Cyclone; `servicios` es Taller Mecánico El Pistón, con Servicios).
 
 const casilla = (fila, columna) => `[data-fila='${fila}'][data-col='${columna}']`;
 
@@ -470,6 +471,65 @@ export const VIDEOS = [
             {
                 texto: 'Listo. La cotización ya es una venta.',
                 pasos: [{ pausa: 800 }],
+            },
+        ],
+    },
+    {
+        id: 'vende-servicios',
+        titulo: 'Vende tus servicios',
+        descripcion: 'Crea un servicio con nombre y precio, sin stock, y cóbralo en el punto de venta.',
+        tema: 'servicios',
+        grupo: 'servicios',
+        como: 'servicios',
+        preparar: [cajaAbierta],
+        escenas: [
+            {
+                url: '/dashboard',
+                texto: 'Si tu negocio da servicios, en el menú Inventario entra a Servicios.',
+                pasos: [{ pausa: 1400 }, { menu: ['Inventario', 'Servicios'], despues: 600 }],
+            },
+            {
+                texto: 'Aquí están tus servicios. Para agregar uno, pulsa Nuevo servicio.',
+                pasos: [{ pausa: 1500 }, { click: '[data-test="nuevo-servicio"]', despues: 600 }],
+            },
+            {
+                zoom: '[data-test="servicio-datos"]',
+                texto: 'Escribe el nombre, por ejemplo, Lavado de motor. No pide stock ni código de barras.',
+                pasos: [{ pausa: 600 }, { teclear: ['#nombre', 'Lavado de motor'], despues: 1200 }],
+            },
+            {
+                texto: 'Escribe el precio y pulsa Guardar servicio.',
+                pasos: [
+                    { teclear: ['#precio_consumidor', '60'], despues: 900 },
+                    { click: '[data-test="guardar-servicio"]' },
+                    { esperar: 'tr:has-text("Lavado de motor")', despues: 800 },
+                ],
+            },
+            {
+                texto: 'Listo, ya está en tu lista. Para cobrarlo, entra a Pedidos y pulsa Venta rápida.',
+                pasos: [
+                    { mover: 'tr:has-text("Lavado de motor")', despues: 1200 },
+                    { menu: ['Ventas y finanzas', 'Pedidos'] },
+                    { click: 'main a.btn[href$="/pos"]', despues: 600 },
+                ],
+            },
+            {
+                zoom: '.pos-products',
+                texto: 'Toca el servicio. Donde un producto muestra su stock, aquí dice Servicio: nunca se agota.',
+                pasos: [{ pausa: 900 }, { click: '.pos-product:has-text("Lavado de motor")', despues: 1500 }],
+            },
+            {
+                texto: 'Cobra como siempre: escribe cuánto te dieron y pulsa Confirmar venta.',
+                pasos: [
+                    { desplazar: '.pos-grand' },
+                    { teclear: ['#recibido', '100'], despues: 900 },
+                    { click: '.pos-complete' },
+                    { esperar: '.pos-last' },
+                ],
+            },
+            {
+                texto: 'Listo. El dinero entra a tu caja, y no se descuenta nada del inventario.',
+                pasos: [{ pausa: 1500 }],
             },
         ],
     },

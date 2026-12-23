@@ -5,15 +5,14 @@
             $listaTurnos = fn ($turnos) => $turnos->map(fn ($t) => __(':caja · :sucursal · turno #:id', ['caja' => $t->caja->nombre, 'sucursal' => $t->sucursal->nombre, 'id' => $t->id]))->join(', ');
         @endphp
         @if ($caja)
-            {{-- Toda la píldora lleva a Caja y arqueo (sucursal y caja actuales): el nombre es el enlace y su área se
-                 estira sobre la píldora (.top-caja-enlace::after). «Cerrar caja», «Abrir caja» y «+N» quedan encima y
-                 hacen lo suyo sin navegar. --}}
-            @php($tituloEnlace = __(':caja · Ver en Caja y arqueo', ['caja' => $caja->nombre]))
+            {{-- Toda la píldora abre el popup del turno: el nombre es el botón y su área se estira sobre la píldora
+                 (.top-caja-enlace::after). «Cerrar caja», «Abrir caja» y «+N» quedan encima y hacen lo suyo. --}}
+            @php($tituloEnlace = __(':caja · Ver turno', ['caja' => $caja->nombre]))
             <div class="top-caja-container" style="display:flex;align-items:center;justify-content:center">
                 @if ($turno)
                     <div class="top-caja-pill" style="display:inline-flex;align-items:center;gap:8px;padding:4px 6px 4px 12px;background:var(--input);border:1px solid rgba(34,197,94,0.3);border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,0.06)">
                         <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#22c55e;box-shadow:0 0 8px rgba(34,197,94,0.6)"></span>
-                        <a class="top-caja-nombre top-caja-enlace" href="{{ $enlaceCaja }}" style="font-size:12px;font-weight:600" title="{{ $tituloEnlace }}" data-test="top-caja-enlace">{{ $caja->nombre }}</a>
+                        <button type="button" class="top-caja-nombre top-caja-enlace" wire:click="verTurno" style="font-size:12px;font-weight:600" title="{{ $tituloEnlace }}" data-test="top-caja-enlace">{{ $caja->nombre }}</button>
                         <span class="badge soft sm" style="font-size:11px;padding:2px 7px">#{{ $turno->id }} · {{ $hora($turno->fecha_apertura)->format('H:i') }}</span>
                         @include('livewire.caja.partials.otros-turnos-topbar')
                         <button type="button" class="btn soft sm" wire:click="abrirModalCierre" style="padding:3px 9px;font-size:11.5px;border-radius:999px">
@@ -23,7 +22,7 @@
                 @else
                     <div class="top-caja-pill" style="display:inline-flex;align-items:center;gap:8px;padding:4px 6px 4px 12px;background:var(--input);border:1px solid rgba(234,179,8,0.3);border-radius:999px">
                         <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#eab308"></span>
-                        <a class="subtle top-caja-nombre top-caja-enlace" href="{{ $enlaceCaja }}" style="font-size:12px;font-weight:600" title="{{ $tituloEnlace }}" data-test="top-caja-enlace">{{ $caja->nombre }}</a>
+                        <button type="button" class="subtle top-caja-nombre top-caja-enlace" wire:click="verTurno" style="font-size:12px;font-weight:600" title="{{ $tituloEnlace }}" data-test="top-caja-enlace">{{ $caja->nombre }}</button>
                         <span class="badge warning sm top-caja-estado" style="font-size:11px;padding:2px 7px">{{ __('Cerrada') }}</span>
                         @include('livewire.caja.partials.otros-turnos-topbar')
                         <button type="button" class="btn primary sm" wire:click="abrirModalApertura" style="padding:3px 10px;font-size:11.5px;border-radius:999px">
@@ -32,6 +31,26 @@
                     </div>
                 @endif
             </div>
+        @endif
+
+        {{-- Popup de la píldora: el turno de la caja, igual para todos los usuarios, con «Ir a la caja» (Mi caja) --}}
+        @if ($modalTurnoAbierto && $turnoDetalle)
+            @include('livewire.caja.partials.detalle-turno')
+        @elseif ($modalTurnoAbierto && $caja)
+            <x-modal :titulo="$caja->nombre" cerrar="cerrarDetalleTurno">
+                @if ($turno)
+                    <div class="notice"><x-icon name="lock" /><div><b>{{ __('Tu caja tiene un turno individual de otra persona') }}</b><p>{{ __(':nombre la abrió a las :hora. Podrás usarla cuando cierre su turno.', ['nombre' => $turno->usuarioApertura->name, 'hora' => $hora($turno->fecha_apertura)->format('H:i')]) }}</p></div></div>
+                @else
+                    <div class="notice"><x-icon name="lock" /><div><b>{{ __('La caja está cerrada') }}</b><p>{{ __('No hay un turno abierto. Ábrela para empezar a vender y cobrar.') }}</p></div></div>
+                @endif
+                <div class="modal-actions">
+                    <button type="button" class="btn ghost" wire:click="cerrarDetalleTurno">{{ __('Cerrar') }}</button>
+                    @unless ($turno)
+                        <button type="button" class="btn soft" wire:click="abrirModalApertura"><x-icon name="plus" size="sm" /> {{ __('Abrir caja') }}</button>
+                    @endunless
+                    <a class="btn primary" href="{{ $enlaceCaja }}" data-test="ir-a-la-caja"><x-icon name="arrow" size="sm" /> {{ __('Ir a la caja') }}</a>
+                </div>
+            </x-modal>
         @endif
 
         {{-- Apertura: la caja de la barra o la elegida en Caja y arqueo --}}

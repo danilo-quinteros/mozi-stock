@@ -2,7 +2,8 @@
 @use('App\Domain\Caja\Consultas\ReporteCaja')
 @php($hora = fn ($f) => $f?->copy()->timezone($zona))
 @php($corto = fn (string $v) => Decimal::formatear($v, 2, 2))
-{{-- Mi caja: el vendedor ve solo su caja asignada, su turno, lo que él cobró y sus turnos. --}}
+{{-- Mi caja: el vendedor ve solo su caja asignada, su turno, lo que él cobró y sus turnos. Quien supervisa llega con «Ir a
+     la caja» de la barra superior y ve lo mismo con la caja de la barra. --}}
 <div class="caja-reporte">
     <div class="page-head">
         <div>
@@ -35,7 +36,9 @@
                 <div class="caja-etiqueta">{{ __('Debe haber en el cajón') }}</div>
                 <div class="caja-monto-hero">{{ Decimal::bs($esperado) }}</div>
                 <div class="caja-formula">
-                    <div class="list-line"><span>{{ __('Fondo inicial') }}</span><b>{{ Decimal::bs((string) $turno->monto_apertura) }}</b></div>
+                    <div class="list-line"><span class="caja-fondo">{{ __('Fondo inicial') }}
+                        @if ($corrigeFondo)<button type="button" class="btn ghost sm" wire:click="modificarFondo({{ $turno->id }})"><x-icon name="edit" size="sm" /> {{ __('Modificar') }}</button>@endif
+                    </span><b>{{ Decimal::bs((string) $turno->monto_apertura) }}</b></div>
                     <div class="list-line"><span>{{ __('+ Cobros en efectivo') }}</span><b class="success-text">{{ Decimal::bs($totales['efectivo_ingreso']) }}</b></div>
                     <div class="list-line"><span>{{ __('− Salidas en efectivo') }}</span><b class="danger-text">{{ Decimal::bs($totales['efectivo_egreso']) }}</b></div>
                     <div class="list-line total"><b>{{ __('= Efectivo esperado') }}</b><strong class="callout-number">{{ Decimal::bs($esperado) }}</strong></div>

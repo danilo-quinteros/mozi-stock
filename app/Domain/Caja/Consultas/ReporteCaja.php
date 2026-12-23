@@ -2,8 +2,10 @@
 
 namespace App\Domain\Caja\Consultas;
 
+use App\Domain\Caja\Actions\CorregirFondoInicial;
 use App\Domain\Reportes\Periodo;
 use App\Enums\TipoCuenta;
+use App\Models\Auditoria;
 use App\Models\Caja;
 use App\Models\TurnoCaja;
 use App\Models\User;
@@ -500,6 +502,29 @@ final class ReporteCaja
         }
 
         return $filas;
+    }
+
+    /**
+     * Correcciones del fondo inicial de un turno, de la más antigua a la más reciente: quién, cuándo y los dos importes.
+     *
+     * @return list<array{antes: string, despues: string, usuario: string, fecha: Carbon}>
+     */
+    public static function cambiosDeFondo(TurnoCaja $turno): array
+    {
+        return array_values(Auditoria::query()->with('usuario:id,name')
+            ->where('entidad', class_basename(TurnoCaja::class))
+            ->where('entidad_id', $turno->id)
+            ->where('empresa_id', $turno->empresa_id)
+            ->where('accion', CorregirFondoInicial::ACCION)
+            ->orderBy('id')
+            ->get()
+            ->map(fn (Auditoria $registro): array => [
+                'antes' => (string) ($registro->antes['monto_apertura'] ?? '0'),
+                'despues' => (string) ($registro->despues['monto_apertura'] ?? '0'),
+                'usuario' => $registro->usuario->name ?? '—',
+                'fecha' => $registro->created_at,
+            ])
+            ->all());
     }
 
     /**

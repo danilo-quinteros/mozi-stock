@@ -816,6 +816,7 @@ class Pos extends Component
                 ->whereIn('id', Producto::query()->where('activo', true)->where('clase', Producto::CLASE_VENTA)->whereNotNull('categoria_id')->select('categoria_id'))
                 ->orderBy('nombre')->get(['id', 'nombre']),
             'filas' => $resumen['filas'],
+            'enVenta' => $this->enVenta($resumen['filas']),
             'calculo' => $resumen['calculo'],
             'pago' => $cobro,
             'saldo' => $saldo,
@@ -845,6 +846,32 @@ class Pos extends Component
                 ? app(CajaOperacion::class)->turnosAbiertosDe($actor)->reject(fn (TurnoCaja $t): bool => $t->caja_id === $cajaActual?->id)->values()
                 : collect(),
         ])->title(__('Punto de venta'));
+    }
+
+    /**
+     * Cantidad de cada producto en la venta activa, para marcarlo en el catálogo; en tallas y colores, también la suma
+     * de las combinaciones de cada modelo. Una cantidad a medio escribir marca el producto con 0.
+     *
+     * @param  list<array<string, mixed>>  $filas
+     * @return array{productos: array<int, string>, modelos: array<int, string>}
+     */
+    private function enVenta(array $filas): array
+    {
+        $productos = [];
+        $modelos = [];
+
+        foreach ($filas as $fila) {
+            /** @var Producto $producto */
+            $producto = $fila['producto'];
+            $cantidad = $fila['cantidad'] !== null && Decimal::comparar((string) $fila['cantidad'], '0') > 0 ? (string) $fila['cantidad'] : '0';
+            $productos[$producto->id] = Decimal::sumar($productos[$producto->id] ?? '0', $cantidad);
+
+            if ($producto->modelo_id !== null) {
+                $modelos[$producto->modelo_id] = Decimal::sumar($modelos[$producto->modelo_id] ?? '0', $cantidad);
+            }
+        }
+
+        return ['productos' => $productos, 'modelos' => $modelos];
     }
 
     /**

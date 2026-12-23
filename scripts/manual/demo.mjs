@@ -41,8 +41,14 @@ export function prepararDatos() {
 }
 
 /** Arranca `php -S` desde public/ con la base de demostración. Devuelve una función para detenerlo. */
+// PHP del servidor de grabación con OPcache: sin él cada pantalla recompila Laravel entero (~1 s por petición en
+// Windows) y en los videos la pantalla parece detenida tras cada clic. php -S atiende de a una petición, así que
+// cada milisegundo cuenta. Solo afecta a este servidor local, no al php.ini del equipo ni a producción.
+const PHP_RAPIDO = ['-d', 'zend_extension=opcache', '-d', 'opcache.enable_cli=1', '-d', 'opcache.memory_consumption=256',
+    '-d', 'opcache.max_accelerated_files=50000', '-d', 'realpath_cache_size=8M'];
+
 export async function iniciarServidor() {
-    const servidor = spawn('php', ['-S', `127.0.0.1:${PUERTO}`, '../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php'],
+    const servidor = spawn('php', [...PHP_RAPIDO, '-S', `127.0.0.1:${PUERTO}`, '../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php'],
         { cwd: join(APP, 'public'), env: entorno, stdio: 'ignore' });
     for (let i = 0; i < 60; i++) {
         try {

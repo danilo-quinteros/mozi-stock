@@ -1,13 +1,14 @@
 @use('App\Support\Ayuda\Videos')
 @php
-    // Lo que el reproductor necesita de cada video, para abrirlo en el diálogo sin recargar la página.
+    // Solo los videos de temas que el lector tiene (Videos::visibles). Lo que el reproductor necesita de cada uno,
+    // para abrirlo en el diálogo sin recargar la página.
     $lista = array_values(array_map(fn (array $video) => [
         'id' => $video['id'],
         'titulo' => $video['titulo'],
         'descripcion' => $video['descripcion'],
         'mp4' => $video['mp4'],
         'portada' => $video['portada'],
-    ], Videos::todos()));
+    ], Videos::visibles(auth()->user())));
 @endphp
 <p>Cada video dura alrededor de un minuto y muestra la pantalla real, con voz y subtítulos. Empieza por los tres primeros, en orden: con ellos ya puedes vender el mismo día.</p>
 
@@ -28,7 +29,7 @@
             history.replaceState(null, '', location.pathname);
         },
     }" x-init="location.hash.startsWith('#video-') && abrir(location.hash.slice(7))" @hashchange.window="location.hash.startsWith('#video-') && abrir(location.hash.slice(7))">
-    @foreach (Videos::agrupados() as $grupo => $videos)
+    @foreach (Videos::agrupados(auth()->user(), filtrar: true) as $grupo => $videos)
         <h2>{{ __($grupo) }}</h2>
         <div class="ayuda-videos-mini ayuda-videos-lista">
             @foreach ($videos as $video)

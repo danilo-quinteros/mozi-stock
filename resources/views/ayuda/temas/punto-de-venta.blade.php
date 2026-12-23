@@ -6,7 +6,7 @@
 <h2>Vender en el POS</h2>
 <x-ayuda.pasos>
     <x-ayuda.paso titulo="Revisa tu caja">Arriba ves la <b>Caja de venta</b> y si está <b>abierta</b> o <b>cerrada</b>. Si está cerrada, pulsa <x-ayuda.ui>Abrir turno</x-ayuda.ui> e indica el fondo inicial (puede ser Bs 0,00). Tu carrito no se pierde.</x-ayuda.paso>
-    <x-ayuda.paso titulo="Agrega productos">Tócalos en el catálogo, búscalos por nombre o escanea el código de barras. Si escaneas el mismo producto otra vez, se suma una unidad. Las categorías de arriba filtran el catálogo.</x-ayuda.paso>
+    <x-ayuda.paso titulo="Agrega productos">Tócalos en el catálogo, búscalos por nombre o escanea el código de barras. Si escaneas el mismo producto otra vez, se suma una unidad. Los que ya están en la venta quedan marcados en el catálogo con <b>Agregado</b> y su cantidad. Las categorías de arriba filtran el catálogo.</x-ayuda.paso>
     <x-ayuda.paso titulo="Ajusta cantidades y cliente">Con <x-ayuda.ui>+</x-ayuda.ui> y <x-ayuda.ui>−</x-ayuda.ui> cambias la cantidad. Busca al cliente por nombre o CI/NIT; si no lo eliges, la venta es a <b>Consumidor final</b>.</x-ayuda.paso>
     <x-ayuda.paso titulo="Cobra">Elige el método de pago. En efectivo escribe el <b>Efectivo recibido</b> y el POS calcula el <b>Cambio</b>. Para fiar, activa <x-ayuda.ui>Venta a crédito</x-ayuda.ui> e indica la cuota inicial.</x-ayuda.paso>
     <x-ayuda.paso titulo="Confirma">Pulsa <x-ayuda.ui>Confirmar venta</x-ayuda.ui> o <kbd>F4</kbd>. Se descuenta el stock y se registra solo lo cobrado. Puedes imprimir el ticket en rollo desde <b>Última venta</b>.</x-ayuda.paso>
