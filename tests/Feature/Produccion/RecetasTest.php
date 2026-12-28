@@ -253,6 +253,32 @@ test('P2: the form chooses the product, scans raw materials and saves; editing s
     expect(Receta::query()->where('vigente', true)->sole()->version)->toBe(2);
 });
 
+test('P2: removing the first raw material renumbers the rows and saves the others with their own quantities', function () {
+    guardarReceta($this->admin, $this->suavizante, '100', [$this->agua->id => '95', $this->fragancia->id => '2', $this->botella->id => '30']);
+
+    // La clave de cada fila lleva su posición: al cambiar, el navegador la crea de nuevo y no queda enlazada a la anterior.
+    Livewire::test(RecetaFormulario::class, ['producto' => $this->suavizante])
+        ->assertSeeHtml('wire:key="ingrediente-1-'.$this->fragancia->id.'"')
+        ->call('quitarLinea', $this->agua->id)
+        ->assertSeeHtml('wire:key="ingrediente-0-'.$this->fragancia->id.'"')
+        ->assertSeeHtml('wire:key="ingrediente-1-'.$this->botella->id.'"')
+        ->call('guardar')
+        ->assertHasNoErrors()
+        ->assertRedirect(route('produccion.recetas.ver', $this->suavizante));
+
+    expect(lineasDeReceta(Receta::query()->where('vigente', true)->sole()))->toBe([[$this->fragancia->id, '2.000'], [$this->botella->id, '30.000']]);
+});
+
+test('P2: the database refuses to delete a raw material used in any version of a recipe', function () {
+    guardarReceta($this->admin, $this->suavizante, '100', [$this->agua->id => '95', $this->fragancia->id => '2']);
+    guardarReceta($this->admin, $this->suavizante, '100', [$this->fragancia->id => '2'], ['version' => 1]);
+
+    // El agua ya no está en la versión vigente, pero sí en la versión 1.
+    expect(fn () => DB::table('productos')->where('id', $this->agua->id)->delete())->toThrow(QueryException::class)
+        ->and(fn () => DB::table('productos')->where('id', $this->fragancia->id)->delete())->toThrow(QueryException::class)
+        ->and(Producto::query()->whereKey([$this->agua->id, $this->fragancia->id])->count())->toBe(2);
+});
+
 test('P2: the detail shows the history with old versions read-only, and the list warns what is missing', function () {
     guardarReceta($this->admin, $this->suavizante, '100', [$this->agua->id => '95', $this->fragancia->id => '2']);
     guardarReceta($this->admin, $this->suavizante, '100', [$this->agua->id => '96'], ['version' => 1]);

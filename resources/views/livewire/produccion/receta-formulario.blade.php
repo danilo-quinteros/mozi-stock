@@ -81,7 +81,7 @@
                         <tbody>
                             @forelse ($filas as $fila)
                                 @php($materia = $fila['materia'])
-                                <tr wire:key="ingrediente-{{ $materia->id }}">
+                                <tr wire:key="ingrediente-{{ $fila['indice'] }}-{{ $materia->id }}">
                                     <td data-label="{{ __('Materia prima') }}"><div class="rapid-product"><span class="product-dot" aria-hidden="true"><x-icon name="box" size="sm" /></span><div><b>{{ $materia->nombre }}</b><small>{{ $materia->unidad->abreviatura }}</small></div></div>
                                         @error('lineas.'.$fila['indice'].'.producto_id')<small class="danger-text">{{ $message }}</small>@enderror</td>
                                     <td class="sku-cell" data-label="{{ __('Código') }}">{{ $materia->sku }}</td>

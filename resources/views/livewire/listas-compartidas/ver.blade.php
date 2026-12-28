@@ -56,7 +56,7 @@
                         <thead><tr><th>{{ __('Producto') }}</th><th>{{ __('Cantidad') }}</th><th>{{ __('Precio (Bs)') }}</th><th></th></tr></thead>
                         <tbody>
                             @foreach ($lineas as $indice => $linea)
-                                <tr wire:key="editar-{{ $linea['clave'] }}">
+                                <tr wire:key="editar-{{ $indice }}-{{ $linea['clave'] }}">
                                     <td>{{ $linea['nombre'] }}</td>
                                     <td>
                                         <input class="input" style="max-width:110px" type="text" inputmode="decimal" wire:model.blur="lineas.{{ $indice }}.cantidad" aria-label="{{ __('Cantidad') }}">
