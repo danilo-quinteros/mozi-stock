@@ -10,7 +10,7 @@
     <table>
         <thead><tr><th>Indicador</th><th>Qué significa</th></tr></thead>
         <tbody>
-            <tr><td><b>Cobros reales</b></td><td>Dinero recibido por fecha efectiva del pago: cuotas iniciales y abonos incluidos.</td></tr>
+            <tr><td><b>Cobros reales</b></td><td>Dinero recibido por fecha efectiva del pago: cuotas iniciales y abonos incluidos. No suma el dinero que vuelve al anular una compra, un egreso o un pago a un proveedor: eso solo se ve en caja.</td></tr>
             <tr><td><b>Valor vendido</b></td><td>Ventas confirmadas en el período. Es actividad comercial, no ingreso.</td></tr>
             <tr><td><b>Pendiente por cobrar</b></td><td>Saldo a hoy de créditos y cuentas manuales.</td></tr>
             <tr><td><b>Cotizaciones pendientes</b></td><td>Pedidos sin confirmar. Siempre excluidos de los ingresos.</td></tr>

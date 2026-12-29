@@ -10,7 +10,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * Egresos operativos con categoría, sucursal, medio, condición y saldo de su cuenta por pagar.
  * La pantalla Egresos y su CSV usan esta consulta. Las compras no figuran aquí: tienen su
- * propio historial. El total es el gasto registrado; lo pagado está en caja y reportes.
+ * propio historial. El total es el gasto registrado; lo pagado está en caja y reportes. Los anulados siguen en la
+ * lista, marcados, pero no suman en el total.
  */
 final class ListadoEgresos
 {
@@ -37,7 +38,7 @@ final class ListadoEgresos
                 ->when($numero !== '' && $numero !== null, fn (Builder $q) => $q->orWhere('e.numero', (int) $numero))))
             ->orderByDesc('e.fecha')
             ->orderByDesc('e.id')
-            ->select(['e.id', 'e.numero', 'e.fecha', 'e.descripcion', 'e.metodo', 'e.monto', 'e.condicion', 'e.pagado',
+            ->select(['e.id', 'e.numero', 'e.fecha', 'e.descripcion', 'e.metodo', 'e.monto', 'e.condicion', 'e.pagado', 'e.anulado_at',
                 'cp.saldo_pendiente as saldo', 'p.nombre as beneficiario',
                 'ce.nombre as categoria', 's.nombre as sucursal', 'u.name as usuario']);
     }
@@ -46,7 +47,7 @@ final class ListadoEgresos
     {
         [$inicio, $fin] = $periodo->limitesUtc();
 
-        return Decimal::redondear((string) DB::table('egresos')->where('empresa_id', $empresaId)
+        return Decimal::redondear((string) DB::table('egresos')->where('empresa_id', $empresaId)->whereNull('anulado_at')
             ->where('fecha', '>=', $inicio)->where('fecha', '<', $fin)->sum('monto'));
     }
 }

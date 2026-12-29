@@ -44,7 +44,7 @@
                     <thead><tr><th>{{ __('Fecha') }}</th><th>{{ __('Categoría') }}</th><th>{{ __('Descripción') }}</th><th>{{ __('Sucursal') }}</th><th>{{ __('Medio') }}</th><th>{{ __('Monto') }}</th><th>{{ __('Condición') }}</th><th>{{ __('Acción') }}</th></tr></thead>
                     <tbody>
                         @forelse ($egresos as $egreso)
-                            <tr wire:key="egreso-{{ $egreso->id }}">
+                            <tr wire:key="egreso-{{ $egreso->id }}" @if ($egreso->anulado_at !== null) style="opacity:.6" @endif>
                                 <td>{{ \Illuminate\Support\Carbon::parse($egreso->fecha, 'UTC')->timezone(config('mozistock.business_timezone'))->format('d/m/Y') }}</td>
                                 <td>{{ $egreso->categoria }}</td>
                                 <td>{{ $egreso->descripcion }}@if ($egreso->beneficiario)<small style="display:block;color:var(--faint);margin-top:4px">{{ $egreso->beneficiario }}</small>@endif</td>
@@ -52,7 +52,9 @@
                                 <td>{{ $egreso->metodo === null ? '—' : \App\Enums\MetodoPago::from($egreso->metodo)->etiqueta() }}</td>
                                 <td><b>{{ Decimal::bs((string) $egreso->monto) }}</b></td>
                                 <td>
-                                    @if ($egreso->condicion === 'pagado')
+                                    @if ($egreso->anulado_at !== null)
+                                        <span class="badge danger">{{ __('Anulado') }}</span>
+                                    @elseif ($egreso->condicion === 'pagado')
                                         <span class="badge success">{{ __('Pagado') }}</span>
                                     @else
                                         <span class="badge {{ Decimal::comparar((string) $egreso->saldo, '0', 2) > 0 ? 'warning' : 'success' }}">{{ $egreso->condicion === 'parcial' ? __('Parcial') : __('Pendiente') }}</span>
@@ -103,9 +105,17 @@
     </section>
 
     @if ($formEgreso)
-        <x-modal titulo="Nuevo egreso" descripcion="Se registra con la fecha y hora actuales: lo pagado sale de caja y un saldo pasa a Cuentas por pagar. No registres aquí compras de productos." cerrar="cerrar">
+        <x-modal :titulo="$equivocado ? __('Corregir :codigo', ['codigo' => $equivocado->codigo()]) : 'Nuevo egreso'"
+            :descripcion="$equivocado
+                ? __('Cambia lo que estaba mal y confirma. Se registra el egreso corregido, con número nuevo y la fecha de hoy, y :codigo queda anulado. Hasta que confirmes, no cambia nada.', ['codigo' => $equivocado->codigo()])
+                : 'Se registra con la fecha y hora actuales: lo pagado sale de caja y un saldo pasa a Cuentas por pagar. No registres aquí compras de productos.'" cerrar="cerrar">
             <form wire:submit="registrarEgreso">
                 <div class="fields">
+                    @if ($equivocado)
+                        <x-campo etiqueta="¿Qué estaba mal?" campo="motivo" style="grid-column:1/-1">
+                            <input id="motivo" class="input" type="text" maxlength="200" wire:model="motivo" placeholder="{{ __('Ej. El monto') }}" required>
+                        </x-campo>
+                    @endif
                     <x-campo etiqueta="Categoría" campo="categoria_id">
                         <select id="categoria_id" class="select" wire:model="categoria_id" required>
                             <option value="">{{ __('Selecciona una categoría') }}</option>
@@ -173,17 +183,39 @@
                         @endif
                         @include('livewire.partials.caja')
                     @endif
+                    @if ($equivocado && Decimal::comparar($equivocado->pagado, '0', 2) > 0)
+                        {{-- Lo pagado por el equivocado vuelve, aunque el corregido quede pendiente o sea electrónico. --}}
+                        @if (Decimal::comparar($equivocado->monto_efectivo, '0', 2) > 0 && ($condicion === 'pendiente' || $metodo === 'electronico'))
+                            @include('livewire.partials.caja', ['metodo' => 'efectivo'])
+                        @endif
+                        <div class="list-line" style="grid-column:1/-1" data-test="vuelve"><span class="subtle">{{ __('Vuelve lo pagado por :codigo', ['codigo' => $equivocado->codigo()]) }}</span><b>{{ Decimal::bs($equivocado->pagado) }}</b></div>
+                    @endif
                 </div>
                 <div class="modal-actions">
                     <button type="button" class="btn ghost" wire:click="cerrar">{{ __('Cancelar') }}</button>
-                    <button class="btn primary" type="submit" wire:loading.attr="disabled" wire:target="registrarEgreso"><x-icon name="check" /> {{ __('Registrar egreso') }}</button>
+                    <button class="btn primary" type="submit" wire:loading.attr="disabled" wire:target="registrarEgreso"><x-icon name="check" /> {{ $equivocado ? __('Corregir egreso') : __('Registrar egreso') }}</button>
                 </div>
             </form>
         </x-modal>
     @endif
 
     @if ($viendo)
-        <x-modal :titulo="'Egreso '.$viendo->codigo()" descripcion="Los egresos registrados no se modifican ni se eliminan." cerrar="cerrar">
+        <x-modal :titulo="'Egreso '.$viendo->codigo()" :descripcion="match (true) {
+                $viendo->estaAnulado() || $impedimento !== null => null,
+                $puedeCorregir => 'Un egreso registrado no se edita. Si algo quedó mal, usa Corregir. Si no debió existir, usa Anular.',
+                default => 'Un egreso registrado no se edita. Si algo quedó mal, pide a un administrador que lo corrija o lo anule.',
+            }" cerrar="cerrar">
+            @if ($viendo->estaAnulado())
+                <div class="notice" role="status" style="margin-bottom:12px" data-test="egreso-anulado"><x-icon name="info" /><div>
+                    <b>@if ($viendo->reemplazo){{ __('Egreso anulado: lo reemplaza') }} <button type="button" class="link" wire:click="ver({{ $viendo->reemplazo->id }})">{{ $viendo->reemplazo->codigo() }}</button>@else{{ __('Egreso anulado') }}@endif</b>
+                    <p>{{ $viendo->descripcionAnulacion() }}. {{ __('Ya no cuenta en los gastos ni en las deudas.') }}</p></div></div>
+            @endif
+            @if ($impedimento !== null)
+                <div class="notice" style="margin-bottom:12px" data-test="egreso-con-pagos"><x-icon name="info" /><div><b>{{ __('Para corregirlo o anularlo') }}</b><p>{{ $impedimento }}</p></div></div>
+            @endif
+            @if ($viendo->corrige)
+                <div class="list-line" data-test="egreso-corrige"><span class="subtle">{{ __('Corrige a') }}</span><b><button type="button" class="link" wire:click="ver({{ $viendo->corrige->id }})">{{ $viendo->corrige->codigo() }}</button></b></div>
+            @endif
             <div class="list-line"><span class="subtle">{{ __('Fecha') }}</span><b>{{ $viendo->fecha->timezone(config('mozistock.business_timezone'))->format('d/m/Y H:i') }}</b></div>
             <div class="list-line"><span class="subtle">{{ __('Categoría') }}</span><b>{{ $viendo->categoria->nombre }}</b></div>
             <div class="list-line"><span class="subtle">{{ __('Descripción') }}</span><b>{{ $viendo->descripcion }}</b></div>
@@ -194,9 +226,15 @@
             <div class="list-line"><span>{{ __('Monto') }}</span><b class="accent-text">{{ Decimal::bs($viendo->monto) }}</b></div>
             <div class="list-line"><span class="subtle">{{ __('Pagado al registrar') }}</span><b>{{ Decimal::bs($viendo->pagado) }}</b></div>
             @if ($viendo->cuentaPagar)
-                <div class="list-line"><span class="subtle">{{ __('Cuenta por pagar') }}</span><b><a class="link" href="{{ route('cuentas-pagar.ver', $viendo->cuentaPagar) }}">{{ $viendo->cuentaPagar->codigo() }} · {{ __('saldo :saldo', ['saldo' => Decimal::bs($viendo->cuentaPagar->saldo_pendiente)]) }}</a></b></div>
+                <div class="list-line"><span class="subtle">{{ __('Cuenta por pagar') }}</span><b><a class="link" href="{{ route('cuentas-pagar.ver', $viendo->cuentaPagar) }}">{{ $viendo->cuentaPagar->codigo() }} · {{ $viendo->cuentaPagar->estaAnulado() ? __('Anulada') : __('saldo :saldo', ['saldo' => Decimal::bs($viendo->cuentaPagar->saldo_pendiente)]) }}</a></b></div>
             @endif
-            <div class="modal-actions"><button type="button" class="btn ghost" wire:click="cerrar">{{ __('Cerrar') }}</button></div>
+            <div class="modal-actions">
+                <button type="button" class="btn ghost" wire:click="cerrar">{{ __('Cerrar') }}</button>
+                @if ($puedeCorregir && $impedimento === null)
+                    <button type="button" class="btn ghost" wire:click="anular" data-test="anular-egreso"><x-icon name="x" /> {{ __('Anular') }}</button>
+                    <button type="button" class="btn primary" wire:click="corregir" data-test="corregir-egreso"><x-icon name="edit" /> {{ __('Corregir') }}</button>
+                @endif
+            </div>
         </x-modal>
     @endif
 
@@ -220,6 +258,10 @@
                 </div>
             </form>
         </x-modal>
+    @endif
+
+    @if ($permiteCorregir)
+        <livewire:cuentas.anular :volver="route('egresos.index')" />
     @endif
 
     <x-aviso :mensaje="$aviso" :numero="$avisoNumero" />

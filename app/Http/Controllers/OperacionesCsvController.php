@@ -50,11 +50,12 @@ class OperacionesCsvController extends Controller
         $filas = ListadoEgresos::consulta((int) $actor->empresa_id, (string) $request->query('q', ''), $actor->acotarSucursal($this->sucursal($request)))
             ->lazy(500);
 
-        return Csv::descargar('egresos.csv', [__('Egreso'), __('Fecha'), __('Categoría'), __('Descripción'), __('Sucursal'), __('Medio'), __('Monto'), __('Registró')],
+        return Csv::descargar('egresos.csv', [__('Egreso'), __('Fecha'), __('Categoría'), __('Descripción'), __('Sucursal'), __('Medio'), __('Monto'), __('Registró'), __('Estado')],
             function () use ($filas): iterable {
                 foreach ($filas as $f) {
                     yield ['EGR-'.str_pad((string) $f->numero, 5, '0', STR_PAD_LEFT), $this->fecha($f->fecha), $f->categoria, $f->descripcion,
-                        $f->sucursal, MetodoPago::tryFrom((string) $f->metodo)?->etiqueta() ?? __('Sin pago al registrar'), Decimal::redondear((string) $f->monto), $f->usuario];
+                        $f->sucursal, MetodoPago::tryFrom((string) $f->metodo)?->etiqueta() ?? __('Sin pago al registrar'), Decimal::redondear((string) $f->monto), $f->usuario,
+                        $f->anulado_at === null ? __('Vigente') : __('Anulado')];
                 }
             });
     }

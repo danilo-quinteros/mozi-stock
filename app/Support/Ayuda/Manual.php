@@ -59,7 +59,7 @@ final class Manual
             self::tema('mi-caja', 'Ventas y finanzas', 'Mi caja y turnos', 'Abre tu caja, vende y cobra en tu turno y ciérralo contando el efectivo.', 'cash', [], 'caja turno abrir cerrar arqueo fondo inicial efectivo vendedor'),
             self::tema('cuentas-por-cobrar', 'Ventas y finanzas', 'Cuentas por cobrar', 'Lo que te deben: créditos, cuentas manuales y el cobro a un cliente repartido entre sus deudas.', 'wallet', ['creditos.index', 'creditos.cobrar', 'creditos.cuenta'], 'cuentas por cobrar deudas clientes cobro vencido cuenta manual'),
             self::tema('cuentas-por-pagar', 'Ventas y finanzas', 'Cuentas por pagar', 'Lo que debes a proveedores: compras y egresos con saldo y obligaciones manuales.', 'receipt', ['cuentas-pagar.index', 'cuentas-pagar.ver'], 'cuentas por pagar deuda proveedor obligacion pago'),
-            self::tema('egresos', 'Ventas y finanzas', 'Egresos', 'Registra gastos operativos como alquiler, sueldos y servicios, con su categoría.', 'expense', ['egresos.index'], 'egreso gasto alquiler sueldo servicios categoria'),
+            self::tema('egresos', 'Ventas y finanzas', 'Egresos', 'Registra gastos operativos como alquiler, sueldos y servicios, con su categoría.', 'expense', ['egresos.index'], 'egreso gasto alquiler sueldo servicios categoria corregir anular error monto equivocado'),
             self::tema('facturacion-siat', 'Ventas y finanzas', 'Facturación SIAT', 'Conecta tu empresa con Impuestos Nacionales y emite facturas al confirmar ventas.', 'receipt', ['facturacion'], 'factura siat impuestos sin nit token firma digital anular'),
 
             // Inventario

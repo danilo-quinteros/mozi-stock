@@ -57,7 +57,7 @@ final class GastosOperativos extends HerramientaNegocio
         $egresos = fn () => DB::table('egresos as eg')
             ->leftJoin('categorias_egreso as ce', 'ce.id', '=', 'eg.categoria_egreso_id')
             ->leftJoin('cuentas_pagar as cp', fn ($j) => $j->on('cp.egreso_id', '=', 'eg.id')->on('cp.empresa_id', '=', 'eg.empresa_id')->whereNull('cp.anulado_at'))
-            ->where('eg.empresa_id', $empresaId);
+            ->where('eg.empresa_id', $empresaId)->whereNull('eg.anulado_at');
         $actual = fn (Builder $q) => $q->where('eg.fecha', '>=', $inicio)->where('eg.fecha', '<', $fin);
 
         $totales = $actual($egresos())->first([

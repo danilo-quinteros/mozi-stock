@@ -88,7 +88,7 @@ final class ReporteCaja
             ->leftJoin('cuentas_cobrar as cca', 'cca.id', '=', 'dest.cuenta_id')
             ->leftJoin('compras as c', fn (JoinClause $join) => $join->on('c.id', '=', 'm.origen_id')->whereIn('m.origen_tipo', ['compra', 'anulacion_compra']))
             ->leftJoin('proveedores as pr', 'pr.id', '=', 'c.proveedor_id')
-            ->leftJoin('egresos as e', $origen('e', 'egreso'))
+            ->leftJoin('egresos as e', fn (JoinClause $join) => $join->on('e.id', '=', 'm.origen_id')->whereIn('m.origen_tipo', ['egreso', 'anulacion_egreso']))
             ->leftJoin('categorias_egreso as ce', 'ce.id', '=', 'e.categoria_egreso_id')
             ->leftJoin('devoluciones as d', $origen('d', 'devolucion'))
             ->leftJoin('ventas as vd', 'vd.id', '=', 'd.venta_id')
@@ -169,6 +169,7 @@ final class ReporteCaja
             'compra' => ['concepto' => __('Compra'), 'referencia' => $codigo('COM', $fila->compra_numero), 'detalle' => $fila->proveedor ?? __('Sin proveedor')],
             'anulacion_compra' => ['concepto' => __('Anulación de compra'), 'referencia' => $codigo('COM', $fila->compra_numero), 'detalle' => $fila->proveedor ?? __('Sin proveedor')],
             'egreso' => ['concepto' => __('Egreso'), 'referencia' => $codigo('EGR', $fila->egreso_numero), 'detalle' => $unir($fila->categoria, $fila->egreso_descripcion)],
+            'anulacion_egreso' => ['concepto' => __('Anulación de egreso'), 'referencia' => $codigo('EGR', $fila->egreso_numero), 'detalle' => $unir($fila->categoria, $fila->egreso_descripcion)],
             'devolucion' => ['concepto' => __('Reembolso'), 'referencia' => $codigo('DEV', $fila->devolucion_numero),
                 'detalle' => $unir(__('Venta :codigo', ['codigo' => $codigo('V', $fila->devolucion_venta_numero)]), $fila->devolucion_motivo)],
             'pago_cxp' => ['concepto' => __('Pago de cuenta por pagar'), 'referencia' => $codigo('CXP', $fila->cuenta_numero), 'detalle' => $unir($fila->acreedor, $fila->cuenta_concepto)],

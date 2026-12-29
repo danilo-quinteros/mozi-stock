@@ -33,6 +33,9 @@ use Illuminate\Validation\ValidationException;
  * propietario: solo administradores y siempre con la fecha y hora actuales (23/10/2026); el
  * efectivo sale de un turno abierto o, si el administrador lo indica, fuera de caja (30/10/2026).
  * Repetir la clave no repite el egreso.
+ *
+ * Con $corrige registra el que reemplaza a otro: solo CorregirEgreso lo usa así, dentro de su transacción y con el
+ * equivocado bloqueado; ahí mismo lo anula.
  */
 final class RegistrarEgreso
 {
@@ -48,7 +51,7 @@ final class RegistrarEgreso
     /**
      * @param  array{sucursal_id: int|null, categoria_id: int|null, descripcion: string, metodo: string|null, monto: string|null, proveedor_id?: int|null, condicion?: string|null, pagado?: string|null, efectivo?: string|null, electronico?: string|null, vencimiento?: string|null, externo?: bool, turno_id?: int|null, clave: string}  $datos
      */
-    public function ejecutar(User $actor, array $datos): Egreso
+    public function ejecutar(User $actor, array $datos, ?Egreso $corrige = null): Egreso
     {
         Gate::forUser($actor)->authorize('create', Egreso::class);
         $empresaId = (int) $actor->empresa_id;
@@ -80,7 +83,8 @@ final class RegistrarEgreso
             throw ValidationException::withMessages(['monto' => __('Ingresa un monto mayor que Bs 0,00 (hasta 2 decimales).')]);
         }
 
-        [$condicion, $pagado, $vencimiento] = RegistrarCompra::condicion($datos, $monto, ['pagado', 'pendiente', 'parcial']);
+        [$condicion, $pagado, $vencimiento] = RegistrarCompra::condicion($datos, $monto, ['pagado', 'pendiente', 'parcial'],
+            $corrige?->vencimiento?->format('Y-m-d'));
         // El scope de empresa descarta proveedores de otra empresa.
         $proveedor = empty($datos['proveedor_id']) ? null : Proveedor::query()->where('activo', true)->find($datos['proveedor_id']);
 
@@ -94,7 +98,7 @@ final class RegistrarEgreso
             : null;
 
         try {
-            return DB::transaction(function () use ($actor, $datos, $sucursal, $categoria, $proveedor, $descripcion, $monto, $condicion, $pagado, $vencimiento, $pago): Egreso {
+            return DB::transaction(function () use ($actor, $datos, $sucursal, $categoria, $proveedor, $descripcion, $monto, $condicion, $pagado, $vencimiento, $pago, $corrige): Egreso {
                 $caja = $pago === null ? ['caja_id' => null, 'turno_id' => null, 'externo' => false]
                     : $this->cajas->resolver($actor, $sucursal->id, $pago['efectivo'], (bool) ($datos['externo'] ?? false), 'externo', isset($datos['turno_id']) ? (int) $datos['turno_id'] : null);
 
@@ -118,6 +122,7 @@ final class RegistrarEgreso
                 $egreso->pago_externo = $caja['externo'];
                 $egreso->fecha = Carbon::now();
                 $egreso->clave_idempotencia = $datos['clave'];
+                $egreso->corrige_egreso_id = $corrige?->id;
                 $egreso->save();
 
                 if ($pago !== null) {
@@ -133,7 +138,7 @@ final class RegistrarEgreso
                     'proveedor_id' => $proveedor?->id, 'monto' => $monto, 'condicion' => $condicion, 'pagado' => $pagado,
                     'metodo' => $egreso->metodo, 'externo' => $caja['externo'], 'turno_caja_id' => $caja['turno_id'],
                     'cuenta_pagar' => $cuenta?->codigo(),
-                ]);
+                ] + ($corrige === null ? [] : ['corrige' => $corrige->codigo()]));
 
                 return $egreso;
             }, attempts: 3);

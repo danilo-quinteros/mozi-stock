@@ -675,7 +675,7 @@ final class CatalogoDatos
                 ->leftJoin('ventas as vp', 'vp.id', '=', 'pv.venta_id')
                 ->leftJoin('cobros as co', $origen('co', 'cobro', 'anulacion_cobro'))
                 ->leftJoin('compras as cm', $origen('cm', 'compra', 'anulacion_compra'))
-                ->leftJoin('egresos as eg', $origen('eg', 'egreso'))
+                ->leftJoin('egresos as eg', $origen('eg', 'egreso', 'anulacion_egreso'))
                 ->leftJoin('categorias_egreso as ce', 'ce.id', '=', 'eg.categoria_egreso_id')
                 ->leftJoin('devoluciones as dv', $origen('dv', 'devolucion'))
                 ->leftJoin('ventas as vd', 'vd.id', '=', 'dv.venta_id')
@@ -691,12 +691,12 @@ final class CatalogoDatos
                 $this->campo('concepto', __('Concepto'), 'string', "CASE m.origen_tipo
                     WHEN 'pago_venta' THEN CASE WHEN pv.tipo <> 'inicial' THEN 'abono' WHEN vp.cobrado_inicial >= vp.total THEN 'venta al contado' ELSE 'cuota inicial' END
                     WHEN 'cobro' THEN 'abono' WHEN 'anulacion_cobro' THEN 'anulación de cobro' WHEN 'compra' THEN 'compra' WHEN 'egreso' THEN 'gasto'
-                    WHEN 'devolucion' THEN 'reembolso' WHEN 'pago_cxp' THEN 'pago de cuenta por pagar' WHEN 'anulacion_pago_cxp' THEN 'anulación de pago' WHEN 'anulacion_compra' THEN 'anulación de compra' ELSE 'otro' END"),
+                    WHEN 'devolucion' THEN 'reembolso' WHEN 'pago_cxp' THEN 'pago de cuenta por pagar' WHEN 'anulacion_pago_cxp' THEN 'anulación de pago' WHEN 'anulacion_compra' THEN 'anulación de compra' WHEN 'anulacion_egreso' THEN 'anulación de gasto' ELSE 'otro' END"),
                 $this->campo('documento', __('Documento'), 'string', "CASE
                     WHEN m.origen_tipo = 'pago_venta' THEN {$this->codigo('V', 'vp.numero')}
                     WHEN m.origen_tipo IN ('cobro', 'anulacion_cobro') THEN {$this->codigo('COB', 'co.numero')}
                     WHEN m.origen_tipo IN ('compra', 'anulacion_compra') THEN {$this->codigo('COM', 'cm.numero')}
-                    WHEN m.origen_tipo = 'egreso' THEN {$this->codigo('EGR', 'eg.numero')}
+                    WHEN m.origen_tipo IN ('egreso', 'anulacion_egreso') THEN {$this->codigo('EGR', 'eg.numero')}
                     WHEN m.origen_tipo = 'devolucion' THEN {$this->codigo('DEV', 'dv.numero')}
                     WHEN m.origen_tipo IN ('pago_cxp', 'anulacion_pago_cxp') THEN {$this->codigo('CXP', 'cp.numero')} END"),
                 $this->campo('cliente', __('Cliente'), 'string', 'cl.nombre'),
@@ -724,7 +724,7 @@ final class CatalogoDatos
         $pagado = 'CASE WHEN cp.id IS NULL THEN eg.pagado ELSE eg.monto - cp.saldo_pendiente END';
         $saldo = 'COALESCE(cp.saldo_pendiente, 0)';
 
-        return new Fuente('egresos', 'Gastos operativos (alquiler, servicios, sueldos…); no incluye compras de mercadería. pagado y saldo son a hoy.',
+        return new Fuente('egresos', 'Gastos operativos (alquiler, servicios, sueldos…); no incluye compras de mercadería ni egresos anulados. pagado y saldo son a hoy.',
             true,
             fn () => DB::table('egresos as eg')
                 ->join('sucursales as s', 's.id', '=', 'eg.sucursal_id')
@@ -732,7 +732,7 @@ final class CatalogoDatos
                 ->leftJoin('categorias_egreso as ce', 'ce.id', '=', 'eg.categoria_egreso_id')
                 ->leftJoin('proveedores as pr', 'pr.id', '=', 'eg.proveedor_id')
                 ->leftJoin('cuentas_pagar as cp', fn (JoinClause $j) => $j->on('cp.egreso_id', '=', 'eg.id')->on('cp.empresa_id', '=', 'eg.empresa_id')->whereNull('cp.anulado_at'))
-                ->where('eg.empresa_id', $this->empresaId),
+                ->where('eg.empresa_id', $this->empresaId)->whereNull('eg.anulado_at'),
             [
                 $this->campo('egreso', __('Egreso'), 'string', $this->codigo('EGR', 'eg.numero'), orden: 'eg.numero'),
                 ...$this->fechas('eg.fecha'),

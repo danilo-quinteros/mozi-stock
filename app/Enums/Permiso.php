@@ -30,6 +30,7 @@ enum Permiso: string
 
     // Finanzas
     case EgresosGestionar = 'egresos.gestionar';
+    case EgresosCorregir = 'egresos.corregir';
     case CuentasPagarGestionar = 'cuentas_pagar.gestionar';
 
     // Inventario
@@ -68,6 +69,7 @@ enum Permiso: string
             self::CajaOperar => __('Usar su caja'),
             self::CajaSupervisar => __('Supervisar cajas'),
             self::EgresosGestionar => __('Egresos'),
+            self::EgresosCorregir => __('Corregir y anular egresos'),
             self::CuentasPagarGestionar => __('Cuentas por pagar'),
             self::ProductosGestionar => __('Gestionar productos'),
             self::ComprasGestionar => __('Compras'),
@@ -102,6 +104,7 @@ enum Permiso: string
             self::CajaOperar => __('Abrir y cerrar turno en su caja asignada; pantalla Mi caja.'),
             self::CajaSupervisar => __('Caja y arqueo, elegir cualquier caja, cerrar turnos ajenos, modificar el fondo inicial de un turno abierto y registrar efectivo fuera de caja.'),
             self::EgresosGestionar => __('Ver y registrar egresos y sus categorías.'),
+            self::EgresosCorregir => __('Corregir o anular un egreso registrado: devuelve su pago y anula su deuda.'),
             self::CuentasPagarGestionar => __('Ver, crear, pagar y anular cuentas por pagar.'),
             self::ProductosGestionar => __('Crear y editar productos, precios, categorías, unidades, modelos, tallas y colores.'),
             self::ComprasGestionar => __('Ver y registrar compras con proveedores existentes.'),
@@ -127,7 +130,7 @@ enum Permiso: string
             self::DespachosAutorizar, self::EntregasCorregir => __('Pedidos y ventas'),
             self::CreditosVer, self::CreditosCobrar, self::CreditosCrear, self::CobrosAnular => __('Créditos y cobros'),
             self::CajaOperar, self::CajaSupervisar => __('Caja'),
-            self::EgresosGestionar, self::CuentasPagarGestionar => __('Finanzas'),
+            self::EgresosGestionar, self::EgresosCorregir, self::CuentasPagarGestionar => __('Finanzas'),
             self::ProductosGestionar, self::ComprasGestionar, self::ComprasCorregir, self::ProveedoresGestionar, self::InventarioHistorial,
             self::InventarioAjustar, self::InventarioTraspasar, self::InventarioVencimientos, self::ProduccionGestionar => __('Inventario'),
             self::ClientesGestionar, self::ClientesDesactivar => __('Clientes'),
@@ -148,6 +151,7 @@ enum Permiso: string
             self::CreditosCobrar, self::CreditosCrear, self::CobrosAnular => [self::CreditosVer],
             self::InventarioAjustar, self::InventarioTraspasar => [self::InventarioHistorial],
             self::ComprasCorregir => [self::ComprasGestionar],
+            self::EgresosCorregir => [self::EgresosGestionar],
             self::ClientesDesactivar => [self::ClientesGestionar],
             default => [],
         };
@@ -265,8 +269,8 @@ enum Permiso: string
 
     /**
      * Rol por defecto «Encargado de sucursal» (§ 5): todo dentro de su sucursal, sin productos, precios,
-     * proveedores, cuentas por pagar, cuentas por cobrar manuales ni producción. «Vender sin stock» y «Corregir y anular
-     * compras» tampoco: la empresa decide a quién se los da.
+     * proveedores, cuentas por pagar, cuentas por cobrar manuales ni producción. «Vender sin stock» y «Corregir y anular»
+     * (compras o egresos) tampoco: la empresa decide a quién se los da.
      *
      * @return list<self>
      */

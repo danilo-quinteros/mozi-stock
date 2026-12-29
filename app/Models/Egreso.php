@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Anulable;
 use App\Models\Concerns\BelongsToEmpresa;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -12,7 +13,10 @@ use LogicException;
 /**
  * Gasto operativo (sueldos, alquiler, servicios...) reconocido por su monto total. Lo pagado
  * al registrarlo sale de caja una sola vez; si queda saldo (parcial o pendiente), la deuda vive
- * en CuentaPagar. Las compras de stock nunca se registran como egreso. Inmutable.
+ * en CuentaPagar. Las compras de stock nunca se registran como egreso.
+ *
+ * Inmutable: quien tiene egresos.corregir puede anularlo, una sola vez (AnularEgreso), o corregirlo, que es anularlo y
+ * registrar el que lo reemplaza (CorregirEgreso). Los anulados no suman en listados ni reportes de gastos.
  *
  * @property int $id
  * @property int $empresa_id
@@ -34,16 +38,23 @@ use LogicException;
  * @property bool $pago_externo
  * @property Carbon $fecha
  * @property string $clave_idempotencia
+ * @property Carbon|null $anulado_at
+ * @property int|null $anulado_por
+ * @property string|null $motivo_anulacion
+ * @property int|null $corrige_egreso_id el egreso anulado que este reemplaza
  * @property Carbon $created_at
  * @property-read Sucursal $sucursal
  * @property-read CategoriaEgreso $categoria
  * @property-read User $usuario
  * @property-read Proveedor|null $proveedor
  * @property-read CuentaPagar|null $cuentaPagar
+ * @property-read User|null $anuladoPor
+ * @property-read Egreso|null $corrige
+ * @property-read Egreso|null $reemplazo
  */
 class Egreso extends Model
 {
-    use BelongsToEmpresa;
+    use Anulable, BelongsToEmpresa;
 
     public const UPDATED_AT = null;
 
@@ -59,12 +70,17 @@ class Egreso extends Model
             'vencimiento' => 'date',
             'pago_externo' => 'boolean',
             'fecha' => 'datetime',
+            'anulado_at' => 'datetime',
         ];
     }
 
     protected static function booted(): void
     {
-        static::updating(fn () => throw new LogicException('Un egreso registrado no se modifica.'));
+        static::updating(function (Egreso $egreso): void {
+            if (! $egreso->soloSeAnula()) {
+                throw new LogicException('Un egreso registrado no se modifica: solo se anula, una vez.');
+            }
+        });
         static::deleting(fn () => throw new LogicException('Un egreso registrado no se elimina.'));
     }
 
@@ -113,5 +129,25 @@ class Egreso extends Model
     public function cuentaPagar(): HasOne
     {
         return $this->hasOne(CuentaPagar::class);
+    }
+
+    /**
+     * El egreso equivocado que este reemplazó.
+     *
+     * @return BelongsTo<Egreso, $this>
+     */
+    public function corrige(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'corrige_egreso_id');
+    }
+
+    /**
+     * El egreso corregido que reemplazó a este.
+     *
+     * @return HasOne<Egreso, $this>
+     */
+    public function reemplazo(): HasOne
+    {
+        return $this->hasOne(self::class, 'corrige_egreso_id');
     }
 }

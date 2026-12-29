@@ -166,12 +166,13 @@ final class ProyeccionFlujoCaja extends HerramientaNegocio
         $fila = DB::table('movimientos_caja as m')
             ->leftJoin('pagos_venta as pv', fn ($j) => $j->on('pv.id', '=', 'm.origen_id')->where('m.origen_tipo', '=', 'pago_venta'))
             ->leftJoin('compras as co', fn ($j) => $j->on('co.id', '=', 'm.origen_id')->where('m.origen_tipo', '=', 'compra'))
+            ->leftJoin('egresos as eg', fn ($j) => $j->on('eg.id', '=', 'm.origen_id')->where('m.origen_tipo', '=', 'egreso'))
             ->where('m.empresa_id', $contexto->empresaId)
             ->where('m.fecha_operacion', '>=', $fin->subDays(self::DIAS_TENDENCIA)->utc())
             ->where('m.fecha_operacion', '<', $fin->utc())
             ->first([
                 DB::raw("COALESCE(SUM(CASE WHEN m.sentido = 'ingreso' AND pv.tipo = 'inicial' THEN m.monto ELSE 0 END), 0) AS entradas"),
-                DB::raw("COALESCE(SUM(CASE WHEN m.sentido = 'egreso' AND m.origen_tipo IN ('compra', 'egreso', 'devolucion') AND co.anulado_at IS NULL THEN m.monto ELSE 0 END), 0) AS salidas"),
+                DB::raw("COALESCE(SUM(CASE WHEN m.sentido = 'egreso' AND m.origen_tipo IN ('compra', 'egreso', 'devolucion') AND co.anulado_at IS NULL AND eg.anulado_at IS NULL THEN m.monto ELSE 0 END), 0) AS salidas"),
                 DB::raw('COUNT(*) AS movimientos'),
             ]);
 
