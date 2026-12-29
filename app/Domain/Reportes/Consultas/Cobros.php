@@ -16,19 +16,31 @@ use Illuminate\Support\Facades\DB;
 final class Cobros
 {
     /**
-     * Totales del período: ingresos y egresos por medio, y neto.
+     * Entradas de dinero que no son cobros a clientes: lo que devuelve anular o corregir una compra (29/12/2026). Entran
+     * a caja y a su neto, pero no a «Cobrado hoy», «Cobros reales» ni a la serie de cobros.
+     */
+    public const NO_COBROS = ['anulacion_compra'];
+
+    /**
+     * Totales del período: ingresos y egresos por medio, y neto. `cobrado` es la parte de los ingresos que son cobros
+     * (sin NO_COBROS).
      *
-     * @return array{efectivo: string, electronico: string, total: string, egresos_efectivo: string, egresos_electronico: string, egresos: string, neto_efectivo: string, neto_electronico: string, neto: string}
+     * @return array{cobrado: array{efectivo: string, electronico: string, total: string}, efectivo: string, electronico: string, total: string, egresos_efectivo: string, egresos_electronico: string, egresos: string, neto_efectivo: string, neto_electronico: string, neto: string}
      */
     public static function resumen(int $empresaId, Periodo $periodo, ?int $sucursalId = null, string $metodo = '', ?int $cajaId = null): array
     {
+        $noCobros = implode(', ', array_fill(0, count(self::NO_COBROS), '?'));
         $fila = self::base($empresaId, $periodo, $sucursalId, $metodo, cajaId: $cajaId)
+            ->selectRaw("COALESCE(SUM(CASE WHEN sentido = 'ingreso' AND metodo = 'efectivo' AND origen_tipo NOT IN ({$noCobros}) THEN monto END), 0) AS cobrado_efectivo", self::NO_COBROS)
+            ->selectRaw("COALESCE(SUM(CASE WHEN sentido = 'ingreso' AND metodo = 'electronico' AND origen_tipo NOT IN ({$noCobros}) THEN monto END), 0) AS cobrado_electronico", self::NO_COBROS)
             ->selectRaw("COALESCE(SUM(CASE WHEN sentido = 'ingreso' AND metodo = 'efectivo' THEN monto END), 0) AS efectivo")
             ->selectRaw("COALESCE(SUM(CASE WHEN sentido = 'ingreso' AND metodo = 'electronico' THEN monto END), 0) AS electronico")
             ->selectRaw("COALESCE(SUM(CASE WHEN sentido = 'egreso' AND metodo = 'efectivo' THEN monto END), 0) AS egresos_efectivo")
             ->selectRaw("COALESCE(SUM(CASE WHEN sentido = 'egreso' AND metodo = 'electronico' THEN monto END), 0) AS egresos_electronico")
             ->first();
 
+        $cobradoEfectivo = Decimal::redondear((string) ($fila->cobrado_efectivo ?? '0'));
+        $cobradoElectronico = Decimal::redondear((string) ($fila->cobrado_electronico ?? '0'));
         $efectivo = Decimal::redondear((string) ($fila->efectivo ?? '0'));
         $electronico = Decimal::redondear((string) ($fila->electronico ?? '0'));
         $egresosEfectivo = Decimal::redondear((string) ($fila->egresos_efectivo ?? '0'));
@@ -37,6 +49,7 @@ final class Cobros
         $egresos = Decimal::sumar($egresosEfectivo, $egresosElectronico, Decimal::ESCALA_DINERO);
 
         return [
+            'cobrado' => ['efectivo' => $cobradoEfectivo, 'electronico' => $cobradoElectronico, 'total' => Decimal::sumar($cobradoEfectivo, $cobradoElectronico, Decimal::ESCALA_DINERO)],
             'efectivo' => $efectivo,
             'electronico' => $electronico,
             'total' => $total,
@@ -50,7 +63,7 @@ final class Cobros
     }
 
     /**
-     * Ingresos por día de negocio: ['2026-10-20' => '50.00', ...] (solo días con cobros).
+     * Cobros por día de negocio: ['2026-10-20' => '50.00', ...] (solo días con cobros).
      *
      * @return array<string, string>
      */
@@ -58,6 +71,7 @@ final class Cobros
     {
         return self::base($empresaId, $periodo, $sucursalId)
             ->where('sentido', 'ingreso')
+            ->whereNotIn('origen_tipo', self::NO_COBROS)
             ->selectRaw("DATE(CONVERT_TZ(fecha_operacion, '+00:00', ?)) AS dia", [$periodo->desfase()])
             ->selectRaw('SUM(monto) AS total')
             ->groupBy('dia')
@@ -67,7 +81,7 @@ final class Cobros
     }
 
     /**
-     * Arqueo por sucursal: ingresos por medio, salidas (compras, egresos y reembolsos) y neto
+     * Arqueo por sucursal: ingresos por medio, cobrado (ingresos sin NO_COBROS), salidas (compras, egresos y reembolsos) y neto
      * de cada sucursal activa en el período.
      *
      * @return list<\stdClass>
@@ -75,6 +89,7 @@ final class Cobros
     public static function porSucursal(int $empresaId, Periodo $periodo): array
     {
         [$inicio, $fin] = $periodo->limitesUtc();
+        $noCobros = "'".implode("', '", self::NO_COBROS)."'";
 
         return array_values(DB::table('sucursales as s')
             ->leftJoin('movimientos_caja as m', function ($join) use ($inicio, $fin): void {
@@ -91,6 +106,7 @@ final class Cobros
                 DB::raw("COALESCE(SUM(CASE WHEN m.sentido = 'ingreso' AND m.metodo = 'efectivo' THEN m.monto END), 0) AS efectivo"),
                 DB::raw("COALESCE(SUM(CASE WHEN m.sentido = 'ingreso' AND m.metodo = 'electronico' THEN m.monto END), 0) AS electronico"),
                 DB::raw("COALESCE(SUM(CASE WHEN m.sentido = 'ingreso' THEN m.monto END), 0) AS total"),
+                DB::raw("COALESCE(SUM(CASE WHEN m.sentido = 'ingreso' AND m.origen_tipo NOT IN ({$noCobros}) THEN m.monto END), 0) AS cobrado"),
                 DB::raw("COALESCE(SUM(CASE WHEN m.sentido = 'egreso' THEN m.monto END), 0) AS salidas"),
                 DB::raw("COALESCE(SUM(CASE WHEN m.sentido = 'ingreso' THEN m.monto ELSE -m.monto END), 0) AS neto"),
             ])
@@ -103,11 +119,13 @@ final class Cobros
      * Una fila por cobro con sus importes tomados del libro de caja: la cuota inicial y los abonos
      * antiguos (origen pago_venta), los cobros posteriores (origen cobro, aplicados a una o varias
      * ventas o cuentas manuales; un cobro anulado sigue en su día, marcado) y el dinero que vuelve
-     * al anular un pago de cuenta por pagar (origen anulacion_pago_cxp, en la fecha de la anulación).
-     * Cada entrada de dinero aparece una sola vez. La pantalla y el CSV usan esta consulta;
+     * al anular un pago de cuenta por pagar (origen anulacion_pago_cxp) o una compra (origen anulacion_compra), en la
+     * fecha de la anulación.
+     * Cada entrada de dinero aparece una sola vez. Con $soloCobros quedan fuera las de NO_COBROS (reporte Cobros); la
+     * caja las muestra. La pantalla y el CSV usan esta consulta;
      * referencia() y concepto() describen cada fila.
      */
-    public static function detalle(int $empresaId, Periodo $periodo, ?int $sucursalId = null, string $metodo = '', string $buscar = '', ?int $cajaId = null): Builder
+    public static function detalle(int $empresaId, Periodo $periodo, ?int $sucursalId = null, string $metodo = '', string $buscar = '', ?int $cajaId = null, bool $soloCobros = false): Builder
     {
         $termino = trim($buscar);
         $patron = '%'.addcslashes($termino, '\\%_').'%';
@@ -138,7 +156,7 @@ final class Cobros
                 DB::raw("'pago_venta' AS origen"), 'p.id', 'p.fecha_cobro', 'p.tipo', 'p.metodo', 'p.nota', 'v.id as venta_id', 'v.numero as venta_numero',
                 DB::raw('NULL AS cobro_numero'), DB::raw('1 AS ventas'), DB::raw('NULL AS cuenta_id'), DB::raw('NULL AS cuenta_numero'),
                 'c.nombre as cliente', 's.nombre as sucursal', 'u.name as recibido_por', 'vend.name as vendedor',
-                DB::raw('0 AS anulado'), DB::raw('NULL AS cxp_numero'), DB::raw('MAX(cj.nombre) AS caja'), ...$sumas,
+                DB::raw('0 AS anulado'), DB::raw('NULL AS cxp_numero'), DB::raw('NULL AS compra_numero'), DB::raw('MAX(cj.nombre) AS caja'), ...$sumas,
             ]);
 
         // Venta o cuenta cubierta por cada cobro: si cubre varias se informa la primera y cuántas son.
@@ -171,7 +189,7 @@ final class Cobros
                 DB::raw("'cobro' AS origen"), 'co.id', 'co.fecha_cobro', DB::raw("'abono' AS tipo"), 'co.metodo', 'co.nota', 'v.id as venta_id', 'v.numero as venta_numero',
                 'co.numero as cobro_numero', 'd.documentos as ventas', 'd.cuenta_id', 'cc.numero as cuenta_numero',
                 'c.nombre as cliente', 's.nombre as sucursal', 'u.name as recibido_por', 'vend.name as vendedor',
-                DB::raw('co.anulado_at IS NOT NULL AS anulado'), DB::raw('NULL AS cxp_numero'), DB::raw('MAX(cj.nombre) AS caja'), ...$sumas,
+                DB::raw('co.anulado_at IS NOT NULL AS anulado'), DB::raw('NULL AS cxp_numero'), DB::raw('NULL AS compra_numero'), DB::raw('MAX(cj.nombre) AS caja'), ...$sumas,
             ]);
 
         $devueltos = self::base($empresaId, $periodo, $sucursalId, $metodo, 'm', $cajaId)
@@ -192,10 +210,31 @@ final class Cobros
                 DB::raw("'anulacion_pago_cxp' AS origen"), 'pc.id', 'm.fecha_operacion as fecha_cobro', DB::raw("'anulacion' AS tipo"), 'pc.metodo',
                 'pc.motivo_anulacion as nota', DB::raw('NULL AS venta_id'), DB::raw('NULL AS venta_numero'), DB::raw('NULL AS cobro_numero'), DB::raw('0 AS ventas'),
                 DB::raw('NULL AS cuenta_id'), DB::raw('NULL AS cuenta_numero'), 'pr.nombre as cliente', 's.nombre as sucursal', 'u.name as recibido_por',
-                DB::raw('NULL AS vendedor'), DB::raw('0 AS anulado'), 'cp.numero as cxp_numero', DB::raw('MAX(cj.nombre) AS caja'), ...$sumas,
+                DB::raw('NULL AS vendedor'), DB::raw('0 AS anulado'), 'cp.numero as cxp_numero', DB::raw('NULL AS compra_numero'), DB::raw('MAX(cj.nombre) AS caja'), ...$sumas,
             ]);
 
-        return DB::query()->fromSub($iniciales->unionAll($posteriores)->unionAll($devueltos), 'cobros_detalle')
+        $compras = self::base($empresaId, $periodo, $sucursalId, $metodo, 'm', $cajaId)
+            ->where('m.sentido', 'ingreso')
+            ->where('m.origen_tipo', 'anulacion_compra')
+            ->join('compras as com', 'com.id', '=', 'm.origen_id')
+            ->leftJoin('proveedores as pr', 'pr.id', '=', 'com.proveedor_id')
+            ->join('sucursales as s', 's.id', '=', 'm.sucursal_id')
+            ->leftJoin('cajas as cj', 'cj.id', '=', 'm.caja_id')
+            ->join('users as u', 'u.id', '=', 'm.usuario_id')
+            ->when($termino !== '', fn (Builder $q) => $q->where(fn (Builder $q) => $q
+                ->where('pr.nombre', 'like', $patron)
+                ->orWhere('u.name', 'like', $patron)
+                ->when($numero !== '' && $numero !== null, fn (Builder $q) => $q->orWhere('com.numero', (int) $numero))))
+            ->groupBy('com.id', 'm.fecha_operacion', 'com.metodo', 'com.motivo_anulacion', 'com.numero', 'pr.nombre', 's.nombre', 'u.name')
+            ->select([
+                DB::raw("'anulacion_compra' AS origen"), 'com.id', 'm.fecha_operacion as fecha_cobro', DB::raw("'anulacion' AS tipo"), 'com.metodo',
+                'com.motivo_anulacion as nota', DB::raw('NULL AS venta_id'), DB::raw('NULL AS venta_numero'), DB::raw('NULL AS cobro_numero'), DB::raw('0 AS ventas'),
+                DB::raw('NULL AS cuenta_id'), DB::raw('NULL AS cuenta_numero'), 'pr.nombre as cliente', 's.nombre as sucursal', 'u.name as recibido_por',
+                DB::raw('NULL AS vendedor'), DB::raw('0 AS anulado'), DB::raw('NULL AS cxp_numero'), 'com.numero as compra_numero', DB::raw('MAX(cj.nombre) AS caja'), ...$sumas,
+            ]);
+
+        return DB::query()->fromSub($iniciales->unionAll($posteriores)->unionAll($devueltos)
+            ->when(! $soloCobros, fn (Builder $q) => $q->unionAll($compras)), 'cobros_detalle')
             ->orderByDesc('fecha_cobro')
             ->orderByDesc('id');
     }
@@ -210,6 +249,7 @@ final class Cobros
 
         return match (true) {
             $fila->origen === 'anulacion_pago_cxp' => $codigo('CXP', $fila->cxp_numero),
+            $fila->origen === 'anulacion_compra' => $codigo('COM', $fila->compra_numero),
             (int) $fila->ventas > 1 => $codigo('COB', $fila->cobro_numero).' · '.__(':n documentos', ['n' => (int) $fila->ventas]),
             $fila->venta_numero !== null => $codigo('V', $fila->venta_numero),
             $fila->cuenta_numero !== null => $codigo('CXC', $fila->cuenta_numero),
@@ -221,6 +261,7 @@ final class Cobros
     {
         return match (true) {
             $fila->origen === 'anulacion_pago_cxp' => __('Devolución de pago anulado'),
+            $fila->origen === 'anulacion_compra' => __('Devolución de compra anulada'),
             $fila->tipo === 'inicial' => __('Cuota inicial'),
             (bool) $fila->anulado => __('Abono (anulado)'),
             default => __('Abono'),

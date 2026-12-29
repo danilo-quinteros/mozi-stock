@@ -4,6 +4,7 @@ namespace App\Domain\AgenteMozi\Herramientas;
 
 use App\Domain\AgenteMozi\ContextoAgente;
 use App\Domain\Caja\Consultas\ReporteCaja;
+use App\Domain\Reportes\Consultas\Cobros;
 use App\Domain\Reportes\Periodo;
 use App\Models\Caja;
 use App\Models\TurnoCaja;
@@ -163,7 +164,7 @@ final class RevisarCajas extends HerramientaNegocio
             $abiertos = DB::table('turnos_caja')->where('empresa_id', $contexto->empresaId)->where('estado', 'abierto')
                 ->selectRaw('COUNT(*) AS abiertos, COALESCE(SUM(CASE WHEN fecha_apertura < ? THEN 1 ELSE 0 END), 0) AS anteriores', [$hoy])->first();
             $fuera = DB::table('movimientos_caja')->where('empresa_id', $contexto->empresaId)->whereNull('caja_id')
-                ->where('sentido', 'ingreso')->where('metodo', 'efectivo')
+                ->where('sentido', 'ingreso')->where('metodo', 'efectivo')->whereNotIn('origen_tipo', Cobros::NO_COBROS)
                 ->where('fecha_operacion', '>=', $inicio)->where('fecha_operacion', '<', $fin)->sum('monto');
 
             return [

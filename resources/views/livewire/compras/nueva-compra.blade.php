@@ -4,7 +4,11 @@
 <div>
     <div class="page-head">
         <div>
-            @if ($soloMateriaPrima)
+            @if ($equivocada)
+                <div class="eyebrow">{{ __('Corregir compra') }}</div>
+                <h1>{{ __('Corregir :codigo', ['codigo' => $equivocada->codigo()]) }}<span class="accent-text">.</span></h1>
+                <p class="lead">{{ __('Cambia lo que estaba mal y confirma. Hasta que confirmes, no cambia nada.') }}</p>
+            @elseif ($soloMateriaPrima)
                 <div class="eyebrow">{{ __('Producción') }}</div>
                 <h1>{{ __('Ingreso de materia prima') }}<span class="accent-text">.</span></h1>
                 <p class="lead">{{ __('Es una compra: elige el proveedor, añade las materias primas con su costo, lote y vencimiento, y confírmala.') }}</p>
@@ -16,6 +20,9 @@
         </div>
     </div>
     @include('livewire.listas-compartidas.compra')
+    @if ($equivocada)
+        <div class="notice" style="margin-bottom:17px" data-test="corrige"><x-icon name="info" /><div><b>{{ __(':codigo se anula y la reemplaza esta', ['codigo' => $equivocada->codigo()]) }}</b><p>{{ __('Al confirmar, la compra corregida se registra con un número nuevo y la fecha de hoy. Nunca cuentan las dos.') }}</p></div></div>
+    @endif
 
     @if ($sucursales->isEmpty())
         <div class="notice" style="margin-bottom:17px"><x-icon name="info" /><div><b>{{ __('Primero registra una sucursal') }}</b><p>{{ __('El stock comprado siempre ingresa a una sucursal.') }} <a class="link" href="{{ route('sucursales.index') }}">{{ __('Ir a Sucursales') }} <x-icon name="arrow" size="sm" /></a></p></div></div>
@@ -43,6 +50,11 @@
             <x-campo etiqueta="Referencia / nota (opcional)" campo="referencia" class="rapid-note-field">
                 <input id="referencia" class="input" type="text" maxlength="150" wire:model.blur="referencia" placeholder="{{ __('Ej. Factura, descripción breve') }}">
             </x-campo>
+            @if ($equivocada)
+                <x-campo etiqueta="¿Qué estaba mal?" campo="motivo" class="rapid-note-field">
+                    <input id="motivo" class="input" type="text" maxlength="200" wire:model.blur="motivo" placeholder="{{ __('Ej. El precio del azúcar') }}" required>
+                </x-campo>
+            @endif
         </div>
     </section>
 
@@ -94,23 +106,37 @@
                 @endif
                 @include('livewire.partials.caja')
                 @endif
+                @if ($equivocada && Decimal::comparar($equivocada->pagado, '0', 2) > 0)
+                    {{-- Lo pagado por la equivocada vuelve, aunque la corregida sea a crédito o electrónica. --}}
+                    @if (Decimal::comparar($equivocada->monto_efectivo, '0', 2) > 0 && ($condicion === 'credito' || $metodo === 'electronico'))
+                        @include('livewire.partials.caja', ['metodo' => 'efectivo'])
+                    @endif
+                    <div class="summary-count" data-test="vuelve"><span>{{ __('Vuelve lo pagado por :codigo', ['codigo' => $equivocada->codigo()]) }}</span><b>{{ Decimal::bs($equivocada->pagado) }}</b></div>
+                @endif
                 <p class="subtle">{{ __('La compra actualiza stock y registra una sola salida por lo pagado ahora. Un saldo pendiente va a Cuentas por pagar; no dupliques el egreso.') }}</p>
                 <div class="rapid-final-actions">
                     <button class="btn primary" type="button" wire:click="revisar" @disabled($sucursales->isEmpty())>{{ __('Revisar y confirmar') }} <x-icon name="arrow" size="sm" /></button>
-                    <a class="btn ghost" href="{{ route('compras.index') }}">{{ __('Volver sin guardar') }}</a>
+                    <a class="btn ghost" href="{{ $equivocada ? route('compras.ver', $equivocada) : route('compras.index') }}">{{ __('Volver sin guardar') }}</a>
                 </div>
             </section>
         </aside>
     </div>
 
     @if ($confirmando)
-        <x-modal titulo="Confirmar compra" descripcion="Al confirmar se ingresa el stock en la sucursal, se registra lo pagado ahora y el saldo pasa a Cuentas por pagar, en una sola operación." cerrar="$set('confirmando', false)">
+        <x-modal :titulo="$equivocada ? __('Confirmar corrección') : 'Confirmar compra'"
+            :descripcion="$equivocada
+                ? __('Se registra la compra corregida y :codigo queda anulada, en una sola operación: su stock, su pago y su deuda se reemplazan por los de esta.', ['codigo' => $equivocada->codigo()])
+                : 'Al confirmar se ingresa el stock en la sucursal, se registra lo pagado ahora y el saldo pasa a Cuentas por pagar, en una sola operación.'"
+            cerrar="$set('confirmando', false)">
             <div class="confirm-grid">
                 <div><span class="subtle">{{ __('Sucursal') }}</span><b>{{ $sucursales->firstWhere('id', (int) $sucursal_id)?->nombre }}</b></div>
                 <div><span class="subtle">{{ __('Proveedor') }}</span><b>{{ $proveedores->firstWhere('id', (int) $proveedor_id)?->nombre }}</b></div>
                 <div><span class="subtle">{{ __('Productos') }}</span><b>{{ count($filas) }}</b></div>
                 <div><span class="subtle">{{ __('Total') }}</span><b>{{ Decimal::bs($total) }}</b></div>
                 <div><span class="subtle">{{ __('Pagado ahora') }}</span><b>{{ Decimal::bs($aPagar) }}</b></div>
+                @if ($equivocada)
+                    <div><span class="subtle">{{ __('Vuelve lo pagado por :codigo', ['codigo' => $equivocada->codigo()]) }}</span><b>{{ Decimal::bs($equivocada->pagado) }}</b></div>
+                @endif
             </div>
             <div class="table-wrap" style="max-height:260px">
                 <table>
@@ -142,7 +168,7 @@
             @endunless
             <div class="modal-actions">
                 <button type="button" class="btn ghost" wire:click="$set('confirmando', false)">{{ __('Volver a editar') }}</button>
-                <button type="button" class="btn primary" wire:click="confirmar" wire:loading.attr="disabled" wire:target="confirmar"><x-icon name="check" /> {{ __('Confirmar compra') }}</button>
+                <button type="button" class="btn primary" wire:click="confirmar" wire:loading.attr="disabled" wire:target="confirmar"><x-icon name="check" /> {{ $equivocada ? __('Corregir compra') : __('Confirmar compra') }}</button>
             </div>
         </x-modal>
     @endif

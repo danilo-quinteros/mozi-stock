@@ -9,7 +9,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Historial de compras pagadas con proveedor, sucursal, cantidad de artículos y total. La
- * pantalla Compras, su CSV y la ficha del proveedor usan esta consulta.
+ * pantalla Compras, su CSV y la ficha del proveedor usan esta consulta. Las anuladas siguen en el historial, marcadas,
+ * pero no suman en los totales.
  */
 final class ListadoCompras
 {
@@ -36,7 +37,7 @@ final class ListadoCompras
                 ->when($numero !== '' && $numero !== null, fn (Builder $q) => $q->orWhere('c.numero', (int) $numero))))
             ->orderByDesc('c.fecha')
             ->orderByDesc('c.id')
-            ->select(['c.id', 'c.numero', 'c.fecha', 'c.total', 'c.metodo', 'c.monto_efectivo', 'c.monto_electronico', 'c.referencia',
+            ->select(['c.id', 'c.numero', 'c.fecha', 'c.total', 'c.metodo', 'c.monto_efectivo', 'c.monto_electronico', 'c.referencia', 'c.anulado_at',
                 'pr.nombre as proveedor', 's.nombre as sucursal', 'u.name as usuario'])
             ->selectSub(fn (Builder $q) => $q->from('compra_items')->whereColumn('compra_items.compra_id', 'c.id')->selectRaw('COUNT(*)'), 'articulos');
     }
@@ -49,7 +50,7 @@ final class ListadoCompras
     public static function totales(int $empresaId, Periodo $periodo): array
     {
         [$inicio, $fin] = $periodo->limitesUtc();
-        $fila = DB::table('compras')->where('empresa_id', $empresaId)
+        $fila = DB::table('compras')->where('empresa_id', $empresaId)->whereNull('anulado_at')
             ->where('fecha', '>=', $inicio)->where('fecha', '<', $fin)
             ->selectRaw('COALESCE(SUM(total), 0) AS total, COUNT(*) AS cantidad')->first();
 

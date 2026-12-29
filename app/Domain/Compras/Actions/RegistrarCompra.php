@@ -50,6 +50,9 @@ use Illuminate\Validation\ValidationException;
  * compra recalcula el costo promedio ponderado de las materias primas compradas (CostoPromedio).
  *
  * El costo unitario admite hasta 6 decimales (29/12/2026: materia prima por ml o g); los importes siguen en céntimos.
+ *
+ * Con $corrige registra la que reemplaza a otra: solo CorregirCompra la usa así, dentro de su transacción y con las
+ * dos compras bloqueadas; ahí mismo anula la equivocada.
  */
 final class RegistrarCompra
 {
@@ -66,7 +69,7 @@ final class RegistrarCompra
     /**
      * @param  array{sucursal_id: int|null, proveedor_id: int|null, referencia: string|null, lineas: array<int|string, array<string, mixed>>, condicion?: string|null, pagado?: string|null, vencimiento?: string|null, metodo: string|null, efectivo: string|null, electronico: string|null, externo?: bool, turno_id?: int|null, clave: string}  $datos
      */
-    public function ejecutar(User $actor, array $datos): Compra
+    public function ejecutar(User $actor, array $datos, ?Compra $corrige = null): Compra
     {
         Gate::forUser($actor)->authorize('create', Compra::class);
         $empresaId = (int) $actor->empresa_id;
@@ -100,7 +103,7 @@ final class RegistrarCompra
             throw ValidationException::withMessages(['lineas' => __('El total de la compra debe ser mayor que Bs 0,00. Para ingresar stock sin costo usa Ajustes → Entrada.')]);
         }
 
-        [$condicion, $pagado, $vencimiento] = self::condicion($datos, $total);
+        [$condicion, $pagado, $vencimiento] = self::condicion($datos, $total, vigente: $corrige?->vencimiento?->format('Y-m-d'));
         $pago = Decimal::comparar($pagado, '0', 2) > 0
             ? ValidadorPago::exacto($pagado, $datos['metodo'], $datos['efectivo'], $datos['electronico'],
                 $condicion === 'contado' ? 'total de la compra' : 'pago inicial de la compra')
@@ -109,12 +112,14 @@ final class RegistrarCompra
         $this->libro->asegurarNiveles($empresaId, $cambios);
 
         try {
-            return DB::transaction(function () use ($actor, $datos, $sucursal, $proveedor, $referencia, $lineas, $cambios, $total, $condicion, $pagado, $vencimiento, $pago): Compra {
+            return DB::transaction(function () use ($actor, $datos, $sucursal, $proveedor, $referencia, $lineas, $cambios, $total, $condicion, $pagado, $vencimiento, $pago, $corrige): Compra {
                 $caja = $pago === null ? ['caja_id' => null, 'turno_id' => null, 'externo' => false]
                     : $this->cajas->resolver($actor, $sucursal->id, $pago['efectivo'], (bool) ($datos['externo'] ?? false), 'externo', isset($datos['turno_id']) ? (int) $datos['turno_id'] : null);
                 $nota = 'Compra · '.$proveedor->nombre.($referencia !== '' ? ' · '.$referencia : '');
                 // Producción § 9: fichas de materia prima bloqueadas antes que los saldos (orden ficha → saldos).
-                $materias = $this->costos->bloquear((int) $actor->empresa_id, array_column($lineas, 'producto_id'));
+                $productos = array_column($lineas, 'producto_id');
+                $anteriores = $corrige === null ? [] : AnularCompra::productos($corrige);
+                $materias = $this->costos->bloquear((int) $actor->empresa_id, [...$productos, ...$anteriores]);
                 $operacion = $this->libro->aplicar($actor, [
                     'tipo' => TipoOperacionInventario::Compra,
                     'motivo' => null,
@@ -122,10 +127,13 @@ final class RegistrarCompra
                     'sucursal_destino_id' => null,
                     'nota' => mb_substr($nota, 0, 250),
                     'clave' => $datos['clave'],
-                ], $cambios);
-                $costos = $this->costos->ingresar((int) $actor->empresa_id, $materias, array_map(fn (array $l) => [
-                    'producto_id' => $l['producto_id'], 'cantidad' => $l['cantidad'], 'importe' => $l['subtotal'],
-                ], $lineas));
+                    // Al corregir, lo que también estaba en la compra equivocada sale enseguida (AnularCompra): lo usado
+                    // sin stock registrado se cubre después de esa salida, con el saldo real.
+                ] + ($corrige === null ? [] : ['compensar' => $corrige->sucursal_id === $sucursal->id ? array_values(array_diff($productos, $anteriores)) : $productos]), $cambios);
+                $importes = array_map(fn (array $l) => ['producto_id' => $l['producto_id'], 'cantidad' => $l['cantidad'], 'importe' => $l['subtotal']], $lineas);
+                $costos = $corrige === null
+                    ? $this->costos->ingresar((int) $actor->empresa_id, $materias, $importes)
+                    : $this->costos->rehacer((int) $actor->empresa_id, $materias, $corrige, $importes);
                 $lotes = $this->lotesDe((int) $actor->empresa_id, $lineas);
 
                 $compra = new Compra;
@@ -148,6 +156,7 @@ final class RegistrarCompra
                 $compra->monto_electronico = $pago['electronico'] ?? '0.00';
                 $compra->pago_externo = $caja['externo'];
                 $compra->clave_idempotencia = $datos['clave'];
+                $compra->corrige_compra_id = $corrige?->id;
                 $compra->save();
 
                 $orden = 0;
@@ -181,7 +190,7 @@ final class RegistrarCompra
                     'total' => $total, 'condicion' => $condicion, 'pagado' => $pagado, 'metodo' => $pago['metodo']->value ?? null,
                     'externo' => $caja['externo'], 'turno_caja_id' => $caja['turno_id'], 'cuenta_pagar' => $cuenta?->codigo(),
                     'lineas' => count($lineas),
-                ] + ($costos === [] ? [] : ['costo_promedio' => $costos]));
+                ] + ($corrige === null ? [] : ['corrige' => $corrige->codigo()]) + ($costos === [] ? [] : ['costo_promedio' => $costos]));
 
                 return $compra;
             }, attempts: 3);
@@ -196,11 +205,12 @@ final class RegistrarCompra
      *
      * @param  array<string, mixed>  $datos
      * @param  array{0: string, 1: string, 2: string}  $condiciones
+     * @param  string|null  $vigente  vencimiento que ya tenía el documento (al corregir una compra): vale aunque haya pasado
      * @return array{0: string, 1: string, 2: string|null}
      *
      * @throws ValidationException
      */
-    public static function condicion(array $datos, string $total, array $condiciones = ['contado', 'credito', 'parcial']): array
+    public static function condicion(array $datos, string $total, array $condiciones = ['contado', 'credito', 'parcial'], ?string $vigente = null): array
     {
         $condicion = (string) ($datos['condicion'] ?? $condiciones[0]);
 
@@ -227,7 +237,7 @@ final class RegistrarCompra
         $vencimiento = RegistrarCuentaCobrar::fecha(is_string($datos['vencimiento'] ?? null) ? $datos['vencimiento'] : null, 'vencimiento')
             ?? throw ValidationException::withMessages(['vencimiento' => __('La fecha de vencimiento es obligatoria cuando queda saldo pendiente.')]);
 
-        if ($vencimiento < $hoy) {
+        if ($vencimiento < $hoy && $vencimiento !== $vigente) {
             throw ValidationException::withMessages(['vencimiento' => __('El vencimiento no puede ser anterior a hoy.')]);
         }
 

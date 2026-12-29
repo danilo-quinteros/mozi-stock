@@ -7,7 +7,8 @@ use App\Models\Compra;
 use App\Models\User;
 
 /**
- * Compras: permiso compras.gestionar, dentro de su alcance de sucursales (ESPECIFICACION_PERMISOS.md § 4.2).
+ * Compras: permiso compras.gestionar, dentro de su alcance de sucursales (ESPECIFICACION_PERMISOS.md § 4.2). Corregir o
+ * anular una registrada pide además compras.corregir (29/12/2026).
  */
 class CompraPolicy
 {
@@ -24,5 +25,11 @@ class CompraPolicy
     public function create(User $user): bool
     {
         return $this->viewAny($user);
+    }
+
+    /** Vale también para corregirla: la corrección anula esta compra y registra la que la reemplaza. */
+    public function anular(User $user, Compra $compra): bool
+    {
+        return $user->tienePermiso(Permiso::ComprasCorregir) && $this->view($user, $compra);
     }
 }

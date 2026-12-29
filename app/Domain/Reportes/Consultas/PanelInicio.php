@@ -76,6 +76,7 @@ final class PanelInicio
             ->where('empresa_id', $empresaId)
             ->where('usuario_id', $usuarioId)
             ->where('sentido', 'ingreso')
+            ->whereNotIn('origen_tipo', Cobros::NO_COBROS)
             ->where('fecha_operacion', '>=', $inicio)
             ->where('fecha_operacion', '<', $fin)
             ->selectRaw('COALESCE(SUM(monto), 0) AS total')

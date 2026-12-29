@@ -172,7 +172,7 @@ class Panel extends Component
             'creditos' => $this->agrupar === 'cliente'
                 ? CuentasPorCobrar::porCliente($empresaId, $sucursalId, $this->buscar)->paginate(25)
                 : CuentasPorCobrar::consulta($empresaId, 'abiertas', $sucursalId, $this->buscar)->paginate(25),
-            default => Cobros::detalle($empresaId, $periodo, $sucursalId, '', $this->buscar)->paginate(25),
+            default => Cobros::detalle($empresaId, $periodo, $sucursalId, '', $this->buscar, soloCobros: true)->paginate(25),
         };
 
         $preajustes = [];
@@ -187,7 +187,7 @@ class Panel extends Component
             'etiquetaRango' => $preajustes[$this->rango]['etiqueta'] ?? __('Personalizado'),
             'textoRango' => self::textoRango($periodo),
             'hoy' => Periodo::hoy()->desde->format('Y-m-d'),
-            'cobros' => Cobros::resumen($empresaId, $periodo, $sucursalId),
+            'cobros' => Cobros::resumen($empresaId, $periodo, $sucursalId)['cobrado'],
             'ventas' => VentasPeriodo::totales($empresaId, $periodo, $sucursalId),
             'pendientes' => VentasPeriodo::pendientes($empresaId, $sucursalId),
             'filas' => $filas,

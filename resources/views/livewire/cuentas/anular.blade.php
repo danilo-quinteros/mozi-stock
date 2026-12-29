@@ -11,6 +11,7 @@
                         @include('livewire.partials.caja', ['metodo' => 'efectivo'])
                     @endif
                 </div>
+                @foreach ($errors->get('lineas') as $mensaje)<p class="danger-text" role="alert" style="margin:10px 0 0;font-size:13px">{{ $mensaje }}</p>@endforeach
                 <div class="modal-actions">
                     <button type="button" class="btn ghost" wire:click="$set('abierto', false)">{{ __('Cancelar') }}</button>
                     <button class="btn primary" type="submit" wire:loading.attr="disabled" wire:target="confirmar"><x-icon name="x" /> {{ __('Anular') }}</button>

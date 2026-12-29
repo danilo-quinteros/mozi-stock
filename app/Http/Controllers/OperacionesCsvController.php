@@ -33,12 +33,12 @@ class OperacionesCsvController extends Controller
         $filas = ListadoCompras::consulta((int) $actor->empresa_id, (string) $request->query('q', ''), $actor->acotarSucursal($this->sucursal($request)))
             ->lazy(500);
 
-        return Csv::descargar('compras.csv', [__('Compra'), __('Fecha'), __('Proveedor'), __('Sucursal'), __('Artículos'), __('Medio'), __('Efectivo'), __('Electrónico'), __('Total pagado'), __('Referencia'), __('Registró')],
+        return Csv::descargar('compras.csv', [__('Compra'), __('Fecha'), __('Proveedor'), __('Sucursal'), __('Artículos'), __('Medio'), __('Efectivo'), __('Electrónico'), __('Total pagado'), __('Referencia'), __('Registró'), __('Estado')],
             function () use ($filas): iterable {
                 foreach ($filas as $f) {
                     yield ['COM-'.str_pad((string) $f->numero, 5, '0', STR_PAD_LEFT), $this->fecha($f->fecha), $f->proveedor ?? '', $f->sucursal,
                         (int) $f->articulos, MetodoPago::tryFrom((string) $f->metodo)?->etiqueta() ?? __('Sin pago al registrar'), (string) $f->monto_efectivo, (string) $f->monto_electronico,
-                        (string) $f->total, $f->referencia ?? '', $f->usuario];
+                        (string) $f->total, $f->referencia ?? '', $f->usuario, $f->anulado_at === null ? __('Vigente') : __('Anulada')];
                 }
             });
     }

@@ -30,7 +30,7 @@ final class ListadoProveedores
             ->orderBy('p.id')
             ->select(['p.id', 'p.nombre', 'p.documento', 'p.telefono', 'p.correo', 'p.ciudad', 'p.activo'])
             ->selectSub(fn (Builder $q) => $q->from('compras')->whereColumn('compras.proveedor_id', 'p.id')
-                ->where('compras.empresa_id', $empresaId)->selectRaw('COUNT(*)'), 'compras');
+                ->where('compras.empresa_id', $empresaId)->whereNull('compras.anulado_at')->selectRaw('COUNT(*)'), 'compras');
     }
 
     /**
@@ -45,7 +45,7 @@ final class ListadoProveedores
         return [
             'registrados' => (int) ($fila->registrados ?? 0),
             'activos' => (int) ($fila->activos ?? 0),
-            'con_compras' => DB::table('compras')->where('empresa_id', $empresaId)->whereNotNull('proveedor_id')
+            'con_compras' => DB::table('compras')->where('empresa_id', $empresaId)->whereNotNull('proveedor_id')->whereNull('anulado_at')
                 ->where('fecha', '>=', $inicio)->where('fecha', '<', $fin)->distinct()->count('proveedor_id'),
         ];
     }

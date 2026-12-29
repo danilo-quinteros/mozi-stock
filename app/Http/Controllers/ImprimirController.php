@@ -35,7 +35,7 @@ class ImprimirController extends Controller
     {
         Gate::forUser($this->actor($request))->authorize('view', $compra);
 
-        $compra->load(['empresa', 'items', 'sucursal:id,nombre', 'proveedor:id,nombre,documento,telefono', 'usuario:id,name', 'operacion']);
+        $compra->load(['empresa', 'items', 'sucursal:id,nombre', 'proveedor:id,nombre,documento,telefono', 'usuario:id,name', 'operacion', 'anuladoPor:id,name']);
 
         return view('imprimir.compra', ['compra' => $compra]);
     }

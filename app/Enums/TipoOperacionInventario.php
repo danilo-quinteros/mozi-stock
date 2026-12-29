@@ -87,6 +87,8 @@ enum TipoOperacionInventario: string
                 // Lotes y vencimientos § 5.4: la baja de lo vencido; en automático sale primero lo vencido.
                 'vencido' => __('Vencido'),
             ],
+            // Lo pone el sistema al anular o corregir una compra: saca lo que esa compra ingresó.
+            self::Compra => ['anulacion_compra' => __('Anulación de compra')],
             // Los pone el sistema según el paso de la orden; no se eligen en Ajustes (no es un tipo manual).
             self::Produccion => [
                 'consumo' => __('Consumo de orden'),

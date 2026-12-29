@@ -9,8 +9,21 @@
         <div class="page-actions">
             <a class="btn ghost" href="{{ route('compras.index') }}"><x-icon name="arrow-left" /> {{ __('Compras') }}</a>
             <a class="btn soft" href="{{ route('compras.imprimir', $compra) }}" target="_blank"><x-icon name="print" /> {{ __('Imprimir') }}</a>
+            @if ($puedeCorregir && $impedimento === null)
+                <button class="btn ghost" type="button" wire:click="$dispatch('anular', { tipo: 'compra', id: {{ $compra->id }} })" data-test="anular-compra"><x-icon name="x" /> {{ __('Anular') }}</button>
+                <a class="btn primary" href="{{ route('compras.crear', ['corrige' => $compra->id]) }}" data-test="corregir-compra"><x-icon name="edit" /> {{ __('Corregir') }}</a>
+            @endif
         </div>
     </div>
+
+    @if ($compra->estaAnulado())
+        <div class="notice" role="status" style="margin-bottom:18px" data-test="compra-anulada"><x-icon name="info" /><div>
+            <b>@if ($compra->reemplazo){{ __('Compra anulada: la reemplaza') }} <a class="link" href="{{ route('compras.ver', $compra->reemplazo) }}">{{ $compra->reemplazo->codigo() }}</a>@else{{ __('Compra anulada') }}@endif</b>
+            <p>{{ $compra->descripcionAnulacion() }}. {{ __('Ya no cuenta en el stock, las deudas ni las compras.') }}</p></div></div>
+    @endif
+    @if ($compra->corrige)
+        <p class="subtle" style="margin-bottom:18px" data-test="compra-corrige">{{ __('Corrige a') }} <a class="link" href="{{ route('compras.ver', $compra->corrige) }}">{{ $compra->corrige->codigo() }}</a>.</p>
+    @endif
 
     <div class="grid three" style="margin-bottom:18px">
         <article class="card stat"><span class="stat-label">{{ __('Total de la compra') }}</span><div class="stat-value">{{ Decimal::bs($compra->total) }}</div><div class="stat-foot">{{ __('Pagado al registrar: :pagado', ['pagado' => Decimal::bs($compra->pagado)]) }}</div></article>
@@ -42,8 +55,17 @@
         @endif
         @if ($compra->referencia)<p class="subtle" style="margin-top:12px">{{ __('Referencia: :referencia', ['referencia' => $compra->referencia]) }}</p>@endif
         <div class="divider"></div>
-        <div class="notice"><x-icon name="lock" /><div><b>{{ __('Compra inmutable') }}</b><p>{{ __('Para devolver mercadería al proveedor registra una salida en Ajustes con el motivo «Devolución a proveedor».') }}</p></div></div>
+        @if ($impedimento !== null)
+            <div class="notice" style="margin-bottom:12px" data-test="compra-con-pagos"><x-icon name="info" /><div><b>{{ __('Para corregirla o anularla') }}</b><p>{{ $impedimento }}</p></div></div>
+        @endif
+        <div class="notice"><x-icon name="lock" /><div><b>{{ __('Una compra registrada no se edita') }}</b><p>{{ $puedeCorregir
+            ? __('Si algo quedó mal, usa Corregir. Si no debió existir, usa Anular.')
+            : ($compra->estaAnulado() ? '' : __('Si algo quedó mal, pide a un administrador que la corrija o la anule.')) }} {{ __('Para devolver mercadería al proveedor registra una salida en Ajustes con el motivo «Devolución a proveedor».') }}</p></div></div>
     </section>
+
+    @if ($puedeCorregir)
+        <livewire:cuentas.anular :volver="route('compras.ver', $compra)" />
+    @endif
 
     <x-aviso :mensaje="$aviso" :numero="$avisoNumero" />
 </div>

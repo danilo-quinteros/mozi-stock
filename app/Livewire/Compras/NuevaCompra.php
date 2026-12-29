@@ -3,10 +3,12 @@
 namespace App\Livewire\Compras;
 
 use App\Domain\Catalogo\Actions\AsignarPreciosIniciales;
+use App\Domain\Compras\Actions\CorregirCompra;
 use App\Domain\Compras\Actions\RegistrarCompra;
 use App\Domain\Compras\CalculadoraCompra;
 use App\Domain\Inventario\DatosLote;
 use App\Domain\Inventario\LibroLotes;
+use App\Livewire\Compras\Concerns\CorrigeCompra;
 use App\Livewire\Concerns\CapturaProductos;
 use App\Livewire\Concerns\CreaProveedorRapido;
 use App\Livewire\Concerns\EligeCaja;
@@ -31,12 +33,13 @@ use Livewire\Component;
 /**
  * Nueva compra (compra-nueva.html V3 y Cuentas por pagar § 13): al contado, a crédito o con
  * pago parcial; con saldo se abre su cuenta por pagar. Los importes en pantalla son
- * informativos: RegistrarCompra recalcula el total y valida el pago en el servidor.
+ * informativos: RegistrarCompra recalcula el total y valida el pago en el servidor. También corrige una compra
+ * registrada (CorrigeCompra).
  */
 #[Title('Nueva compra')]
 class NuevaCompra extends Component
 {
-    use CapturaProductos, CreaProveedorRapido, EligeCaja, ListaEnCompra, MuestraAvisos;
+    use CapturaProductos, CorrigeCompra, CreaProveedorRapido, EligeCaja, ListaEnCompra, MuestraAvisos;
 
     public ?string $proveedor_id = null;
 
@@ -103,7 +106,7 @@ class NuevaCompra extends Component
 
     /**
      * La línea nueva empieza con el costo unitario de la última compra del producto en la empresa (la línea de compra
-     * registrada más reciente, de cualquier proveedor); se puede cambiar en la línea. Sin compras anteriores queda
+     * vigente más reciente, de cualquier proveedor); se puede cambiar en la línea. Sin compras anteriores queda
      * vacío. Es solo una sugerencia: RegistrarCompra valida el costo escrito.
      */
     private function ultimoCosto(int $productoId): string
@@ -133,8 +136,10 @@ class NuevaCompra extends Component
         }
 
         $empresaId = (int) Auth::user()?->empresa_id;
-        $ultimas = DB::table('compra_items')->where('empresa_id', $empresaId)->whereIn('producto_id', $faltan)
-            ->groupBy('producto_id')->selectRaw('MAX(id) as id')->pluck('id')->all();
+        // Las compras anuladas no cuentan: su precio pudo ser el equivocado.
+        $ultimas = DB::table('compra_items as ci')->join('compras as c', 'c.id', '=', 'ci.compra_id')
+            ->where('ci.empresa_id', $empresaId)->whereIn('ci.producto_id', $faltan)->whereNull('c.anulado_at')
+            ->groupBy('ci.producto_id')->selectRaw('MAX(ci.id) as id')->pluck('id')->all();
         $costos = $ultimas === [] ? collect() : DB::table('compra_items')->where('empresa_id', $empresaId)->whereIn('id', $ultimas)
             ->pluck('costo_unitario', 'producto_id');
 
@@ -269,6 +274,7 @@ class NuevaCompra extends Component
             'proveedor_id.required' => __('Selecciona el proveedor de la compra.'),
             'vencimiento.required' => __('La fecha de vencimiento es obligatoria cuando queda saldo pendiente.'),
         ], ['sucursal_id' => __('sucursal'), 'metodo' => __('medio de pago')]);
+        $this->revisarMotivo();
 
         // Lote y vencimiento por línea (§ 5.1). RegistrarCompra lo vuelve a validar en el servidor.
         $conLote = $this->productosConLote();
@@ -324,11 +330,12 @@ class NuevaCompra extends Component
 
         $actor = $this->actor();
         $preciosVenta = $this->preciosEscritos();
+        $equivocada = $this->equivocada();
 
         // Compra y precios de venta, juntos o nada: si un precio no se puede guardar, la compra tampoco se registra.
         // Repetir la confirmación no duplica la compra (clave) ni cambia precios ya puestos (solo llena los que están en 0).
         // Si viene de una lista de Cyclone, se une a ella en la misma transacción (una lista, una sola compra).
-        $compra = DB::transaction(fn (): Compra => tap($accion->ejecutar($actor, $this->datosCaja() + [
+        $datos = $this->datosCaja() + [
             'sucursal_id' => $this->sucursal_id === null ? null : (int) $this->sucursal_id,
             'proveedor_id' => blank($this->proveedor_id) ? null : (int) $this->proveedor_id,
             'referencia' => $this->referencia,
@@ -340,15 +347,23 @@ class NuevaCompra extends Component
             'efectivo' => $this->efectivo,
             'electronico' => $this->electronico,
             'clave' => $this->clave,
-        ]), function (Compra $compra) use ($precios, $actor, $preciosVenta): void {
-            $precios->ejecutar($actor, $preciosVenta);
-            $this->vincularListaCompra($actor, $compra);
-        }));
+        ];
+        $compra = DB::transaction(fn (): Compra => tap($equivocada === null
+            ? $accion->ejecutar($actor, $datos)
+            : app(CorregirCompra::class)->ejecutar($actor, $equivocada, ['motivo' => $this->motivo] + $datos), function (Compra $compra) use ($precios, $actor, $preciosVenta, $equivocada): void {
+                $precios->ejecutar($actor, $preciosVenta);
 
-        session()->flash('aviso', $compra->condicion === 'contado'
-            ? __(':codigo registrada: stock ingresado y pago de :importe.', ['codigo' => $compra->codigo(), 'importe' => Decimal::bs($compra->total)])
-            : __(':codigo registrada: stock ingresado, pagado :pagado y :saldo en cuentas por pagar.', ['codigo' => $compra->codigo(),
-                'pagado' => Decimal::bs($compra->pagado), 'saldo' => Decimal::bs(Decimal::restar($compra->total, $compra->pagado, 2))]));
+                if ($equivocada === null) {
+                    $this->vincularListaCompra($actor, $compra);
+                }
+            }));
+
+        session()->flash('aviso', match (true) {
+            $equivocada !== null => __(':codigo registrada: reemplaza a :anulada, que quedó anulada.', ['codigo' => $compra->codigo(), 'anulada' => $equivocada->codigo()]),
+            $compra->condicion === 'contado' => __(':codigo registrada: stock ingresado y pago de :importe.', ['codigo' => $compra->codigo(), 'importe' => Decimal::bs($compra->total)]),
+            default => __(':codigo registrada: stock ingresado, pagado :pagado y :saldo en cuentas por pagar.', ['codigo' => $compra->codigo(),
+                'pagado' => Decimal::bs($compra->pagado), 'saldo' => Decimal::bs(Decimal::restar($compra->total, $compra->pagado, 2))]),
+        });
         $this->redirectRoute('compras.ver', $compra, navigate: false);
     }
 
@@ -365,6 +380,7 @@ class NuevaCompra extends Component
         $unidades = '0';
         $total = '0.00';
         $valido = true;
+        $equivocada = $this->equivocada();
 
         foreach ($this->lineas as $indice => $linea) {
             $producto = $datos['productos']->get($linea['id']);
@@ -406,6 +422,13 @@ class NuevaCompra extends Component
                 + ['numeroLote' => trim($linea['lote'] ?? '')];
         }
 
+        // Al corregir en la misma sucursal, lo que ingresó la equivocada sale.
+        foreach ($equivocada !== null && $equivocada->sucursal_id === $sucursalId ? $equivocada->items : [] as $item) {
+            if (isset($comprado[$item->producto_id])) {
+                $comprado[$item->producto_id] = Decimal::restar($comprado[$item->producto_id], $item->cantidad);
+            }
+        }
+
         foreach ($comprado as $productoId => $cantidad) {
             $producto = $datos['productos']->get($productoId);
 
@@ -434,8 +457,13 @@ class NuevaCompra extends Component
             default => '0.00',
         };
 
-        return view('livewire.compras.nueva-compra', [
-            'avisoCaja' => $this->condicion === 'credito' ? null : $this->avisoCajaNegativa($this->parteEfectivo($this->metodo, $aPagar, $this->efectivo)),
+        // Al corregir, a la misma caja vuelve primero el efectivo de la equivocada.
+        $sale = $this->condicion === 'credito' ? null : $this->parteEfectivo($this->metodo, $aPagar, $this->efectivo);
+        $sale = $sale !== null && $equivocada !== null && $equivocada->sucursal_id === $sucursalId ? Decimal::restar($sale, $equivocada->monto_efectivo, Decimal::ESCALA_DINERO) : $sale;
+
+        $vista = view('livewire.compras.nueva-compra', [
+            'equivocada' => $equivocada,
+            'avisoCaja' => $this->avisoCajaNegativa($sale),
             'sinPrecio' => $this->productosSinPrecio(),
             'sucursales' => Sucursal::query()->where('activa', true)->orderBy('nombre')->get(['id', 'nombre']),
             'proveedores' => Proveedor::query()->where('activo', true)->orderBy('nombre')->get(['id', 'nombre']),
@@ -448,5 +476,7 @@ class NuevaCompra extends Component
             'mixto' => $mixto,
             'aPagar' => $aPagar,
         ]);
+
+        return $equivocada === null ? $vista : $vista->title(__('Corregir compra :codigo', ['codigo' => $equivocada->codigo()]));
     }
 }

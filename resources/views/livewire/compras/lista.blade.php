@@ -38,14 +38,14 @@
                 <thead><tr><th>{{ __('Compra') }}</th><th>{{ __('Fecha') }}</th><th>{{ __('Proveedor') }}</th><th>{{ __('Sucursal') }}</th><th>{{ __('Artículos') }}</th><th>{{ __('Total pagado') }}</th><th>{{ __('Estado') }}</th><th>{{ __('Acción') }}</th></tr></thead>
                 <tbody>
                     @forelse ($compras as $compra)
-                        <tr wire:key="compra-{{ $compra->id }}">
+                        <tr wire:key="compra-{{ $compra->id }}" @if ($compra->anulado_at !== null) style="opacity:.6" @endif>
                             <td><b>COM-{{ str_pad((string) $compra->numero, 5, '0', STR_PAD_LEFT) }}</b></td>
                             <td>{{ \Illuminate\Support\Carbon::parse($compra->fecha, 'UTC')->timezone(config('mozistock.business_timezone'))->format('d/m/Y') }}</td>
                             <td>{{ $compra->proveedor ?? __('Sin proveedor') }}</td>
                             <td>{{ $compra->sucursal }}</td>
                             <td>{{ $compra->articulos }}</td>
                             <td>{{ Decimal::bs((string) $compra->total) }}<small style="display:block;color:var(--faint);margin-top:4px">{{ MetodoPago::tryFrom((string) $compra->metodo)?->etiqueta() ?? __('A crédito') }}</small></td>
-                            <td><span class="badge success">{{ __('Pagada') }}</span></td>
+                            <td>@if ($compra->anulado_at !== null)<span class="badge danger">{{ __('Anulada') }}</span>@else<span class="badge success">{{ __('Pagada') }}</span>@endif</td>
                             <td><a class="btn sm ghost" href="{{ route('compras.ver', $compra->id) }}">{{ __('Ver') }} <x-icon name="arrow" size="sm" /></a></td>
                         </tr>
                     @empty

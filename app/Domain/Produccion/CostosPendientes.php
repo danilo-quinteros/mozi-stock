@@ -45,9 +45,10 @@ final class CostosPendientes
             return [];
         }
 
-        // La última línea de compra pagada de cada uno, por el índice (empresa_id, producto_id) de compra_items.
-        $ultimas = DB::table('compra_items')->where('empresa_id', $empresaId)->whereIn('producto_id', $ids)->where('costo_unitario', '>', 0)
-            ->groupBy('producto_id')->selectRaw('MAX(id) as id')->pluck('id')->all();
+        // La última línea de compra pagada (y no anulada) de cada uno, por el índice (empresa_id, producto_id) de compra_items.
+        $ultimas = DB::table('compra_items as ci')->join('compras as c', 'c.id', '=', 'ci.compra_id')
+            ->where('ci.empresa_id', $empresaId)->whereIn('ci.producto_id', $ids)->where('ci.costo_unitario', '>', 0)->whereNull('c.anulado_at')
+            ->groupBy('ci.producto_id')->selectRaw('MAX(ci.id) as id')->pluck('id')->all();
         $costos = $ultimas === [] ? collect() : DB::table('compra_items')->where('empresa_id', $empresaId)->whereIn('id', $ultimas)->pluck('costo_unitario', 'producto_id');
         $pendientes = [];
 

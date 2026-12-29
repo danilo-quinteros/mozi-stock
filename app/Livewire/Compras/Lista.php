@@ -50,7 +50,7 @@ class Lista extends Component
         return view('livewire.compras.lista', [
             'compras' => ListadoCompras::consulta($empresaId, $this->buscar, $this->sucursalFiltro())->paginate(25),
             'mes' => ListadoCompras::totales($empresaId, Periodo::mesActual()),
-            'registradas' => Compra::query()->count(),
+            'registradas' => Compra::query()->whereNull('anulado_at')->count(),
             'proveedoresActivos' => Proveedor::query()->where('activo', true)->count(),
             'sucursales' => Sucursal::query()->orderBy('nombre')->get(['id', 'nombre']),
         ]);

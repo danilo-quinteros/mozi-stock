@@ -16,6 +16,18 @@
 <x-ayuda.nota tipo="importante" titulo="Una compra, una salida de dinero">No registres la misma compra otra vez en Egresos ni como entrada en Ajustes: el stock y el pago se contarían dos veces.</x-ayuda.nota>
 
 <h2>Después de confirmar</h2>
-<p>La compra no se modifica. En su detalle ves los productos, el pago, la entrada de stock que generó y, si quedó saldo, su cuenta por pagar.</p>
+<p>La compra no se edita, pero se puede corregir o anular. En su detalle ves los productos, el pago, la entrada de stock que generó y, si quedó saldo, su cuenta por pagar.</p>
+<h2>Corregir o anular una compra</h2>
+<p>Abre la compra. Los botones aparecen si eres administrador o si tu rol tiene el permiso <b>Corregir y anular compras</b>.</p>
+<ul>
+    <li><x-ayuda.ui>Corregir</x-ayuda.ui>: si te equivocaste en el precio, el proveedor, la cantidad u otro dato. Se abre la compra ya llenada; cambia lo que estaba mal, escribe qué era y confirma. En un solo paso se registra la corregida, con número nuevo y la fecha de hoy, y se anula la equivocada. Si sales sin confirmar, no cambia nada.</li>
+    <li><x-ayuda.ui>Anular</x-ayuda.ui>: si la compra no debió existir, por ejemplo si la registraste dos veces.</li>
+</ul>
+<p>La compra anulada queda en el historial marcada como «Anulada», pero ya no suma: su stock sale, su deuda se anula y lo pagado vuelve hoy a la caja que elijas. El día de la compra no cambia, así que en la caja de hoy verás la devolución y, si corregiste, el pago nuevo.</p>
+<x-ayuda.pregunta titulo="No me deja anular: ya se usó parte.">Parte de esa mercadería ya se vendió, se usó en producción o se traspasó, y no hay stock suficiente para sacarla. Si solo está mal el precio o el proveedor, usa <b>Corregir</b> y deja la misma cantidad: eso sí funciona.</x-ayuda.pregunta>
+<x-ayuda.pregunta titulo="Dice que la deuda ya tiene pagos.">Abre la deuda en <x-ayuda.enlace tema="cuentas-por-pagar">Cuentas por pagar</x-ayuda.enlace>, anula sus pagos y vuelve a la compra.</x-ayuda.pregunta>
+<x-ayuda.pregunta titulo="¿Qué pasa con el costo de la materia prima?">El costo promedio se vuelve a calcular como si la compra equivocada no hubiera existido. Las órdenes de producción ya aprobadas conservan el costo que tenían.</x-ayuda.pregunta>
+
+<h2>Otras preguntas</h2>
 <x-ayuda.pregunta titulo="¿Cómo devuelvo mercadería al proveedor?">Registra una salida en <x-ayuda.enlace tema="ajustes-y-traspasos">Ajustes</x-ayuda.enlace> con el motivo «Devolución a proveedor».</x-ayuda.pregunta>
 <x-ayuda.pregunta titulo="Compro productos con lote y vencimiento.">Si el producto controla lotes, cada línea pide el número de lote y el vencimiento. Un lote ya vencido entra al stock, pero bloqueado para la venta.</x-ayuda.pregunta>

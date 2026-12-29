@@ -45,4 +45,4 @@
 <p>El efectivo se registra en la <b>caja</b> (el cajón) del turno abierto; lo electrónico (QR y transferencias) no va al cajón. Lo explica <x-ayuda.enlace tema="mi-caja">Mi caja y turnos</x-ayuda.enlace>.</p>
 
 <h2>Nada se borra en silencio</h2>
-<p>Las ventas, compras, cobros y movimientos de stock confirmados no se editan ni se eliminan. Para corregir se usa la operación que corresponde: una devolución, una anulación de cobro o un ajuste. Así el historial siempre explica cada cifra.</p>
+<p>Las ventas, compras, cobros y movimientos de stock confirmados no se editan ni se eliminan. Para corregir se usa la operación que corresponde: una devolución, una anulación de cobro, corregir o anular una compra, o un ajuste. Así el historial siempre explica cada cifra.</p>

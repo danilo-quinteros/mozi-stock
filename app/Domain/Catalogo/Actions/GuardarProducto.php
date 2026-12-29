@@ -397,7 +397,8 @@ final class GuardarProducto
             $costo = Decimal::normalizar($costoTexto, 6);
 
             $conCompras = $producto->exists && Decimal::comparar((string) $producto->costo_promedio, '0', 6) !== 0
-                && DB::table('compra_items')->where('empresa_id', $empresaId)->where('producto_id', $producto->id)->exists();
+                && DB::table('compra_items as ci')->join('compras as c', 'c.id', '=', 'ci.compra_id')
+                    ->where('ci.empresa_id', $empresaId)->where('ci.producto_id', $producto->id)->whereNull('c.anulado_at')->exists();
 
             if ($costo === null || Decimal::comparar($costo, '0', 6) < 0) {
                 $errores['costo_inicial'] = __('Ingresa un costo válido en Bs, mayor o igual a 0 (hasta 6 decimales).');

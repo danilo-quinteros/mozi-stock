@@ -132,14 +132,15 @@ class MateriaPrimaFormulario extends Component
     }
 
     /**
-     * Producción § 4.1: el costo inicial se edita mientras no haya compras. Si las hay pero entraron a Bs 0, el costo
+     * Producción § 4.1: el costo inicial se edita mientras no haya compras (las anuladas no cuentan). Si las hay pero entraron a Bs 0, el costo
      * sigue en 0 y también se puede escribir: sin él no se puede producir.
      */
     private function costoBloqueado(): bool
     {
         return $this->materiaId !== null
             && DB::table('productos')->where('empresa_id', (int) $this->actor()->empresa_id)->where('id', $this->materiaId)->where('costo_promedio', '>', 0)->exists()
-            && DB::table('compra_items')->where('empresa_id', (int) $this->actor()->empresa_id)->where('producto_id', $this->materiaId)->exists();
+            && DB::table('compra_items as ci')->join('compras as c', 'c.id', '=', 'ci.compra_id')
+                ->where('ci.empresa_id', (int) $this->actor()->empresa_id)->where('ci.producto_id', $this->materiaId)->whereNull('c.anulado_at')->exists();
     }
 
     private function actor(): User

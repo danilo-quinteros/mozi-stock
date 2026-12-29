@@ -146,7 +146,7 @@ final class LibroStock
     }
 
     /**
-     * @param  array{tipo: TipoOperacionInventario, motivo: string|null, sucursal_id: int, sucursal_destino_id: int|null, nota: string|null, clave: string, serie?: string, sin_stock?: list<int>, sin_stock_lotes?: bool}  $cabecera
+     * @param  array{tipo: TipoOperacionInventario, motivo: string|null, sucursal_id: int, sucursal_destino_id: int|null, nota: string|null, clave: string, serie?: string, sin_stock?: list<int>, sin_stock_lotes?: bool, compensar?: list<int>}  $cabecera
      * @param  list<array{sucursal_id: int, producto_id: int, cantidad: string, nombre: string, lote?: array{numero: string, vencimiento: string}, lote_id?: int, replica_de?: int, devolucion?: array{salida: int, previas: list<int>}}>  $cambios  cantidad con signo
      */
     public function registrar(User $actor, array $cabecera, array $cambios): OperacionInventario
@@ -184,7 +184,10 @@ final class LibroStock
      * Cada cambio de un producto con vencimiento puede indicar `lote` ({numero, vencimiento Y-m-d}, para ingresos) o
      * `lote_id`; sin ellos, LibroLotes reparte la salida según el tipo de operación (§ 7.1).
      *
-     * @param  array{tipo: TipoOperacionInventario, motivo: string|null, sucursal_id: int, sucursal_destino_id: int|null, nota: string|null, clave: string, serie?: string, sin_stock?: list<int>, sin_stock_lotes?: bool}  $cabecera
+     * `compensar` nombra los productos cuyo faltante «Sin lote» se cubre en esta operación (por defecto, los que
+     * ingresan). Lo usa la corrección de una compra, que es un ingreso y una salida: se cubre al final, con el saldo real.
+     *
+     * @param  array{tipo: TipoOperacionInventario, motivo: string|null, sucursal_id: int, sucursal_destino_id: int|null, nota: string|null, clave: string, serie?: string, sin_stock?: list<int>, sin_stock_lotes?: bool, compensar?: list<int>}  $cabecera
      * @param  list<array{sucursal_id: int, producto_id: int, cantidad: string, nombre: string, lote?: array{numero: string, vencimiento: string}, lote_id?: int, replica_de?: int, devolucion?: array{salida: int, previas: list<int>}}>  $cambios
      */
     public function aplicar(User $actor, array $cabecera, array $cambios): OperacionInventario
@@ -254,7 +257,7 @@ final class LibroStock
         }
 
         $cambiosLote = array_values(array_filter($cambios, fn (array $c): bool => isset($conLote[(int) $c['producto_id']])));
-        $planLotes = $cambiosLote === [] ? null : $this->lotes->preparar($empresaId, $cabecera['tipo'], $cambiosLote, $previos, $sinStockLotes);
+        $planLotes = $cambiosLote === [] ? null : $this->lotes->preparar($empresaId, $cabecera['tipo'], $cambiosLote, $previos, $sinStockLotes, $cabecera['compensar'] ?? null);
 
         // En productos con lote, los faltantes los informa LibroLotes (vendible y vencido).
         foreach ($planLotes['errores'] ?? [] as $clave => $mensajes) {

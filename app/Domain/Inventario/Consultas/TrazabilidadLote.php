@@ -22,7 +22,9 @@ final class TrazabilidadLote
             ->join('users as u', 'u.id', '=', 'o.usuario_id')
             ->leftJoin('sucursales as d', fn ($j) => $j->on('d.id', '=', 'o.sucursal_destino_id')->where('d.empresa_id', $empresaId))
             ->leftJoin('ventas as v', fn ($j) => $j->on('v.operacion_inventario_id', '=', 'o.id')->where('v.empresa_id', $empresaId))
-            ->leftJoin('compras as c', fn ($j) => $j->on('c.operacion_inventario_id', '=', 'o.id')->where('c.empresa_id', $empresaId))
+            // La compra que ingresó el lote o, si la operación la anuló, la anulada.
+            ->leftJoin('compras as c', fn ($j) => $j->where('c.empresa_id', $empresaId)->where(fn ($w) => $w
+                ->whereColumn('c.operacion_inventario_id', 'o.id')->orWhereColumn('c.operacion_anulacion_id', 'o.id')))
             ->leftJoin('proveedores as pr', fn ($j) => $j->on('pr.id', '=', 'c.proveedor_id')->where('pr.empresa_id', $empresaId))
             ->leftJoin('devoluciones as dv', fn ($j) => $j->on('dv.operacion_inventario_id', '=', 'o.id')->where('dv.empresa_id', $empresaId))
             ->leftJoin('ventas as vd', fn ($j) => $j->on('vd.id', '=', 'dv.venta_id')->where('vd.empresa_id', $empresaId))

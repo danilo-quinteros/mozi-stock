@@ -3,6 +3,8 @@
 use App\Domain\CatalogoExterno\Actions\DescargarCatalogoCentral;
 use App\Domain\CatalogoExterno\Actions\SincronizarEmpresa;
 use App\Domain\CatalogoExterno\Actions\VincularEmpresaProveedor;
+use App\Domain\Compras\Actions\AnularCompra;
+use App\Domain\Compras\Actions\CorregirCompra;
 use App\Domain\ListasCompartidas\Actions\ConvertirEnCompra;
 use App\Domain\ListasCompartidas\Actions\ConvertirEnVenta;
 use App\Domain\ListasCompartidas\Actions\EnviarLista;
@@ -35,6 +37,7 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 
@@ -387,6 +390,19 @@ test('convertir en compra: Nueva compra llenada con Cyclone, una sola compra por
     // Abrir otra vez no llena nada.
     $abrir()->assertSet('listaCompraId', null)->assertSet('lineas', []);
     Livewire::actingAs($this->adminDist)->test(Ver::class, ['codigo' => $lista->codigo])->assertSee('Ver la compra');
+
+    // Corregir la compra pasa la lista a la corregida; anularla la deja libre para convertirse otra vez (29/12/2026).
+    $corregida = app(CorregirCompra::class)->ejecutar($this->adminDist, $compra, [
+        'motivo' => 'Llegaron menos esponjas', 'sucursal_id' => $compra->sucursal_id, 'proveedor_id' => $compra->proveedor_id, 'referencia' => $compra->referencia,
+        'lineas' => [['producto_id' => $this->shampooDist->id, 'cantidad' => '4', 'costo' => '12.25'], ['producto_id' => $esponjaDist, 'cantidad' => '9', 'costo' => '5']],
+        'condicion' => 'credito', 'vencimiento' => now()->addDays(15)->toDateString(), 'metodo' => null, 'efectivo' => null, 'electronico' => null, 'clave' => (string) Str::uuid(),
+    ]);
+    expect($lista->refresh()->compra_id)->toBe($corregida->id)->and($corregida->total)->toBe('94.00');
+    app(AnularCompra::class)->ejecutar($this->adminDist, $corregida, ['motivo' => 'No llegó el pedido']);
+    expect($lista->refresh()->compra_id)->toBeNull();
+    $abrir()->assertSet('listaCompraId', $lista->id)->set('condicion', 'credito')->set('vencimiento', now()->addDays(15)->toDateString())
+        ->call('revisar')->call('confirmar')->assertHasNoErrors();
+    expect($lista->refresh()->compra_id)->toBe(Compra::withoutGlobalScopes()->latest('id')->value('id'));
 
     // Cyclone confirma su venta: la lista queda concretada para los dos.
     $this->actingAs($this->adminCyclone);

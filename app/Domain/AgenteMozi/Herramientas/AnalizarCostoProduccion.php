@@ -370,6 +370,7 @@ final class AnalizarCostoProduccion extends HerramientaProduccion
             ->leftJoin('proveedores as pr', fn (JoinClause $j) => $j->on('pr.id', '=', 'c.proveedor_id')->on('pr.empresa_id', '=', 'c.empresa_id'))
             ->where('ci.empresa_id', $contexto->empresaId)
             ->whereIn('ci.producto_id', $materias)
+            ->whereNull('c.anulado_at')
             ->where('c.fecha', '>=', $inicio)
             ->where('c.fecha', '<', $fin)
             ->orderByDesc('c.fecha')->orderByDesc('ci.id')

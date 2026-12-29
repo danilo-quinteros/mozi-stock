@@ -232,9 +232,10 @@ final class LibroLotes
      * @param  list<array<string, mixed>>  $cambios  solo de productos con lote
      * @param  array<string, string>  $totales  «sucursal:producto» => stock_niveles.cantidad antes de la operación
      * @param  array<int, true>  $sinStock  productos cuyo faltante puede quedar en «Sin lote» bajo cero
+     * @param  list<int>|null  $compensar  productos cuyo «Sin lote» bajo cero se cubre ahora; null = los que ingresan
      * @return array{movimientos: list<array{stock_lote_id: int, sucursal_id: int, producto_id: int, lote_id: int, cantidad: string, saldo_anterior: string, saldo_posterior: string}>, errores: array<string, list<string>>}
      */
-    public function preparar(int $empresaId, TipoOperacionInventario $tipo, array $cambios, array $totales, array $sinStock = []): array
+    public function preparar(int $empresaId, TipoOperacionInventario $tipo, array $cambios, array $totales, array $sinStock = [], ?array $compensar = null): array
     {
         $pares = [];
         $nombres = [];
@@ -421,7 +422,8 @@ final class LibroLotes
         }
 
         // 6. Lo que quedó «Sin lote» bajo cero se cubre con lo que acaba de ingresar.
-        $ingresos = array_fill_keys(array_map(fn (array $c): string => $c['sucursal_id'].':'.$c['producto_id'], array_values(array_filter($cambios, $positivo))), true);
+        $cubrir = $compensar === null ? $positivo : fn (array $c): bool => in_array((int) $c['producto_id'], $compensar, true);
+        $ingresos = array_fill_keys(array_map(fn (array $c): string => $c['sucursal_id'].':'.$c['producto_id'], array_values(array_filter($cambios, $cubrir))), true);
         array_push($movimientos, ...$this->compensar($empresaId, $hoy, $estado, $ingresos));
 
         return ['movimientos' => $movimientos, 'errores' => $errores];

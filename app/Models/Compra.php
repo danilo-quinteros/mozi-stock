@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\MetodoPago;
+use App\Models\Concerns\Anulable;
 use App\Models\Concerns\BelongsToEmpresa;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -14,7 +15,10 @@ use LogicException;
 /**
  * Compra: ingresó stock en su sucursal y generó una sola salida de caja por lo pagado al
  * confirmar. Si quedó saldo (crédito o parcial), su deuda vive en CuentaPagar.
- * Inmutable; comparte el correlativo COM con su operación de inventario.
+ * Comparte el correlativo COM con su operación de inventario.
+ *
+ * Inmutable: quien tiene compras.corregir puede anularla, una sola vez (AnularCompra), o corregirla, que es anularla y
+ * registrar la que la reemplaza (CorregirCompra). Las anuladas no suman en listados, reportes ni costos.
  *
  * @property int $id
  * @property int $empresa_id
@@ -36,16 +40,24 @@ use LogicException;
  * @property string $monto_electronico
  * @property bool $pago_externo
  * @property string $clave_idempotencia
+ * @property Carbon|null $anulado_at
+ * @property int|null $anulado_por
+ * @property string|null $motivo_anulacion
+ * @property int|null $operacion_anulacion_id
+ * @property int|null $corrige_compra_id la compra anulada que esta reemplaza
  * @property Carbon $created_at
  * @property-read Sucursal $sucursal
  * @property-read Proveedor|null $proveedor
  * @property-read User $usuario
  * @property-read OperacionInventario $operacion
  * @property-read CuentaPagar|null $cuentaPagar
+ * @property-read User|null $anuladoPor
+ * @property-read Compra|null $corrige
+ * @property-read Compra|null $reemplazo
  */
 class Compra extends Model
 {
-    use BelongsToEmpresa;
+    use Anulable, BelongsToEmpresa;
 
     public const UPDATED_AT = null;
 
@@ -62,12 +74,18 @@ class Compra extends Model
             'pago_externo' => 'boolean',
             'monto_efectivo' => 'decimal:2',
             'monto_electronico' => 'decimal:2',
+            'anulado_at' => 'datetime',
         ];
     }
 
     protected static function booted(): void
     {
-        static::updating(fn () => throw new LogicException('Una compra registrada no se modifica.'));
+        static::updating(function (Compra $compra): void {
+            if ($compra->getOriginal('anulado_at') !== null
+                || array_diff(array_keys($compra->getDirty()), ['anulado_at', 'anulado_por', 'motivo_anulacion', 'operacion_anulacion_id']) !== []) {
+                throw new LogicException('Una compra registrada no se modifica: solo se anula, una vez.');
+            }
+        });
         static::deleting(fn () => throw new LogicException('Una compra registrada no se elimina.'));
     }
 
@@ -114,6 +132,26 @@ class Compra extends Model
     public function operacion(): BelongsTo
     {
         return $this->belongsTo(OperacionInventario::class, 'operacion_inventario_id');
+    }
+
+    /**
+     * La compra equivocada que esta reemplazó.
+     *
+     * @return BelongsTo<Compra, $this>
+     */
+    public function corrige(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'corrige_compra_id');
+    }
+
+    /**
+     * La compra corregida que reemplazó a esta.
+     *
+     * @return HasOne<Compra, $this>
+     */
+    public function reemplazo(): HasOne
+    {
+        return $this->hasOne(self::class, 'corrige_compra_id');
     }
 
     /**

@@ -71,7 +71,7 @@
                             $positivo = Decimal::comparar((string) $movimiento->cantidad, '0') > 0;
                             $motivo = TipoOperacionInventario::etiquetaMotivo($movimiento->motivo);
                             // Una compra solo resta a un lote cuando cubre lo que ya se había usado sin stock registrado.
-                            $cubre = $tipo === TipoOperacionInventario::Compra && ! $positivo;
+                            $cubre = $tipo === TipoOperacionInventario::Compra && ! $positivo && $movimiento->motivo === null;
                         @endphp
                         <tr wire:key="movimiento-lote-{{ $movimiento->id }}">
                             <td data-label="{{ __('Fecha') }}">{{ \Illuminate\Support\Carbon::parse($movimiento->created_at, 'UTC')->timezone(config('mozistock.business_timezone'))->format('d/m/Y H:i') }}</td>

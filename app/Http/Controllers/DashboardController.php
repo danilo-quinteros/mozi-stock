@@ -78,7 +78,7 @@ class DashboardController extends Controller
 
         return [
             'sucursal' => $sucursalId === null ? null : Sucursal::query()->whereKey($sucursalId)->value('nombre'),
-            'cobros' => Cobros::resumen($empresaId, $hoy, $sucursalId),
+            'cobros' => Cobros::resumen($empresaId, $hoy, $sucursalId)['cobrado'],
             'ventas' => VentasPeriodo::totales($empresaId, $hoy, $sucursalId),
             'porCobrar' => CuentasPorCobrar::resumen($empresaId, $sucursalId),
             'alertas' => ListadoProductos::contarAlertas($empresaId, $sucursalId),

@@ -156,7 +156,7 @@ final class ProyeccionFlujoCaja extends HerramientaNegocio
 
     /**
      * Promedio diario de los últimos días completos (sin hoy) de lo cobrado al vender y de lo pagado
-     * en compras, gastos y reembolsos. null si no hubo movimientos: no se inventa una tendencia.
+     * en compras (sin las anuladas), gastos y reembolsos. null si no hubo movimientos: no se inventa una tendencia.
      *
      * @return array{0: string|null, 1: string|null}
      */
@@ -165,12 +165,13 @@ final class ProyeccionFlujoCaja extends HerramientaNegocio
         $fin = $contexto->fechaReferencia->startOfDay();
         $fila = DB::table('movimientos_caja as m')
             ->leftJoin('pagos_venta as pv', fn ($j) => $j->on('pv.id', '=', 'm.origen_id')->where('m.origen_tipo', '=', 'pago_venta'))
+            ->leftJoin('compras as co', fn ($j) => $j->on('co.id', '=', 'm.origen_id')->where('m.origen_tipo', '=', 'compra'))
             ->where('m.empresa_id', $contexto->empresaId)
             ->where('m.fecha_operacion', '>=', $fin->subDays(self::DIAS_TENDENCIA)->utc())
             ->where('m.fecha_operacion', '<', $fin->utc())
             ->first([
                 DB::raw("COALESCE(SUM(CASE WHEN m.sentido = 'ingreso' AND pv.tipo = 'inicial' THEN m.monto ELSE 0 END), 0) AS entradas"),
-                DB::raw("COALESCE(SUM(CASE WHEN m.sentido = 'egreso' AND m.origen_tipo IN ('compra', 'egreso', 'devolucion') THEN m.monto ELSE 0 END), 0) AS salidas"),
+                DB::raw("COALESCE(SUM(CASE WHEN m.sentido = 'egreso' AND m.origen_tipo IN ('compra', 'egreso', 'devolucion') AND co.anulado_at IS NULL THEN m.monto ELSE 0 END), 0) AS salidas"),
                 DB::raw('COUNT(*) AS movimientos'),
             ]);
 

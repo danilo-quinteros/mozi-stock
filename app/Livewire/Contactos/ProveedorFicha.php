@@ -84,7 +84,7 @@ class ProveedorFicha extends Component
     public function render(): View
     {
         $proveedor = $this->proveedor();
-        $compras = ListadoCompras::consulta((int) $this->actor()->empresa_id, '', null, $proveedor->id);
+        $compras = ListadoCompras::consulta((int) $this->actor()->empresa_id, '', null, $proveedor->id)->whereNull('c.anulado_at');
 
         $totalComprado = Decimal::redondear((string) (clone $compras)->reorder()->sum('c.total'));
 

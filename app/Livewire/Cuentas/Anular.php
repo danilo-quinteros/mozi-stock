@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Cuentas;
 
+use App\Domain\Compras\Actions\AnularCompra;
 use App\Domain\Creditos\Actions\AnularCobro;
 use App\Domain\Creditos\Actions\AnularCuentaCobrar;
 use App\Domain\CuentasPagar\Actions\AnularObligacion;
@@ -9,6 +10,7 @@ use App\Domain\CuentasPagar\Actions\AnularPagoCuenta;
 use App\Livewire\Concerns\EligeCaja;
 use App\Models\Cobro;
 use App\Models\CobroAplicacion;
+use App\Models\Compra;
 use App\Models\CuentaCobrar;
 use App\Models\CuentaPagar;
 use App\Models\PagoCuentaPagar;
@@ -23,7 +25,7 @@ use Livewire\Component;
 
 /**
  * Modal compartido para que el administrador anule (31/10/2026) un cobro, un pago de cuenta por
- * pagar, una cuenta por cobrar manual o una obligación manual. Las páginas lo abren con el evento
+ * pagar, una cuenta por cobrar manual, una obligación manual o una compra (29/12/2026). Las páginas lo abren con el evento
  * «anular» ({tipo, id}). Si el registro movió efectivo, se elige la caja de la contrapartida
  * (por defecto su mismo turno si sigue abierto) o «externo». Las acciones validan y bloquean todo.
  */
@@ -31,7 +33,7 @@ class Anular extends Component
 {
     use EligeCaja;
 
-    private const TIPOS = ['cobro', 'pago', 'cuenta', 'obligacion'];
+    private const TIPOS = ['cobro', 'pago', 'cuenta', 'obligacion', 'compra'];
 
     /** Página a la que se vuelve tras anular. */
     #[Locked]
@@ -67,12 +69,14 @@ class Anular extends Component
         $this->resetValidation();
         unset($this->resumen, $this->opcionesCaja);
 
-        if ($registro instanceof Cobro || $registro instanceof PagoCuentaPagar) {
+        if ($registro instanceof Cobro || $registro instanceof PagoCuentaPagar || $registro instanceof Compra) {
             $this->sucursal_id = (string) $registro->sucursal_id;
             $this->elegirCajaPorDefecto();
 
             if ($registro->turno_caja_id !== null && array_key_exists($registro->turno_caja_id, $this->opcionesCaja())) {
                 $this->caja = (string) $registro->turno_caja_id;
+            } elseif ($registro instanceof Compra && $registro->pago_externo && array_key_exists('externo', $this->opcionesCaja())) {
+                $this->caja = 'externo';
             }
         } else {
             $this->sucursal_id = null;
@@ -82,7 +86,7 @@ class Anular extends Component
         $this->abierto = true;
     }
 
-    public function confirmar(AnularCobro $cobros, AnularPagoCuenta $pagos, AnularCuentaCobrar $cuentas, AnularObligacion $obligaciones): void
+    public function confirmar(AnularCobro $cobros, AnularPagoCuenta $pagos, AnularCuentaCobrar $cuentas, AnularObligacion $obligaciones, AnularCompra $compras): void
     {
         $this->resetValidation();
         $actor = $this->actor();
@@ -93,6 +97,7 @@ class Anular extends Component
             $registro instanceof Cobro => __('Cobro :codigo anulado.', ['codigo' => $cobros->ejecutar($actor, $registro, $dinero)->codigo()]),
             $registro instanceof PagoCuentaPagar => __('Pago de :importe anulado.', ['importe' => Decimal::bs($pagos->ejecutar($actor, $registro, $dinero)->monto)]),
             $registro instanceof CuentaCobrar => __('Cuenta :codigo anulada.', ['codigo' => $cuentas->ejecutar($actor, $registro, ['motivo' => $this->motivo])->codigo()]),
+            $registro instanceof Compra => __('Compra :codigo anulada.', ['codigo' => $compras->ejecutar($actor, $registro, $dinero)->codigo()]),
             default => __('Obligación :codigo anulada.', ['codigo' => $obligaciones->ejecutar($actor, $registro, ['motivo' => $this->motivo])->codigo()]),
         };
 
@@ -136,6 +141,20 @@ class Anular extends Component
             ];
         }
 
+        if ($registro instanceof Compra) {
+            $saldo = $registro->cuentaPagar->saldo_pendiente ?? '0.00';
+
+            return [
+                'titulo' => __('Anular compra :codigo', ['codigo' => $registro->codigo()]),
+                'texto' => implode(' ', array_filter([
+                    __('Úsalo si la compra no debió existir, por ejemplo si se registró dos veces. Sale del stock lo que ingresó.'),
+                    Decimal::comparar($registro->pagado, '0', 2) > 0 ? __('Hoy se registra la entrada (devolución) de :importe.', ['importe' => Decimal::bs($registro->pagado)]) : null,
+                    Decimal::comparar($saldo, '0', 2) > 0 ? __('Su deuda de :saldo queda anulada.', ['saldo' => Decimal::bs($saldo)]) : null,
+                ])),
+                'efectivo' => Decimal::comparar($registro->monto_efectivo, '0', 2) > 0,
+            ];
+        }
+
         return [
             'titulo' => $registro instanceof CuentaCobrar
                 ? __('Anular cuenta :codigo', ['codigo' => $registro->codigo()])
@@ -158,12 +177,13 @@ class Anular extends Component
     /**
      * El registro, de la empresa del usuario (el scope responde 404 para otra) y autorizado.
      */
-    private function registro(string $tipo, int $id): Cobro|PagoCuentaPagar|CuentaCobrar|CuentaPagar
+    private function registro(string $tipo, int $id): Cobro|PagoCuentaPagar|CuentaCobrar|CuentaPagar|Compra
     {
         $registro = match ($tipo) {
             'cobro' => Cobro::query()->findOrFail($id),
             'pago' => PagoCuentaPagar::query()->findOrFail($id),
             'cuenta' => CuentaCobrar::query()->findOrFail($id),
+            'compra' => Compra::query()->findOrFail($id),
             default => CuentaPagar::query()->findOrFail($id),
         };
         $this->authorize('anular', $registro instanceof PagoCuentaPagar ? $registro->cuenta : $registro);

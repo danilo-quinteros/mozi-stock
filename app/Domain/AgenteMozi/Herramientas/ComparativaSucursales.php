@@ -62,7 +62,7 @@ final class ComparativaSucursales extends HerramientaNegocio
             $devuelto = Decimal::redondear((string) ($devueltas->get($id)->importe ?? '0'));
             $antes = Decimal::restar(Decimal::redondear((string) ($ventasAntes->get($id)->valor ?? '0')), Decimal::redondear((string) ($devueltasAntes->get($id)->importe ?? '0')), 2);
             $cantidad = (int) ($ventas->get($id)->ventas ?? 0);
-            $cobro = Decimal::redondear((string) ($cobrado->get($id)->total ?? '0'));
+            $cobro = Decimal::redondear((string) ($cobrado->get($id)->cobrado ?? '0'));
 
             if (! $sucursal->activa && $cantidad === 0 && $this->cero($devuelto) && $this->cero($cobro) && $this->cero($antes)) {
                 continue;

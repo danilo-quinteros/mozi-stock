@@ -189,7 +189,7 @@ class ReportesCsvController extends Controller
 
     private function cobros(User $actor, Periodo $periodo, ?int $sucursalId, string $metodo, string $buscar, string $nombre): StreamedResponse
     {
-        $filas = Cobros::detalle((int) $actor->empresa_id, $periodo, $sucursalId, $metodo, $buscar)->cursor();
+        $filas = Cobros::detalle((int) $actor->empresa_id, $periodo, $sucursalId, $metodo, $buscar, soloCobros: true)->cursor();
 
         return Csv::descargar($nombre, [__('Fecha de cobro'), __('Concepto'), __('Venta'), __('Cliente'), __('Sucursal que recibió'), __('Recibió'), __('Vendedor'), __('Efectivo'), __('Electrónico'), __('Cobrado')],
             function () use ($filas): iterable {

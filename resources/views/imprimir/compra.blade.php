@@ -4,6 +4,7 @@
     :volver="route('compras.ver', $compra)" volver-etiqueta="Volver a la compra">
     <p><b>{{ __('Proveedor:') }}</b> {{ $compra->proveedor->nombre ?? __('Sin proveedor') }}@if ($compra->proveedor?->documento) {{ __('· NIT/CI :documento', ['documento' => $compra->proveedor->documento]) }}@endif<br>
         <b>{{ __('Sucursal:') }}</b> {{ $compra->sucursal->nombre }} · <b>{{ __('Registró:') }}</b> {{ $compra->usuario->name }} · <b>{{ __('Entrada de stock:') }}</b> {{ $compra->operacion->codigo() }}
+        @if ($compra->estaAnulado())<br><b>{{ __('ANULADA') }}</b> · {{ $compra->descripcionAnulacion() }}@endif
         @if ($compra->referencia)<br><b>{{ __('Referencia:') }}</b> {{ $compra->referencia }}@endif</p>
     <table>
         <thead><tr><th>{{ __('Producto') }}</th><th class="der">{{ __('Cantidad') }}</th><th class="der">{{ __('Costo unitario') }}</th><th class="der">{{ __('Subtotal') }}</th></tr></thead>
