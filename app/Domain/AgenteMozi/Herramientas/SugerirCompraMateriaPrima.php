@@ -190,7 +190,7 @@ final class SugerirCompraMateriaPrima extends HerramientaProduccion
                 $n('utilizable', __('Utilizable')), $n('minimo', __('Mínimo')), $n('maximo', __('Máximo')),
                 $n('a_comprar', $incluirPlan ? __('A comprar para las órdenes y el plan') : __('A comprar para las órdenes')), $t('supera_maximo', __('Supera el máximo')),
                 $n('sugerido_minimo_maximo', __('Sugerencia por mínimo y máximo')), $t('ultimo_proveedor', __('Último proveedor')),
-                $this->col('fecha_ultima_compra', __('Última compra'), 'date'), $d('costo_estimado', __('Costo unitario estimado')), $t('origen_costo', __('Origen del costo')),
+                $this->col('fecha_ultima_compra', __('Última compra'), 'date'), $this->costo('costo_estimado', __('Costo unitario estimado')), $t('origen_costo', __('Origen del costo')),
                 $d('presupuesto', __('Presupuesto estimado')), $d('presupuesto_sugerido', __('Presupuesto de la sugerencia')),
             ], $filas, $meta, 'Por sucursal y materia prima: lo que piden las emitidas'.($incluirPlan ? ' y el plan (necesidad_plan, en la sucursal de producción)' : '')
                 .' (a_comprar) y, aparte, la sugerencia por mínimo y máximo. Solo filas con algo que comprar.'

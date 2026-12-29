@@ -48,6 +48,8 @@ use Illuminate\Validation\ValidationException;
  *
  * Producción (ESPECIFICACION_PRODUCCION.md § 4.2 y § 9): el ingreso de materia prima es esta misma compra, y cada
  * compra recalcula el costo promedio ponderado de las materias primas compradas (CostoPromedio).
+ *
+ * El costo unitario admite hasta 6 decimales (29/12/2026: materia prima por ml o g); los importes siguen en céntimos.
  */
 final class RegistrarCompra
 {
@@ -265,10 +267,10 @@ final class RegistrarCompra
         foreach ($cantidades as $indice => $linea) {
             $productoId = $linea['producto_id'];
             $valor = $lista[$indice]['costo'] ?? '';
-            $costo = Decimal::normalizar(is_scalar($valor) ? (string) $valor : '', Decimal::ESCALA_DINERO);
+            $costo = CalculadoraCompra::costo(is_scalar($valor) ? (string) $valor : '');
 
-            if ($costo === null || Decimal::comparar($costo, '0', 2) < 0) {
-                $errores[] = __(':linea: el costo unitario debe ser un importe válido (hasta 2 decimales).', ['linea' => $linea['nombre']]);
+            if ($costo === null) {
+                $errores[] = __(':linea: el costo unitario debe ser un importe válido (hasta 6 decimales).', ['linea' => $linea['nombre']]);
 
                 continue;
             }
@@ -303,7 +305,7 @@ final class RegistrarCompra
 
             if ($lote !== null && $grupo['lote']['vencimiento'] !== $lote['vencimiento']) {
                 $errores[] = __(':producto: el lote :lote tiene dos vencimientos distintos.', ['producto' => $linea['nombre'], 'lote' => $grupo['lote']['numero']]);
-            } elseif (Decimal::comparar($grupo['costo'], $costo, 2) !== 0) {
+            } elseif (Decimal::comparar($grupo['costo'], $costo, Decimal::ESCALA_COSTO) !== 0) {
                 $errores[] = $lote === null
                     ? __(':producto aparece en varias líneas con costos distintos; déjalo en una sola línea.', ['producto' => $linea['nombre']])
                     : __(':producto, lote :lote: aparece en varias líneas con costos distintos; déjalo en una sola línea.', ['producto' => $linea['nombre'], 'lote' => $lote['numero']]);
@@ -312,11 +314,21 @@ final class RegistrarCompra
             }
         }
 
+        foreach ($grupos as $clave => $grupo) {
+            $grupos[$clave]['subtotal'] = $subtotal = CalculadoraCompra::subtotal($grupo['cantidad'], $grupo['costo']);
+
+            if (CalculadoraCompra::quedaEnCero($grupo['costo'], $subtotal)) {
+                $errores[] = __(':linea: :cantidad a :costo suma Bs 0,00. Revisa la cantidad y el costo.', [
+                    'linea' => $grupo['nombre'], 'cantidad' => trim(Decimal::formatear($grupo['cantidad']).' '.$grupo['unidad']), 'costo' => Decimal::bsCosto($grupo['costo']),
+                ]);
+            }
+        }
+
         if ($errores !== []) {
             throw ValidationException::withMessages(['lineas' => array_values(array_unique($errores))]);
         }
 
-        return array_values(array_map(fn (array $g) => ['subtotal' => CalculadoraCompra::subtotal($g['cantidad'], $g['costo'])] + $g, $grupos));
+        return array_values($grupos);
     }
 
     /**

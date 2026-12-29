@@ -91,7 +91,7 @@
                                     wire:model.live.debounce.400ms="lineas.{{ $fila['indice'] }}.costo">
                             </td>
                             <td data-label="{{ __('Subtotal') }}" @class(['danger-text' => $fila['subtotal'] === null])>
-                                {{ $fila['subtotal'] === null ? __($avisoSubtotal ?? 'Revisa cantidad y costo') : Decimal::bs($fila['subtotal']) }}
+                                {{ $fila['subtotal'] === null ? ($fila['aviso'] ?? __($avisoSubtotal ?? 'Revisa cantidad y costo')) : Decimal::bs($fila['subtotal']) }}
                             </td>
                         @elseif ($soloCantidad)
                             <td data-label="{{ __('Cantidad') }}">

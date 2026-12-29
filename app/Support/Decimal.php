@@ -6,13 +6,16 @@ use InvalidArgumentException;
 
 /**
  * Aritmética y formato decimal sin float (bcmath). Dinero con 2 decimales,
- * cantidades de inventario con 3. Todo valor se verifica como numérico antes de operar.
+ * cantidades de inventario con 3 y costos unitarios con hasta 6. Todo valor se verifica como numérico antes de operar.
  */
 final class Decimal
 {
     public const ESCALA_DINERO = 2;
 
     public const ESCALA_CANTIDAD = 3;
+
+    /** Costo de una unidad: puede ser menor que un céntimo (Bs 0,0018 por ml). Los importes siguen en céntimos. */
+    public const ESCALA_COSTO = 6;
 
     /**
      * Acepta "12", "12.5" o "12,5" (sin separador de miles). Devuelve el valor
@@ -97,6 +100,16 @@ final class Decimal
     }
 
     /**
+     * Quita los ceros sobrantes sin bajar de 2 decimales: "1.800000" → "1.80", "0.001800" → "0.0018".
+     */
+    public static function sinCeros(string $valor): string
+    {
+        [$entero, $decimales] = array_pad(explode('.', $valor), 2, '');
+
+        return $entero.'.'.str_pad(rtrim($decimales, '0'), self::ESCALA_DINERO, '0');
+    }
+
+    /**
      * Formato boliviano: miles con punto y decimales con coma, sin ceros sobrantes.
      */
     public static function formatear(string|int|null $valor, int $minDecimales = 0, int $maxDecimales = self::ESCALA_CANTIDAD): string
@@ -114,6 +127,14 @@ final class Decimal
     public static function bs(string|int|null $valor): string
     {
         return 'Bs '.self::formatear($valor, self::ESCALA_DINERO, self::ESCALA_DINERO);
+    }
+
+    /**
+     * Costo unitario: 2 decimales y, solo si hacen falta, hasta 6 (Bs 1,80 · Bs 0,0018).
+     */
+    public static function bsCosto(string|int|null $valor): string
+    {
+        return 'Bs '.self::formatear($valor, self::ESCALA_DINERO, self::ESCALA_COSTO);
     }
 
     /**

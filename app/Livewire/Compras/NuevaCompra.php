@@ -139,7 +139,7 @@ class NuevaCompra extends Component
             ->pluck('costo_unitario', 'producto_id');
 
         foreach ($faltan as $id) {
-            $this->ultimosCostos[$id] = isset($costos[$id]) ? (string) $costos[$id] : null;
+            $this->ultimosCostos[$id] = isset($costos[$id]) ? Decimal::sinCeros((string) $costos[$id]) : null;
         }
     }
 
@@ -384,9 +384,16 @@ class NuevaCompra extends Component
             }
 
             $cantidad = Decimal::normalizar($linea['cantidad'], Decimal::ESCALA_CANTIDAD);
-            $costo = Decimal::normalizar($linea['costo'] ?? '', Decimal::ESCALA_DINERO);
-            $subtotal = $cantidad === null || $costo === null || Decimal::comparar($cantidad, '0') <= 0 || Decimal::comparar($costo, '0', 2) < 0
+            $costo = CalculadoraCompra::costo($linea['costo'] ?? '');
+            $subtotal = $cantidad === null || $costo === null || Decimal::comparar($cantidad, '0') <= 0
                 ? null : CalculadoraCompra::subtotal($cantidad, $costo);
+            $aviso = null;
+
+            // RegistrarCompra rechaza esta línea: se avisa mientras se escribe.
+            if ($costo !== null && $subtotal !== null && CalculadoraCompra::quedaEnCero($costo, $subtotal)) {
+                [$subtotal, $aviso] = [null, __('Suma Bs 0,00')];
+            }
+
             $valido = $valido && $subtotal !== null;
             $unidades = $cantidad === null ? $unidades : Decimal::sumar($unidades, $cantidad);
 
@@ -395,7 +402,7 @@ class NuevaCompra extends Component
             }
 
             $total = $subtotal === null ? $total : Decimal::sumar($total, $subtotal, 2);
-            $filas[] = compact('indice', 'clave', 'producto', 'cantidad', 'costo', 'subtotal', 'lote', 'vence', 'vencido')
+            $filas[] = compact('indice', 'clave', 'producto', 'cantidad', 'costo', 'subtotal', 'aviso', 'lote', 'vence', 'vencido')
                 + ['numeroLote' => trim($linea['lote'] ?? '')];
         }
 

@@ -948,8 +948,30 @@ test('whoever has Producción in a single branch gets every production tool and 
     }
 
     foreach ($consultas as $fuente => $campo) {
-        $todas = paConsulta($this->admin, ['source' => $fuente, 'fields' => [$campo, 'sucursal']])['filas'];
+        // Se comparan ordenadas: la consulta ordena por el campo y la base decide entre dos sucursales con el mismo valor.
+        $filas = fn (User $usuario): array => collect(paConsulta($usuario, ['source' => $fuente, 'fields' => [$campo, 'sucursal']])['filas'])
+            ->sortBy([[$campo, 'asc'], ['sucursal', 'asc']])->values()->all();
+        $todas = $filas($this->admin);
         expect(array_column($todas, 'sucursal'))->toContain('Norte')->toContain('Casa Matriz')
-            ->and(paConsulta($itinerante, ['source' => $fuente, 'fields' => [$campo, 'sucursal']])['filas'])->toEqual($todas, $fuente);
+            ->and($filas($itinerante))->toEqual($todas, $fuente);
     }
+});
+
+test('a raw material that costs less than a cent per ml shows its complete unit cost, and the amounts stay in cents', function () {
+    $ml = paUnidad($this->empresa, 'Mililitro', 'ml', true);
+    $alcohol = app(GuardarMateriaPrima::class)->crear($this->admin, ['nombre' => 'Alcohol', 'unidad_medida_id' => $ml->id, 'stock_minimo' => '30000', 'controla_vencimiento' => false]);
+    paComprar($this->admin, $this->matriz, [['producto_id' => $alcohol->id, 'cantidad' => '25000', 'costo' => '0.0018']]);
+
+    $compras = paConsulta($this->admin, ['source' => 'productos_comprados', 'fields' => ['producto', 'costo_unitario', 'subtotal']])['filas'];
+    $resumen = paConsulta($this->admin, ['source' => 'productos_comprados', 'group_by' => ['producto'], 'measures' => ['costo_promedio', 'costo_minimo', 'costo_maximo', 'importe']])['filas'];
+    $materias = paConsulta($this->admin, ['source' => 'materias_primas', 'fields' => ['materia_prima', 'costo_promedio', 'valor_costo'],
+        'filters' => [['field' => 'sucursal', 'op' => 'equals', 'value' => 'Casa Matriz']]])['filas'];
+    $sugerencia = array_values(array_filter(paHerramienta($this->admin, 'suggest_raw_material_purchase')['compra'], fn (array $f): bool => $f['sucursal'] === 'Casa Matriz'));
+
+    expect(paFila($compras, 'costo_unitario', '0.0018'))->toMatchArray(['subtotal' => '45.00'])
+        ->and(paFila($compras, 'costo_unitario', '1.20'))->toMatchArray(['subtotal' => '12.00'])
+        ->and(paFila($resumen, 'costo_minimo', '0.0018'))->toMatchArray(['costo_promedio' => '0.0018', 'costo_maximo' => '0.0018', 'importe' => '45.00'])
+        ->and(paFila($materias, 'costo_promedio', '0.0018'))->toMatchArray(['valor_costo' => '45.00'])
+        // Mínimo 30.000 ml y hay 25.000: faltan 5.000 ml × 0,0018 = Bs 9,00.
+        ->and(paFila($sugerencia, 'costo_estimado', '0.0018'))->toMatchArray(['sugerido_minimo_maximo' => '5000.000', 'presupuesto_sugerido' => '9.00']);
 });

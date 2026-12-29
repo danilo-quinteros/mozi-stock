@@ -38,7 +38,7 @@ class CompraItem extends Model
     {
         return [
             'cantidad' => 'decimal:3',
-            'costo_unitario' => 'decimal:2',
+            'costo_unitario' => 'decimal:6',
             'subtotal' => 'decimal:2',
         ];
     }

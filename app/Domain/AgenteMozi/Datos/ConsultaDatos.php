@@ -90,9 +90,10 @@ final class ConsultaDatos
 
     /**
      * Valor de la base de datos convertido al tipo del Lienzo: dinero con 2 decimales, cantidades
-     * con 3, porcentajes con 1, siempre como texto decimal (nunca float).
+     * con 3, porcentajes con 1, siempre como texto decimal (nunca float). Un costo unitario pide más $decimales y sale
+     * con los que necesita ("1.80", "0.0018").
      */
-    public static function valor(mixed $valor, string $tipo): string|int|null
+    public static function valor(mixed $valor, string $tipo, int $decimales = Decimal::ESCALA_DINERO): string|int|null
     {
         if ($valor === null) {
             return null;
@@ -103,7 +104,7 @@ final class ConsultaDatos
 
         return match ($tipo) {
             'integer' => (int) $texto,
-            'money' => Decimal::redondear($texto, 2),
+            'money' => Decimal::sinCeros(Decimal::redondear($texto, $decimales)),
             'number' => Decimal::redondear($texto, 3),
             'percent' => Decimal::redondear($texto, 1),
             'date' => substr($texto, 0, 10),
@@ -121,7 +122,7 @@ final class ConsultaDatos
         $limpia = [];
 
         foreach ($columnas as $campo) {
-            $limpia[$campo->nombre] = self::valor($valores[$campo->nombre] ?? null, $campo->tipo);
+            $limpia[$campo->nombre] = self::valor($valores[$campo->nombre] ?? null, $campo->tipo, $campo->decimales);
         }
 
         return $limpia;

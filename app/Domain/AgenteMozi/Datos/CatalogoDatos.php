@@ -9,6 +9,7 @@ use App\Domain\CuentasPagar\Consultas\CuentasPorPagar;
 use App\Domain\Produccion\Consultas\MaterialesEnvasado;
 use App\Models\Producto;
 use App\Models\Venta;
+use App\Support\Decimal;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\Query\JoinClause;
@@ -603,15 +604,15 @@ final class CatalogoDatos
                 $this->campo('sucursal', __('Sucursal'), 'string', 's.nombre'),
                 $this->campo('proveedor', __('Proveedor'), 'string', "COALESCE(pr.nombre, 'Sin proveedor')"),
                 $this->campo('cantidad', __('Cantidad'), 'number', 'ci.cantidad'),
-                $this->campo('costo_unitario', __('Costo unitario'), 'money', 'ci.costo_unitario'),
+                $this->campo('costo_unitario', __('Costo unitario'), 'money', 'ci.costo_unitario', decimales: Decimal::ESCALA_COSTO),
                 $this->campo('subtotal', __('Subtotal'), 'money', 'ci.subtotal'),
                 Campo::medida('conteo', __('Líneas'), 'integer', 'COUNT(*)'),
                 Campo::medida('unidades', __('Unidades'), 'number', 'SUM(ci.cantidad)'),
                 Campo::medida('importe', __('Importe'), 'money', 'SUM(ci.subtotal)'),
                 Campo::medida('compras', __('Compras'), 'integer', 'COUNT(DISTINCT ci.compra_id)'),
-                Campo::medida('costo_promedio', __('Costo promedio'), 'money', 'SUM(ci.subtotal) / NULLIF(SUM(ci.cantidad), 0)'),
-                Campo::medida('costo_minimo', __('Costo mínimo'), 'money', 'MIN(ci.costo_unitario)'),
-                Campo::medida('costo_maximo', __('Costo máximo'), 'money', 'MAX(ci.costo_unitario)'),
+                Campo::medida('costo_promedio', __('Costo promedio'), 'money', 'SUM(ci.subtotal) / NULLIF(SUM(ci.cantidad), 0)', decimales: 4),
+                Campo::medida('costo_minimo', __('Costo mínimo'), 'money', 'MIN(ci.costo_unitario)', decimales: Decimal::ESCALA_COSTO),
+                Campo::medida('costo_maximo', __('Costo máximo'), 'money', 'MAX(ci.costo_unitario)', decimales: Decimal::ESCALA_COSTO),
             ],
             ['compra', 'fecha', 'producto', 'proveedor', 'cantidad', 'costo_unitario', 'subtotal'],
             ['fecha', 'desc'],
@@ -928,7 +929,7 @@ final class CatalogoDatos
                 $this->campo('maximo', __('Máximo'), 'number', 'p.stock_maximo'),
                 $this->campo('alerta', __('Alerta'), 'string', "CASE WHEN {$existencia} <= 0 THEN 'sin stock' WHEN {$bajo} THEN 'bajo mínimo' WHEN {$sobre} THEN 'sobre máximo' ELSE 'normal' END"),
                 $this->campo('sugerido_comprar', __('Sugerido para comprar'), 'number', "CASE WHEN {$bajo} AND {$tope} - {$existencia} > 0 THEN {$tope} - {$existencia} END"),
-                $this->campo('costo_promedio', __('Costo promedio'), 'money', 'p.costo_promedio'),
+                $this->campo('costo_promedio', __('Costo promedio'), 'money', 'p.costo_promedio', decimales: Decimal::ESCALA_COSTO),
                 $this->campo('valor_costo', __('Valor a costo'), 'money', "{$existencia} * p.costo_promedio"),
                 $this->campo('controla_lote', __('Controla vencimiento'), 'string', "CASE WHEN p.controla_vencimiento = 1 THEN 'sí' ELSE 'no' END"),
                 $this->campo('recetas', __('Recetas que la usan'), 'integer', 'COALESCE(uso.recetas, 0)'),
@@ -981,7 +982,7 @@ final class CatalogoDatos
                 $this->campo('cantidad', __('Cantidad'), 'number', 'ri.cantidad'),
                 $this->campo('unidad', __('Unidad'), 'string', 'mu.nombre'),
                 $this->campo('estado_materia', __('Estado de la materia prima'), 'string', "CASE WHEN m.activo = 1 THEN 'activa' ELSE 'inactiva' END"),
-                $this->campo('costo_promedio', __('Costo promedio'), 'money', 'm.costo_promedio'),
+                $this->campo('costo_promedio', __('Costo promedio'), 'money', 'm.costo_promedio', decimales: Decimal::ESCALA_COSTO),
                 $this->campo('costo_linea', __('Costo de la línea'), 'money', $costoLinea),
                 $this->campo('costo_por_unidad', __('Costo por unidad producida'), 'money', "{$costoLinea} / NULLIF(r.cantidad_base, 0)"),
                 $this->campo('nota', __('Nota'), 'string', 'LEFT(r.nota, 200)'),
@@ -1281,7 +1282,7 @@ final class CatalogoDatos
                 $this->campo('sucursal', __('Sucursal'), 'string', 's.nombre'),
                 $this->campo('cantidad', __('Cantidad'), 'number', 'sl.cantidad'),
                 $this->campo('unidad', __('Unidad'), 'string', 'u.nombre'),
-                $this->campo('costo_promedio', __('Costo promedio'), 'money', 'p.costo_promedio', administrador: true),
+                $this->campo('costo_promedio', __('Costo promedio'), 'money', 'p.costo_promedio', administrador: true, decimales: Decimal::ESCALA_COSTO),
                 $this->campo('valor_costo', __('Valor a costo'), 'money', 'sl.cantidad * p.costo_promedio', administrador: true),
                 ...$this->fechas('l.vencimiento', false),
                 Campo::medida('conteo', __('Registros'), 'integer', 'COUNT(*)'),
@@ -1397,8 +1398,8 @@ final class CatalogoDatos
      * @param  literal-string  $sql
      * @param  literal-string|null  $orden
      */
-    private function campo(string $nombre, string $etiqueta, string $tipo, string $sql, bool $administrador = false, ?string $orden = null): Campo
+    private function campo(string $nombre, string $etiqueta, string $tipo, string $sql, bool $administrador = false, ?string $orden = null, int $decimales = Decimal::ESCALA_DINERO): Campo
     {
-        return new Campo($nombre, $etiqueta, $tipo, $sql, soloAdministrador: $administrador, ordenSql: $orden);
+        return new Campo($nombre, $etiqueta, $tipo, $sql, soloAdministrador: $administrador, ordenSql: $orden, decimales: $decimales);
     }
 }

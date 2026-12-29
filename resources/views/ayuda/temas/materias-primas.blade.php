@@ -12,6 +12,7 @@
 
 <h2>Ingresar materia prima</h2>
 <p><x-ayuda.ui>Ingreso de materia prima</x-ayuda.ui> es una <x-ayuda.enlace tema="compras">compra</x-ayuda.enlace>: eliges el proveedor, añades las materias primas con su costo, lote y vencimiento, y la confirmas. Con cada ingreso el sistema recalcula el <b>costo promedio</b>.</p>
+<x-ayuda.pregunta titulo="Compro por kilo o por litro, pero uso mililitros. ¿Qué costo escribo?">El de <b>un mililitro</b>: divide lo que pagaste entre los mililitros que recibiste y escríbelo con hasta 6 decimales, sin redondear. Por ejemplo, 22.000 ml por Bs 40 son Bs 0,001818 por ml. Revisa que el subtotal coincida con tu factura. Si compras por kilo, recuerda que 1 kg son 1.000 ml solo en el agua; en otros líquidos depende de su densidad.</x-ayuda.pregunta>
 
 <h2>Sugerencia de compra</h2>
 <p>Lista lo que está bajo el mínimo y propone comprar hasta el máximo (o hasta el mínimo si no tiene máximo). Se puede exportar a CSV para enviarla al proveedor.</p>

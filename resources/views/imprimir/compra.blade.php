@@ -12,7 +12,7 @@
                 <tr>
                     <td>{{ $item->descripcion }} <span class="muted">{{ $item->sku }}</span></td>
                     <td class="der">{{ Decimal::formatear($item->cantidad) }} {{ $item->unidad }}</td>
-                    <td class="der">{{ Decimal::bs($item->costo_unitario) }}</td>
+                    <td class="der">{{ Decimal::bsCosto($item->costo_unitario) }}</td>
                     <td class="der">{{ Decimal::bs($item->subtotal) }}</td>
                 </tr>
             @endforeach

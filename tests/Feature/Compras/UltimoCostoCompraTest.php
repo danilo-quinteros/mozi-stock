@@ -73,7 +73,7 @@ test('a product bought before starts with the unit cost of its last purchase, fr
 
     $compra = Compra::query()->latest('id')->firstOrFail();
     expect(CompraItem::query()->where('compra_id', $compra->id)->orderBy('orden')->pluck('costo_unitario')->all())
-        ->toBe(['31.20', '8.00']);
+        ->toBe(['31.200000', '8.000000']);
 
     // La siguiente compra ya sugiere el costo nuevo.
     Livewire::test(NuevaCompra::class)

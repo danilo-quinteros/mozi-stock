@@ -116,9 +116,19 @@ abstract class HerramientaNegocio implements Herramienta
     }
 
     /**
+     * Columna de costo unitario: dinero que puede ser menor que un céntimo (Bs 0,0018 por ml).
+     *
+     * @return array{field: string, label: string, type: string, nullable: bool, decimales: int}
+     */
+    protected function costo(string $campo, string $etiqueta): array
+    {
+        return $this->col($campo, $etiqueta, 'money') + ['decimales' => Decimal::ESCALA_COSTO];
+    }
+
+    /**
      * Arma el dataset convirtiendo cada valor al tipo de su columna (texto decimal, nunca float).
      *
-     * @param  list<array{field: string, label: string, type: string, nullable: bool}>  $columnas
+     * @param  list<array{field: string, label: string, type: string, nullable: bool, decimales?: int}>  $columnas
      * @param  iterable<array<string, mixed>|object>  $filas
      * @param  array<string, mixed>  $meta
      * @return array{dataset: DatasetPropuesto, descripcion: string}
@@ -126,6 +136,8 @@ abstract class HerramientaNegocio implements Herramienta
     protected function dataset(string $clave, array $columnas, iterable $filas, array $meta, string $descripcion): array
     {
         $tipos = array_column($columnas, 'type', 'field');
+        $decimales = array_column($columnas, 'decimales', 'field');
+        $columnas = array_map(fn (array $c): array => array_diff_key($c, ['decimales' => null]), $columnas);
         $limpias = [];
 
         foreach ($filas as $fila) {
@@ -133,7 +145,7 @@ abstract class HerramientaNegocio implements Herramienta
             $limpia = [];
 
             foreach ($tipos as $campo => $tipo) {
-                $limpia[$campo] = ConsultaDatos::valor($valores[$campo] ?? null, $tipo);
+                $limpia[$campo] = ConsultaDatos::valor($valores[$campo] ?? null, $tipo, $decimales[$campo] ?? Decimal::ESCALA_DINERO);
             }
 
             $limpias[] = $limpia;

@@ -204,7 +204,7 @@ test('purchases: the grid becomes one normal line per combination with the share
         ->and(stockDe($this->matriz, $this->lNegro))->toBe('3.000')
         ->and(stockDe($this->matriz, $this->sBlanco))->toBe('0.000')
         ->and(CompraItem::query()->where('compra_id', $compra->id)->orderBy('producto_id')->pluck('costo_unitario', 'producto_id')->all())
-        ->toEqual([$this->mNegro->id => '30.50', $this->lNegro->id => '31.00'])
+        ->toEqual([$this->mNegro->id => '30.500000', $this->lNegro->id => '31.000000'])
         ->and($compra->total)->toBe('184.50');
 });
 

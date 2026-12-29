@@ -179,7 +179,7 @@ final class AnalizarCostoProduccion extends HerramientaProduccion
             ], $receta['lineas'], $metaSimulacion, 'Receta vigente con el costo promedio actual (6 decimales). Las columnas simuladas solo si se pidió simular: no son reales.'),
             $this->dataset('compras', [
                 $this->col('fecha', __('Fecha'), 'date'), $t('materia_prima', __('Materia prima')), $t('proveedor', __('Proveedor')), $n('cantidad', __('Cantidad')),
-                $d('costo_unitario', __('Costo unitario de la compra')), $t('costo_promedio_actual', __('Costo promedio actual')),
+                $this->costo('costo_unitario', __('Costo unitario de la compra')), $t('costo_promedio_actual', __('Costo promedio actual')),
             ], $this->compras($contexto, $periodo, array_values(array_unique(array_merge($receta['materias'], $materias->pluck('id')->map(fn ($id): int => (int) $id)->all())))),
                 $meta, 'Compras del período de las materias primas de la receta: cada una mueve el costo promedio. De la más reciente a la más antigua (hasta '.self::MAX_COMPRAS.').'),
         ];

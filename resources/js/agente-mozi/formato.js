@@ -27,6 +27,17 @@ function componer(p) {
     return (p.negativo && ! cero ? '−' : '') + entero + (p.decimales ? `,${p.decimales}` : '');
 }
 
+// Importe en Bs: 2 decimales. Solo un costo unitario llega del servidor con más (hasta 6) y se muestra completo.
+function importe(p) {
+    if (p.decimales.length <= 2) {
+        return fijar(p, 2);
+    }
+
+    const completo = fijar(p, 6);
+
+    return { ...completo, decimales: completo.decimales.replace(/0+$/, '').padEnd(2, '0') };
+}
+
 export function esNumero(valor) {
     return typeof valor === 'number' ? Number.isFinite(valor) : partes(valor ?? '') !== null;
 }
@@ -62,7 +73,7 @@ export function formatear(valor, formato = 'text', unidad = null) {
         integer: () => componer(fijar(p, 0)),
         decimal_1: () => componer(fijar(p, 1)),
         decimal_2: () => componer(fijar(p, 2)),
-        bs: () => `Bs ${componer(fijar(p, 2))}`,
+        bs: () => `Bs ${componer(importe(p))}`,
         percent: () => `${componer(fijar(p, 1))} %`,
         number: () => componer({ ...p, decimales: p.decimales.replace(/0+$/, '') }),
     }[formato]?.() ?? String(valor);
