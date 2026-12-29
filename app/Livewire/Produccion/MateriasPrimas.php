@@ -4,8 +4,10 @@ namespace App\Livewire\Produccion;
 
 use App\Domain\Catalogo\Consultas\ListadoProductos;
 use App\Domain\Produccion\Consultas\ListadoMateriasPrimas;
+use App\Livewire\Concerns\CorrigeStockNegativo;
 use App\Livewire\Concerns\MuestraAvisos;
 use App\Livewire\Concerns\UsaSucursalActiva;
+use App\Models\OperacionInventario;
 use App\Models\Sucursal;
 use App\Models\User;
 use Illuminate\Contracts\View\View;
@@ -18,12 +20,12 @@ use Livewire\WithPagination;
 /**
  * Producción → Materias primas (ESPECIFICACION_PRODUCCION.md § 3 y § 4): listado con stock de la sucursal, mínimo,
  * máximo, costo promedio y avisos; accesos a nueva materia prima, ingreso de materia prima (compra filtrada) y
- * sugerencia de compra. Solo el administrador con la capacidad (ruta + gate usar-produccion).
+ * sugerencia de compra. Permiso Producción (ruta + gate usar-produccion).
  */
 #[Title('Materias primas')]
 class MateriasPrimas extends Component
 {
-    use MuestraAvisos, UsaSucursalActiva, WithPagination;
+    use CorrigeStockNegativo, MuestraAvisos, UsaSucursalActiva, WithPagination;
 
     #[Url(except: 'todas')]
     public string $filtro = 'todas';
@@ -64,6 +66,8 @@ class MateriasPrimas extends Component
             'sucursalVista' => $sucursal,
             'sucursales' => Sucursal::query()->where('activa', true)->orderBy('nombre')->get(['id', 'nombre']),
             'filtroActivo' => $filtro,
+            'corrigeStock' => $sucursal !== null && $actor->can('create', OperacionInventario::class),
+            'correccion' => $this->correccionAbierta(),
         ]);
     }
 

@@ -15,6 +15,7 @@ use App\Domain\Despachos\Consultas\ReservadoPorDespachar;
 use App\Domain\Facturacion\CatalogoEmpresa;
 use App\Enums\Capacidad;
 use App\Enums\Permiso;
+use App\Livewire\Concerns\CorrigeStockNegativo;
 use App\Livewire\Concerns\MuestraAvisos;
 use App\Livewire\Concerns\UsaSucursalActiva;
 use App\Models\CatalogoExternoProducto;
@@ -48,7 +49,7 @@ use MoziStudios\Siat\Sincronizacion\Catalogo;
 #[Title('Productos')]
 class Productos extends Component
 {
-    use MuestraAvisos, UsaSucursalActiva, WithPagination;
+    use CorrigeStockNegativo, MuestraAvisos, UsaSucursalActiva, WithPagination;
 
     #[Url(as: 'q', except: '')]
     public string $buscar = '';
@@ -177,7 +178,16 @@ class Productos extends Component
     public function marcarConLote(MarcarProductosConLote $accion): void
     {
         $this->confirmandoLotes = false;
-        $marcados = $accion->ejecutar($this->actor(), ctype_digit($this->categoria) ? (int) $this->categoria : null);
+
+        try {
+            $marcados = $accion->ejecutar($this->actor(), ctype_digit($this->categoria) ? (int) $this->categoria : null);
+        } catch (ValidationException $e) {
+            // Productos con stock negativo: primero se regularizan (ControlLotes::iniciar).
+            $this->avisar((string) collect($e->errors())->flatten()->first(), 'danger');
+
+            return;
+        }
+
         $this->avisar($marcados === 0
             ? __('No quedaban productos por marcar.')
             : trans_choice(':count producto ahora controla lote y vencimiento. Su stock quedó como «Sin lote (regularización)».|:count productos ahora controlan lote y vencimiento. Su stock quedó como «Sin lote (regularización)».', $marcados));
@@ -819,7 +829,7 @@ class Productos extends Component
             }
         }
 
-        $filtroStockValido = in_array($this->filtroStock, ['con_stock', 'sin_stock'], true) ? $this->filtroStock : null;
+        $filtroStockValido = in_array($this->filtroStock, ListadoProductos::FILTROS_STOCK, true) ? $this->filtroStock : null;
         $sinPrecio = $this->precio === 'sin_precio';
         // Tallas y colores § 5: con la capacidad, cada modelo es una entrada con sus combinaciones; sin ella, la lista
         // plana de siempre (las variantes se ven como productos sueltos con su nombre completo).
@@ -876,6 +886,8 @@ class Productos extends Component
             'categoriaFiltro' => $categoriaId === null ? null : Categoria::query()->whereKey($categoriaId)->value('nombre'),
             'reservados' => $reservados,
             'sucursalVista' => $sucursal,
+            'corrigeStock' => $sucursal !== null && $actor->can('create', OperacionInventario::class),
+            'correccion' => $this->correccionAbierta(),
             'sucursales' => $actor->veTodasLasSucursales() ? Sucursal::query()->where('activa', true)->orderBy('nombre')->get(['id', 'nombre']) : collect(),
             'categorias' => Categoria::query()->withCount('productos')->orderBy('nombre')->get(),
             // Marcas usadas en la empresa (scope; índice empresa_id, marca) para el filtro.

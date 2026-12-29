@@ -82,8 +82,8 @@ final class AnalizarMargenFabricados extends HerramientaProduccion
                 'gu.nombre as unidad_granel'])
             ->keyBy(fn (stdClass $p): int => (int) $p->id);
         $ids = array_values($productos->keys()->all());
-        $ventas = $this->ventas($empresaId, $ids, $inicio, $fin);
-        $devueltas = $ids === [] ? collect() : DB::table('devolucion_items as di')
+        $ventas = $this->ventas($contexto, $ids, $inicio, $fin);
+        $devueltas = $ids === [] ? collect() : $this->enSucursal(DB::table('devolucion_items as di'), $contexto, 'd.sucursal_id')
             ->join('devoluciones as d', fn (JoinClause $j) => $j->on('d.id', '=', 'di.devolucion_id')->on('d.empresa_id', '=', 'di.empresa_id'))
             ->where('di.empresa_id', $empresaId)
             ->whereIn('di.producto_id', $ids)
@@ -225,13 +225,14 @@ final class AnalizarMargenFabricados extends HerramientaProduccion
      * @param  list<int>  $productos
      * @return array<int, array{cantidad: string, importe: string}>
      */
-    private function ventas(int $empresaId, array $productos, CarbonImmutable $inicio, CarbonImmutable $fin): array
+    private function ventas(ContextoAgente $contexto, array $productos, CarbonImmutable $inicio, CarbonImmutable $fin): array
     {
         if ($productos === []) {
             return [];
         }
 
-        $lineas = DB::table('venta_items as vi')
+        $empresaId = $contexto->empresaId;
+        $lineas = $this->enSucursal(DB::table('venta_items as vi'), $contexto, 'v.sucursal_id')
             ->join('ventas as v', fn (JoinClause $j) => $j->on('v.id', '=', 'vi.venta_id')->on('v.empresa_id', '=', 'vi.empresa_id'))
             ->where('vi.empresa_id', $empresaId)
             ->whereIn('vi.producto_id', $productos)

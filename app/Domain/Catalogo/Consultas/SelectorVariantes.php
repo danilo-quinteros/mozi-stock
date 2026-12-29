@@ -3,6 +3,7 @@
 namespace App\Domain\Catalogo\Consultas;
 
 use App\Domain\Inventario\Consultas\StockLotes;
+use App\Domain\Inventario\LibroLotes;
 use App\Support\Decimal;
 
 /**
@@ -14,22 +15,24 @@ use App\Support\Decimal;
  */
 final class SelectorVariantes
 {
-    public function __construct(private readonly StockLotes $lotes) {}
+    public function __construct(private readonly StockLotes $lotes, private readonly LibroLotes $libroLotes) {}
 
     /**
+     * @param  bool  $sinStock  quien vende puede hacerlo sin stock registrado: las combinaciones sin stock se ofrecen, salvo las que se llevan por lote
      * @return array{
      *     tallas: list<array{id: int|null, nombre: string}>,
      *     colores: list<array{id: int|null, nombre: string, muestra: string|null}>,
      *     celdas: array<string, array{id: int, nombre: string, sku: string|null, stock: string, controla_stock: bool, disponible: bool, precio_consumidor: string}>
      * }
      */
-    public function delModelo(int $empresaId, int $modeloId, ?int $sucursalId, bool $vendible): array
+    public function delModelo(int $empresaId, int $modeloId, ?int $sucursalId, bool $vendible, bool $sinStock = false): array
     {
         $cuadricula = CuadriculaStock::delModelo($empresaId, $modeloId, $sucursalId);
         $activas = array_filter($cuadricula['celdas'], fn (array $celda): bool => $celda['activo']);
         $conLote = array_values(array_map(fn (array $celda): int => $celda['id'],
             array_filter($activas, fn (array $celda): bool => $celda['controla_vencimiento'])));
         $vencidas = $vendible && $sucursalId !== null && $conLote !== [] ? $this->lotes->vencidas($empresaId, $sucursalId, $conLote) : [];
+        $llevaLotes = $sinStock && $conLote !== [] && $this->libroLotes->activo($empresaId);
         $celdas = [];
         $tallasUsadas = [];
         $coloresUsados = [];
@@ -39,8 +42,10 @@ final class SelectorVariantes
             $celdas[$clave] = [
                 'id' => $celda['id'], 'nombre' => $celda['nombre'], 'sku' => $celda['sku'], 'stock' => $stock,
                 'controla_stock' => $celda['controla_stock'],
-                // Sin stock (o sin sucursal) no se vende; un producto sin control de stock se vende siempre.
-                'disponible' => ! $celda['controla_stock'] || ($sucursalId !== null && Decimal::comparar($stock, '0') > 0),
+                // Sin stock (o sin sucursal) no se vende, salvo que la venta sin stock esté permitida; un producto sin
+                // control de stock se vende siempre.
+                'disponible' => ! $celda['controla_stock'] || ($sucursalId !== null
+                    && (Decimal::comparar($stock, '0') > 0 || ($sinStock && ! ($llevaLotes && $celda['controla_vencimiento'])))),
                 'precio_consumidor' => $celda['precio_consumidor'],
             ];
             [$talla, $color] = explode('-', $clave);

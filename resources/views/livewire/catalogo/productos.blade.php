@@ -80,6 +80,7 @@
                     <option value="">{{ __('Stock') }}</option>
                     <option value="con_stock">{{ __('Con Stock') }}</option>
                     <option value="sin_stock">{{ __('Sin Stock') }}</option>
+                    <option value="negativo">{{ __('Stock negativo') }}</option>
                 </select>
                 <select class="select" wire:model.live="precio" aria-label="{{ __('Filtrar por precio') }}" data-test="filtro-precio">
                     <option value="">{{ __('Precio') }}</option>
@@ -596,6 +597,8 @@
             </form>
         </x-modal>
     @endif
+
+    @include('livewire.catalogo.partials.corregir-stock')
 
     <x-aviso :mensaje="$aviso" :numero="$avisoNumero" />
 </div>

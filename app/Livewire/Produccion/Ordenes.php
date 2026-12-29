@@ -4,7 +4,9 @@ namespace App\Livewire\Produccion;
 
 use App\Domain\Produccion\Consultas\ListadoOrdenes;
 use App\Livewire\Concerns\MuestraAvisos;
+use App\Models\User;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -12,8 +14,8 @@ use Livewire\WithPagination;
 
 /**
  * Producción → Órdenes (ESPECIFICACION_PRODUCCION.md § 3 y § 6): entrada del módulo. Abiertas (emitidas y aprobadas)
- * por fecha programada; finalizadas y anuladas de la más nueva a la más antigua. Solo el administrador con la
- * capacidad (ruta + gate usar-produccion).
+ * por fecha programada; finalizadas y anuladas de la más nueva a la más antigua. Permiso Producción (ruta + gate
+ * usar-produccion); quien trabaja en una sola sucursal solo ve las de la suya.
  */
 #[Title('Órdenes de producción')]
 class Ordenes extends Component
@@ -44,10 +46,12 @@ class Ordenes extends Component
 
     public function render(): View
     {
+        /** @var User $actor */
+        $actor = Auth::user();
         $estado = in_array($this->estado, ListadoOrdenes::ESTADOS, true) ? $this->estado : 'abiertas';
 
         return view('livewire.produccion.ordenes', [
-            'ordenes' => ListadoOrdenes::consulta($this->buscar, $estado)->paginate(30),
+            'ordenes' => ListadoOrdenes::consulta($actor->acotarSucursal(null), $this->buscar, $estado)->paginate(30),
             'estadoActivo' => $estado,
         ]);
     }

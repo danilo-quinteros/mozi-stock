@@ -12,7 +12,7 @@ use Livewire\Component;
 /**
  * Detalle de un envasado (ESPECIFICACION_PRODUCCION.md § 7): granel y lote, presentaciones con su costo, y lo necesario,
  * lo usado y la merma de granel y envases. No se edita ni se anula. El envasado se resuelve con el scope de empresa: el
- * de otra empresa da 404.
+ * de otra empresa da 404 y el de una sucursal fuera de su alcance, 403 (EnvasadoPolicy).
  */
 #[Title('Envasado')]
 class EnvasadoDetalle extends Component
@@ -24,7 +24,7 @@ class EnvasadoDetalle extends Component
 
     public function mount(Envasado $envasado): void
     {
-        $this->authorize('usar-produccion');
+        $this->authorize('view', $envasado);
         $this->envasadoId = $envasado->id;
 
         if (is_string($mensaje = session('aviso'))) {
@@ -39,6 +39,7 @@ class EnvasadoDetalle extends Component
             'granel' => $producto, 'sucursal:id,nombre', 'lote:id,numero,vencimiento,es_regularizacion', 'usuario:id,name',
             'items.producto' => $producto, 'consumos.producto' => $producto,
         ])->findOrFail($this->envasadoId);
+        $this->authorize('view', $envasado);
 
         return view('livewire.produccion.envasado-detalle', ['envasado' => $envasado])
             ->title(__('Envasado :codigo', ['codigo' => $envasado->codigo()]));

@@ -25,7 +25,7 @@ final class GuardarMateriaPrima
     public function __construct(private readonly GuardarProducto $productos) {}
 
     /**
-     * @param  array{nombre?: mixed, sku?: mixed, unidad_medida_id?: mixed, usos?: mixed, observacion?: mixed, stock_minimo?: mixed, stock_maximo?: mixed, controla_vencimiento?: mixed, codigo_barras?: mixed, costo_inicial?: mixed}  $datos
+     * @param  array{nombre?: mixed, sku?: mixed, unidad_medida_id?: mixed, usos?: mixed, observacion?: mixed, stock_minimo?: mixed, stock_maximo?: mixed, controla_vencimiento?: mixed, codigo_barras?: mixed, costo_inicial?: mixed, sin_costo?: mixed}  $datos
      */
     public function crear(User $actor, array $datos): Producto
     {
@@ -35,7 +35,7 @@ final class GuardarMateriaPrima
     }
 
     /**
-     * @param  array{nombre?: mixed, sku?: mixed, unidad_medida_id?: mixed, usos?: mixed, observacion?: mixed, stock_minimo?: mixed, stock_maximo?: mixed, controla_vencimiento?: mixed, codigo_barras?: mixed, costo_inicial?: mixed, activo?: mixed}  $datos
+     * @param  array{nombre?: mixed, sku?: mixed, unidad_medida_id?: mixed, usos?: mixed, observacion?: mixed, stock_minimo?: mixed, stock_maximo?: mixed, controla_vencimiento?: mixed, codigo_barras?: mixed, costo_inicial?: mixed, sin_costo?: mixed, activo?: mixed}  $datos
      */
     public function actualizar(User $actor, Producto $materia, array $datos): Producto
     {
@@ -84,6 +84,6 @@ final class GuardarMateriaPrima
             'controla_stock' => true,
             'controla_vencimiento' => (bool) ($datos['controla_vencimiento'] ?? false),
             'costo_inicial' => (string) ($datos['costo_inicial'] ?? ''),
-        ];
+        ] + (array_key_exists('sin_costo', $datos) ? ['sin_costo' => (bool) $datos['sin_costo']] : []);
     }
 }

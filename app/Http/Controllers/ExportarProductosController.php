@@ -34,7 +34,7 @@ class ExportarProductosController extends Controller
             $sucursal?->id,
             (string) $request->query('q', ''),
             ctype_digit($categoria) ? (int) $categoria : null,
-            in_array($filtroStock, ['con_stock', 'sin_stock'], true) ? $filtroStock : null,
+            in_array($filtroStock, ListadoProductos::FILTROS_STOCK, true) ? $filtroStock : null,
             in_array($tipo, ListadoProductos::TIPOS, true) && Gate::forUser($actor)->allows('capacidad', Capacidad::Variantes) ? $tipo : null,
             (string) $request->query('marca', ''),
             sinPrecio: $request->query('precio') === 'sin_precio',
@@ -61,7 +61,7 @@ class ExportarProductosController extends Controller
                         $sucursal->nombre ?? '',
                         $alerta === 'sin_control' ? __('Sin control') : (string) $producto->stock,
                         $alerta === 'sin_control' ? '' : (string) $producto->minimo,
-                        ['sin_control' => __('Sin control'), 'sin_stock' => __('Sin stock'), 'bajo' => __('Stock bajo'), 'normal' => __('Normal')][$alerta],
+                        ListadoProductos::etiquetaAlerta((string) $producto->stock, (string) $producto->minimo, $producto->controla_stock),
                         $producto->activo ? __('Activo') : __('Inactivo'),
                     ];
                 }

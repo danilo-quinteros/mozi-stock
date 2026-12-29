@@ -13,12 +13,12 @@ use Illuminate\Support\Facades\DB;
  * consulta del catálogo (ListadoProductos) con la clase «materia_prima», así que el filtro por empresa, el saldo y el
  * mínimo efectivo de la sucursal son los mismos. La pantalla y el CSV de la sugerencia de compra usan esta consulta.
  *
- * Filtros: todas, bajo mínimo, sobre el máximo y sugerencia de compra (las que están bajo el mínimo, con la cantidad
- * que conviene comprar).
+ * Filtros: todas, bajo mínimo, sobre el máximo, sugerencia de compra (las que están bajo el mínimo, con la cantidad que
+ * conviene comprar) y stock negativo (las que se usaron sin stock registrado).
  */
 final class ListadoMateriasPrimas
 {
-    public const FILTROS = ['todas', 'bajo_minimo', 'sobre_maximo', 'sugerencia'];
+    public const FILTROS = ['todas', 'bajo_minimo', 'sobre_maximo', 'sugerencia', 'negativo'];
 
     private const BAJO_MINIMO = 'COALESCE(sn.stock_minimo, productos.stock_minimo) > 0 AND COALESCE(sn.cantidad, 0) <= COALESCE(sn.stock_minimo, productos.stock_minimo)';
 
@@ -31,7 +31,8 @@ final class ListadoMateriasPrimas
     {
         return ListadoProductos::consulta($empresaId, $sucursalId, $buscar, clase: Producto::CLASE_MATERIA_PRIMA)
             ->when(in_array($filtro, ['bajo_minimo', 'sugerencia'], true), fn (Builder $q) => $q->where('productos.activo', true)->whereRaw(self::BAJO_MINIMO))
-            ->when($filtro === 'sobre_maximo', fn (Builder $q) => $q->where('productos.activo', true)->whereRaw(self::SOBRE_MAXIMO));
+            ->when($filtro === 'sobre_maximo', fn (Builder $q) => $q->where('productos.activo', true)->whereRaw(self::SOBRE_MAXIMO))
+            ->when($filtro === 'negativo', fn (Builder $q) => $q->where('sn.cantidad', '<', 0));
     }
 
     /**
@@ -60,11 +61,15 @@ final class ListadoMateriasPrimas
     }
 
     /**
-     * Aviso de una fila: sin stock, bajo el mínimo, sobre el máximo o normal.
+     * Aviso de una fila: stock negativo, sin stock, bajo el mínimo, sobre el máximo o normal.
      */
     public static function aviso(string $stock, string $minimo, ?string $maximo): string
     {
-        if (Decimal::comparar($stock, '0') <= 0) {
+        if (Decimal::comparar($stock, '0') < 0) {
+            return 'negativo';
+        }
+
+        if (Decimal::comparar($stock, '0') === 0) {
             return 'sin_stock';
         }
 

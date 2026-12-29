@@ -5,9 +5,11 @@ namespace App\Livewire\Produccion;
 use App\Domain\Produccion\Actions\AnularOrden;
 use App\Domain\Produccion\Actions\AprobarOrden;
 use App\Domain\Produccion\Consultas\DisponibilidadMaterias;
+use App\Domain\Produccion\CostosPendientes;
 use App\Domain\Produccion\Escalado;
 use App\Domain\Produccion\LineasOrden;
 use App\Enums\EstadoOrdenProduccion;
+use App\Livewire\Concerns\CompletaMateriales;
 use App\Livewire\Concerns\MuestraAvisos;
 use App\Models\OrdenProduccion;
 use App\Models\User;
@@ -22,12 +24,13 @@ use stdClass;
 /**
  * Detalle de una orden de producción (ESPECIFICACION_PRODUCCION.md § 6): datos, materias primas (teórico, real, costo
  * y lotes usados), operaciones de inventario y acciones según el estado: editar y aprobar (Emitida), registrar lo
- * producido (Aprobada) y anular con motivo. La orden se resuelve con el scope de empresa: la de otra empresa da 404.
+ * producido (Aprobada) y anular con motivo. La orden se resuelve con el scope de empresa: la de otra empresa da 404 y
+ * la de una sucursal fuera de su alcance, 403 (OrdenProduccionPolicy, en cada petición).
  */
 #[Title('Orden de producción')]
 class OrdenDetalle extends Component
 {
-    use MuestraAvisos;
+    use CompletaMateriales, MuestraAvisos;
 
     #[Locked]
     public int $ordenId;
@@ -40,7 +43,7 @@ class OrdenDetalle extends Component
 
     public function mount(OrdenProduccion $orden): void
     {
-        $this->authorize('usar-produccion');
+        $this->authorize('view', $orden);
         $this->ordenId = $orden->id;
 
         if (is_string($mensaje = session('aviso'))) {
@@ -48,11 +51,19 @@ class OrdenDetalle extends Component
         }
     }
 
+    /** Al abrir o cerrar la ventana de aprobar: sin errores, costos ni autorización de la vez anterior. */
+    public function updatedAprobando(): void
+    {
+        $this->resetErrorBag();
+        $this->olvidarMateriales();
+    }
+
     public function aprobar(AprobarOrden $accion): void
     {
         $this->resetErrorBag();
-        $orden = $accion->ejecutar($this->actor(), $this->orden());
+        $orden = $accion->ejecutar($this->actor(), $this->orden(), $this->datosMateriales());
         $this->aprobando = false;
+        $this->olvidarMateriales();
         $this->avisar(__('Orden :codigo aprobada: se descontaron las materias primas.', ['codigo' => $orden->codigo()]));
     }
 
@@ -76,14 +87,23 @@ class OrdenDetalle extends Component
         ]);
         $empresaId = (int) $orden->empresa_id;
         $lineas = LineasOrden::deOrden($empresaId, $orden->id);
-        $faltantes = $orden->estado === EstadoOrdenProduccion::Emitida
+        $emitida = $orden->estado === EstadoOrdenProduccion::Emitida;
+        $faltantes = $emitida
             ? app(DisponibilidadMaterias::class)->faltantes($empresaId, $orden->sucursal_id, array_column($lineas, 'cantidad_teorica', 'producto_id'))
             : [];
+        $sinCosto = $emitida ? CostosPendientes::de($empresaId, array_column($lineas, 'producto_id')) : [];
+
+        if ($this->aprobando) {
+            $this->proponerCostos($sinCosto);
+        }
 
         return view('livewire.produccion.orden-detalle', [
             'orden' => $orden,
             'lineas' => $lineas,
             'faltantes' => $faltantes,
+            'permiteNegativo' => $this->permiteSinStock($faltantes),
+            'sinCosto' => $sinCosto,
+            'costosCompletos' => $this->costosCompletos($sinCosto),
             'lotes' => $this->lotesUsados($orden),
             'operaciones' => $this->operaciones($orden),
             'variacion' => $orden->cantidad_obtenida === null ? null : Escalado::variacion((string) $orden->cantidad_planificada, (string) $orden->cantidad_obtenida),
@@ -152,7 +172,10 @@ class OrdenDetalle extends Component
 
     private function orden(): OrdenProduccion
     {
-        return OrdenProduccion::query()->findOrFail($this->ordenId);
+        $orden = OrdenProduccion::query()->findOrFail($this->ordenId);
+        $this->authorize('view', $orden);
+
+        return $orden;
     }
 
     private function actor(): User

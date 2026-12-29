@@ -43,8 +43,9 @@ final class VenderEnPos
      * @param  array{metodo: string|null, en_cuotas: bool, cuota_inicial: string|null, efectivo: string|null, electronico: string|null, clave: string, vencimiento?: string|null}  $pago
      * @param  bool  $entregado  casilla «Entregado» del POS; con «despachos» o «cocina», sin marcarla la venta queda Por despachar o En cocina
      * @param  string|null  $nombreMesa  «Nombre o mesa» opcional; solo se guarda con la capacidad «cocina»
+     * @param  list<int>  $sinStockAceptado  productos que quien vende aceptó dejar en negativo; ConfirmarVenta comprueba empresa y permiso
      */
-    public function ejecutar(User $actor, array $datos, array $pago, ?DatosFactura $factura = null, bool $entregado = false, ?string $nombreMesa = null): Venta
+    public function ejecutar(User $actor, array $datos, array $pago, ?DatosFactura $factura = null, bool $entregado = false, ?string $nombreMesa = null, array $sinStockAceptado = []): Venta
     {
         Gate::forUser($actor)->authorize('create', Pedido::class);
         $empresaId = (int) $actor->empresa_id;
@@ -72,7 +73,7 @@ final class VenderEnPos
             fn (int $productoId) => ['sucursal_id' => $sucursal->id, 'producto_id' => $productoId], $productos,
         )));
 
-        return DB::transaction(function () use ($actor, $datos, $pago, $factura, $caja, $turno, $entregado, $nombreMesa): Venta {
+        return DB::transaction(function () use ($actor, $datos, $pago, $factura, $caja, $turno, $entregado, $nombreMesa, $sinStockAceptado): Venta {
             // Mismo bloqueo que LibroCaja: una venta a crédito sin pago tampoco entra en un turno ya cerrado.
             if (TurnoCaja::withoutGlobalScopes()->whereKey($turno->id)->lockForUpdate()->value('estado') !== 'abierto') {
                 throw ValidationException::withMessages(['caja' => __('La venta en POS requiere un turno de caja abierto.')]);
@@ -91,7 +92,7 @@ final class VenderEnPos
                 'pago_electronico' => $pago['electronico'],
             ]);
 
-            return $this->ventas->ejecutar($actor, $pedido, $pago, $factura, $caja->id, $turno->id, $entregado, $nombreMesa);
+            return $this->ventas->ejecutar($actor, $pedido, $pago, $factura, $caja->id, $turno->id, $entregado, $nombreMesa, $sinStockAceptado);
         }, attempts: 3);
     }
 

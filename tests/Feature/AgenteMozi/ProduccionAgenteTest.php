@@ -27,6 +27,7 @@ use App\Domain\Reportes\Periodo;
 use App\Domain\Tenancy\Actions\CambiarFuncionesEmpresa;
 use App\Domain\Ventas\Actions\RegistrarDevolucion;
 use App\Enums\Capacidad;
+use App\Enums\Permiso;
 use App\Enums\Rubro;
 use App\Livewire\AgenteMozi\Panel;
 use App\Models\Empresa;
@@ -582,6 +583,11 @@ test('UC-22: without orders it repeats Sugerencia de compra; with emitted orders
         ->and($r['por_proveedor'])->toBe([['proveedor' => 'Químicos del Oriente', 'materias' => 6, 'presupuesto' => '276.10']])
         ->and(paLlamar($this->admin, 'suggest_raw_material_purchase', ['horizon_days' => 90])['error'])->not->toBeNull();
 
+    // Botellas usadas sin stock registrado: 8 + 12 y las 6 que ya faltan.
+    DB::table('stock_niveles')->where('producto_id', $this->botella->id)->where('sucursal_id', $this->matriz->id)->update(['cantidad' => '-6']);
+    $compra = array_filter(paHerramienta($this->admin, 'suggest_raw_material_purchase')['compra'], fn ($f) => $f['sucursal'] === 'Casa Matriz');
+    expect(paFila(array_values($compra), 'materia_prima', 'Botella 1 L'))->toMatchArray(['existencia' => '-6.000', 'a_comprar' => '26.000']);
+
     // Con un horizonte de 30 días entra también la orden del 15/12.
     expect(paHerramienta($this->admin, 'suggest_raw_material_purchase', ['horizon_days' => 30])['resumen'][0]['ordenes_emitidas'])->toBe(4);
 });
@@ -876,4 +882,74 @@ test('UC-21 contrast: estimates at a past cut-off with 28 and 14 days, compares 
         ->and(paLlamar($this->vendedor, 'suggest_production_plan', ['contrastar' => true])['error'])->toContain('no tiene permiso')
         ->and(paLlamar($this->admin, 'suggest_production_plan', ['contrastar' => 'quizás'])['error'])->not->toBeNull()
         ->and(app(InstruccionesSistema::class)->texto(ContextoAgente::desde($this->admin), false, ['suggest_production_plan']))->toContain('contrastar=true');
+});
+
+test('whoever has Producción in a single branch gets every production tool and source only for that branch', function () {
+    ['p1' => $p1, 'orden' => $propia] = paPresentaciones($this);
+    paComprar($this->admin, $this->norte, [
+        ['producto_id' => $this->agua->id, 'cantidad' => '500', 'costo' => '1'], ['producto_id' => $this->botella->id, 'cantidad' => '50', 'costo' => '9'],
+        ['producto_id' => $this->fragancia->id, 'cantidad' => '20', 'costo' => '90', 'lote' => 'N-1', 'vencimiento' => '31/12/2027'],
+    ]);
+    $ajena = paFinalizar($this->admin, paEmitir($this->admin, $this->suavizante, $this->norte, '100'), '90');
+    $this->actingAs($this->admin);
+    $materiales = DB::table('presentacion_envases')->where('presentacion_id', $p1->id)->pluck('producto_id')->map(fn ($id): int => (int) $id)->all();
+    paComprar($this->admin, $this->norte, array_map(fn (int $id): array => ['producto_id' => $id, 'cantidad' => '10', 'costo' => '1'], $materiales));
+    app(RegistrarEnvasado::class)->ejecutar($this->admin, [
+        'sucursal_id' => $this->norte->id, 'granel_id' => $this->suavizante->id, 'lote_id' => $ajena->lote_id, 'unidades' => [$p1->id => '3'],
+        'granel_real' => '3', 'envases' => array_fill_keys($materiales, '3'), 'nota' => null, 'clave' => (string) Str::uuid(),
+    ]);
+    confirmarVenta($this->admin, crearPedido($this->admin, $this->norte, [['producto_id' => $p1->id, 'cantidad' => '1']]), ['metodo' => 'efectivo']);
+    paEmitir($this->admin, $this->suavizante, $this->matriz, '10');
+    $emitidaAjena = paEmitir($this->admin, $this->suavizante, $this->norte, '20');
+
+    $extras = [Permiso::ProduccionGestionar];
+    $empleado = darExtras(User::factory()->vendedor($this->matriz)->create(), ...$extras);
+    $conReportes = darExtras(User::factory()->vendedor($this->matriz)->create(), Permiso::ReportesVer, ...$extras);
+    $itinerante = darExtras(User::factory()->vendedor($this->matriz)->create(), Permiso::SucursalesTodas, ...$extras);
+    $herramientas = [
+        'estimate_production_capacity' => [], 'review_production_orders' => [], 'suggest_production_plan' => [], 'suggest_raw_material_purchase' => ['incluir_plan' => true],
+        'analyze_production_yield' => [], 'analyze_production_cost' => ['producto' => 'Suavizante floral'], 'analyze_manufactured_margin' => [], 'plan_packaging' => [],
+    ];
+    $sucursalesDe = fn (array $datasets): array => collect($datasets)->flatten(1)->pluck('sucursal')->filter()->unique()->sort()->values()->all();
+    $consultas = [
+        'ordenes_produccion' => 'orden', 'produccion' => 'orden', 'consumos_produccion' => 'orden', 'envasados' => 'envasado', 'materiales_envasado' => 'envasado', 'materias_primas' => 'materia_prima',
+    ];
+
+    foreach ([$empleado, $conReportes] as $usuario) {
+        foreach ($herramientas as $nombre => $argumentos) {
+            $datasets = paHerramienta($usuario, $nombre, $argumentos);
+            expect(array_diff($sucursalesDe($datasets), ['Casa Matriz']))->toBe([], $nombre)
+                ->and(json_encode($datasets))->not->toContain($ajena->codigo())->not->toContain($emitidaAjena->codigo())->not->toContain('Norte');
+        }
+
+        foreach ($consultas as $fuente => $campo) {
+            $filas = paConsulta($usuario, ['source' => $fuente, 'fields' => [$campo, 'sucursal']])['filas'];
+            expect(array_values(array_unique(array_column($filas, 'sucursal'))))->toBe(['Casa Matriz'], $fuente);
+        }
+
+        // Pedir la otra por su nombre tampoco la da ni la nombra.
+        expect(paLlamar($usuario, 'estimate_production_capacity', ['sucursal' => 'Norte'])['error'])->toContain('Sucursales: Casa Matriz.')
+            ->and(paLlamar($usuario, 'plan_packaging', ['sucursal' => 'Norte'])['error'])->toContain('Sucursales: Casa Matriz.');
+    }
+
+    // Rendimiento, costo y margen: solo las cifras de su sucursal; quien trabaja en todas recibe las del administrador.
+    $orden = paHerramienta($empleado, 'analyze_production_cost', ['producto' => 'Suavizante floral'])['ordenes'];
+    expect(array_column($orden, 'orden'))->toBe([$propia->codigo()])
+        ->and(paFila(paHerramienta($empleado, 'analyze_manufactured_margin')['margenes'], 'producto', $p1->nombre_completo)['unidades_netas'])->toBe('1.000')
+        ->and(paFila(paHerramienta($itinerante, 'analyze_manufactured_margin')['margenes'], 'producto', $p1->nombre_completo)['unidades_netas'])->toBe('2.000');
+
+    // Lo ajeno sí existe para quien lo puede ver: la comparación de arriba no pasa por falta de datos.
+    expect(json_encode(paHerramienta($this->admin, 'review_production_orders')))->toContain($emitidaAjena->codigo())
+        ->and(json_encode(paHerramienta($this->admin, 'analyze_production_cost', ['producto' => 'Suavizante floral'])))->toContain($ajena->codigo())
+        ->and(json_encode(paHerramienta($this->admin, 'plan_packaging')))->toContain('Norte');
+
+    foreach ($herramientas as $nombre => $argumentos) {
+        expect(paHerramienta($itinerante, $nombre, $argumentos))->toEqual(paHerramienta($this->admin, $nombre, $argumentos), $nombre);
+    }
+
+    foreach ($consultas as $fuente => $campo) {
+        $todas = paConsulta($this->admin, ['source' => $fuente, 'fields' => [$campo, 'sucursal']])['filas'];
+        expect(array_column($todas, 'sucursal'))->toContain('Norte')->toContain('Casa Matriz')
+            ->and(paConsulta($itinerante, ['source' => $fuente, 'fields' => [$campo, 'sucursal']])['filas'])->toEqual($todas, $fuente);
+    }
 });

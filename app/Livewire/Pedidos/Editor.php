@@ -13,6 +13,7 @@ use App\Enums\EstadoPedido;
 use App\Enums\ModoFacturacion;
 use App\Enums\Permiso;
 use App\Enums\TipoPrecio;
+use App\Livewire\Concerns\AvisaSinStock;
 use App\Livewire\Concerns\CapturaFactura;
 use App\Livewire\Concerns\CapturaProductos;
 use App\Livewire\Concerns\EligeCaja;
@@ -38,11 +39,16 @@ use Livewire\Component;
  */
 class Editor extends Component
 {
-    use CapturaFactura, CapturaProductos, EligeCaja, EligeCliente, MuestraAvisos;
+    use AvisaSinStock, CapturaFactura, CapturaProductos, EligeCaja, EligeCliente, MuestraAvisos;
 
     protected function admiteSinControlDeStock(): bool
     {
         return true;
+    }
+
+    protected function vendeSinStock(): bool
+    {
+        return $this->puedeVenderSinStock();
     }
 
     /** Panel «Agregar productos» como en compras: marcar varios y agregarlos juntos (05/12/2026). */
@@ -213,6 +219,8 @@ class Editor extends Component
 
         $this->entregado = false;
         $this->nombreMesa = '';
+        // Venta sin stock registrado: el aviso va dentro de esta confirmación y solo autoriza estos productos.
+        $this->productosSinStock = $this->faltantesPorConfirmar($pedido->sucursal_id);
         $this->confirmando = true;
     }
 
@@ -230,7 +238,7 @@ class Editor extends Component
             'electronico' => $this->pago_electronico,
             'clave' => $this->claveConfirmacion,
             'vencimiento' => $this->pago_en_cuotas ? $this->pago_vencimiento : null,
-        ], $datosFactura, entregado: $this->entregado, nombreMesa: $this->nombreMesa);
+        ], $datosFactura, entregado: $this->entregado, nombreMesa: $this->nombreMesa, sinStockAceptado: array_column($this->productosSinStock, 'id'));
 
         session()->flash('aviso', __('Venta :codigo confirmada.', ['codigo' => $venta->codigo()]));
         $this->redirectRoute('ventas.ver', $venta, navigate: false);

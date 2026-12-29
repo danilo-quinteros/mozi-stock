@@ -49,6 +49,7 @@ use Illuminate\Support\Facades\DB;
  * @property string|null $stock_maximo aviso de sobre stock y sugerencia de compra (materias primas)
  * @property string|null $observacion
  * @property string $costo_promedio costo promedio ponderado (producción § 9), 6 decimales
+ * @property bool $sin_costo alguien confirmó que el material es gratis: con costo 0, producción no lo pide
  * @property int|null $granel_id presentación: granel del que sale al envasarse (producción § 7)
  * @property string|null $granel_por_unidad presentación: granel por unidad, en la unidad del granel
  * @property Carbon|null $created_at
@@ -97,6 +98,7 @@ class Producto extends Model
         'clase' => self::CLASE_VENTA,
         'es_servicio' => false,
         'costo_promedio' => '0.000000',
+        'sin_costo' => false,
     ];
 
     protected function casts(): array
@@ -116,6 +118,7 @@ class Producto extends Model
             'controla_vencimiento' => 'boolean',
             'precio_propio' => 'boolean',
             'es_servicio' => 'boolean',
+            'sin_costo' => 'boolean',
         ];
     }
 

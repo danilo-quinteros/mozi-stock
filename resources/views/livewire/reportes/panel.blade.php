@@ -201,7 +201,7 @@
                                 <td>{{ $fila->sucursal }}</td>
                                 <td>{{ Decimal::formatear((string) $fila->stock) }} {{ $fila->abreviatura }}</td>
                                 <td>{{ Decimal::formatear((string) $fila->minimo) }}</td>
-                                <td><span class="badge {{ $alerta === 'normal' ? 'info' : 'danger' }}">{{ ['sin_stock' => __('Sin stock'), 'bajo' => __('Stock bajo'), 'normal' => __('Normal')][$alerta] }}</span></td>
+                                <td><span class="badge {{ $alerta === 'normal' ? 'info' : 'danger' }}">{{ ListadoProductos::etiquetaAlerta((string) $fila->stock, (string) $fila->minimo) }}</span></td>
                             </tr>
                         @empty
                             <tr><td colspan="5"><div class="empty">{{ __('Sin productos para mostrar.') }}</div></td></tr>

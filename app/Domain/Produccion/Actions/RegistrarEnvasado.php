@@ -7,8 +7,10 @@ use App\Domain\Inventario\DatosLote;
 use App\Domain\Inventario\LibroLotes;
 use App\Domain\Inventario\LibroStock;
 use App\Domain\Produccion\CostoPromedio;
+use App\Domain\Produccion\CostosPendientes;
 use App\Domain\Produccion\Escalado;
 use App\Domain\Produccion\Presentaciones;
+use App\Domain\Produccion\ProduccionSinStock;
 use App\Domain\Tenancy\ResolverSucursal;
 use App\Enums\TipoOperacionInventario;
 use App\Models\Envasado;
@@ -26,11 +28,12 @@ use Illuminate\Validation\ValidationException;
  * Envasado (ESPECIFICACION_PRODUCCION.md § 7 y § 9), en una sola transacción y una operación de inventario ENV:
  *
  * 1. El granel sale del lote elegido (vigente o sin lote; nunca uno vencido) por lo usado (real).
- * 2. Los envases salen por FEFO entre lotes vigentes por lo usado (real).
+ * 2. Los envases salen por FEFO entre lotes vigentes por lo usado (real). Si no alcanzan, se rechaza todo, salvo que se
+ *    autorice dejarlos en negativo (ProduccionSinStock). El granel siempre necesita stock.
  * 3. Las presentaciones entran por sus unidades buenas, con el mismo número de lote y vencimiento del granel.
  * 4. Costo: cada material (granel y envases) cuesta lo usado × su costo promedio; se reparte entre las presentaciones en
  *    proporción a lo que cada una pedía de ese material, así la merma se reparte en proporción. Cada presentación
- *    recalcula su costo promedio.
+ *    recalcula su costo promedio. Un material sin costo se completa al registrar (CostosPendientes).
  *
  * Lo teórico sale de la composición de cada presentación (granel por unidad y envases) × sus unidades; las cantidades en
  * unidades enteras se redondean hacia arriba, como en las órdenes (M5). Lo usado no puede ser menor que lo teórico: la
@@ -48,13 +51,16 @@ final class RegistrarEnvasado
         private readonly LibroStock $stock,
         private readonly LibroLotes $lotes,
         private readonly CostoPromedio $costos,
+        private readonly CostosPendientes $pendientes,
+        private readonly ProduccionSinStock $sinStock,
         private readonly ResolverSucursal $sucursales,
         private readonly Auditor $auditor,
     ) {}
 
     /**
-     * @param  array{sucursal_id: mixed, granel_id: mixed, lote_id?: mixed, unidades: mixed, granel_real: mixed, envases?: mixed, nota?: mixed, clave: mixed}  $datos
-     *                                                                                                                                                                 unidades: presentacion_id => unidades buenas; envases: producto_id => cantidad usada
+     * @param  array{sucursal_id: mixed, granel_id: mixed, lote_id?: mixed, unidades: mixed, granel_real: mixed, envases?: mixed, nota?: mixed, clave: mixed, sin_stock?: mixed, costos?: mixed, gratis?: mixed}  $datos
+     *                                                                                                                                                                                                                    unidades: presentacion_id => unidades buenas; envases: producto_id => cantidad usada; sin_stock: envases autorizados a
+     *                                                                                                                                                                                                                    quedar en negativo; costos: producto_id => costo escrito; gratis: ids confirmados sin costo
      */
     public function ejecutar(User $actor, array $datos): Envasado
     {
@@ -101,13 +107,20 @@ final class RegistrarEnvasado
         $this->stock->asegurarNiveles($empresaId, $cambios);
 
         try {
-            return DB::transaction(function () use ($actor, $empresaId, $sucursal, $granel, $unidades, $composicion, $teoricos, $reales, $lote, $nota, $clave, $cambios, $materias): Envasado {
+            return DB::transaction(function () use ($actor, $empresaId, $sucursal, $granel, $unidades, $composicion, $teoricos, $reales, $lote, $nota, $clave, $cambios, $materias, $datos): Envasado {
                 $bloqueados = $this->costos->bloquear($empresaId, [$granel->id, ...array_keys($materias->all()), ...array_keys($unidades)], todas: true);
 
                 // Con las fichas bloqueadas nadie cambia la composición: debe ser la que se validó.
                 if (Presentaciones::composicion($empresaId, $granel->id, array_keys($unidades)) !== $composicion) {
                     throw ValidationException::withMessages(['unidades' => __('La composición de una presentación cambió mientras registrabas el envasado. Vuelve a abrir la pantalla.')]);
                 }
+
+                // Costo obligatorio del granel y de los envases: se escribe aquí o se confirma que es gratis.
+                $bloqueados = $this->pendientes->completar($actor, $bloqueados,
+                    [$granel->id => $granel->nombre] + $materias->map(fn (Producto $m): string => $this->nombre($m))->all(),
+                    $datos['costos'] ?? null, $datos['gratis'] ?? null);
+                // El granel nunca queda en negativo: su lote pasa a las presentaciones.
+                $sinStock = $this->sinStock->autorizados($actor, $datos['sin_stock'] ?? null, array_keys($teoricos['envases']));
 
                 $operacion = $this->stock->aplicar($actor, [
                     'tipo' => TipoOperacionInventario::Envasado,
@@ -118,6 +131,8 @@ final class RegistrarEnvasado
                         ? __('Envasado de :granel', ['granel' => $granel->nombre])
                         : __('Envasado de :granel · lote :lote', ['granel' => $granel->nombre, 'lote' => $lote['numero']]),
                     'clave' => $clave,
+                    'sin_stock' => $sinStock,
+                    'sin_stock_lotes' => true,
                 ], $cambios);
 
                 $materiales = [['id' => $granel->id, 'real' => $reales['granel'], 'costo' => $bloqueados[$granel->id] ?? '0', 'teoricos' => $teoricos['granel_por_presentacion']]];
@@ -168,7 +183,7 @@ final class RegistrarEnvasado
                     'presentaciones' => array_map(fn (int $id, string $cantidad): array => ['producto_id' => $id, 'unidades' => $cantidad,
                         'costo_unitario' => $reparto['items'][$id]['costo_unitario'], 'costo_promedio' => $promedios[$id]['despues'] ?? null], array_keys($unidades), $unidades),
                     'costo_total' => $reparto['total'],
-                ]);
+                ] + (($negativos = $this->sinStock->negativos($operacion, $sinStock)) === [] ? [] : ['sin_stock' => $negativos]));
 
                 return $envasado;
             }, attempts: 3);

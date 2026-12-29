@@ -148,7 +148,9 @@
                     <div class="empty">{{ __('Escribe las unidades buenas de al menos una presentación.') }}</div>
                 @else
                     @if ($faltantes !== [])
-                        <div class="notice mini-note caja-alerta" style="margin-bottom:14px" data-test="aviso-faltantes"><x-icon name="status-alert" /><div>{{ __('No alcanza el stock de algunos materiales. Revisa el lote o la sucursal: sin stock suficiente no se registra nada.') }}</div></div>
+                        <div class="notice mini-note caja-alerta" style="margin-bottom:14px" data-test="aviso-faltantes"><x-icon name="status-alert" /><div>{{ $permiteNegativo && ! isset($faltantes[$granel->id])
+                            ? __('No alcanza el stock de algunos envases. Para registrar tienes que autorizar que queden en negativo.')
+                            : __('No alcanza el stock de algunos materiales. Revisa el lote o la sucursal: sin stock suficiente no se registra nada.') }}</div></div>
                     @endif
                     <div class="table-wrap">
                         <table>
@@ -160,7 +162,7 @@
                                 <tr wire:key="material-granel">
                                     <td data-label="{{ __('Material') }}"><b>{{ $granel->nombre }}</b><small style="display:block;color:var(--faint);margin-top:4px">{{ __('Granel') }}</small></td>
                                     <td data-label="{{ __('Necesario') }}">{{ Decimal::formatear($teoricos['granel']) }} {{ $unidadGranel }}
-                                        @if ($falta = $faltantes[$granel->id] ?? null)<small class="danger-text" style="display:block;margin-top:3px">{{ __('Disponible :disponible · faltan :falta', ['disponible' => Decimal::formatear($falta['disponible']), 'falta' => Decimal::formatear($falta['falta'])]) }}</small>@endif
+                                        @if ($falta = $faltantes[$granel->id] ?? null)@include('livewire.produccion.partials.faltante', ['falta' => $falta, 'negativo' => false])@endif
                                     </td>
                                     <td data-label="{{ __('Usado') }}">
                                         <div class="row" style="gap:8px;align-items:center">
@@ -180,7 +182,7 @@
                                         <tr wire:key="material-{{ $materiaId }}">
                                             <td data-label="{{ __('Material') }}"><b>{{ $materia->nombre }}</b><small style="display:block;color:var(--faint);margin-top:4px">{{ __('Envase') }}</small></td>
                                             <td data-label="{{ __('Necesario') }}">{{ Decimal::formatear($teorico) }} {{ $materia->unidad->abreviatura }}
-                                                @if ($falta = $faltantes[$materiaId] ?? null)<small class="danger-text" style="display:block;margin-top:3px">{{ __('Disponible :disponible · faltan :falta', ['disponible' => Decimal::formatear($falta['disponible']), 'falta' => Decimal::formatear($falta['falta'])]) }}</small>@endif
+                                                @if ($falta = $faltantes[$materiaId] ?? null)@include('livewire.produccion.partials.faltante', ['falta' => $falta, 'negativo' => $permiteNegativo])@endif
                                             </td>
                                             <td data-label="{{ __('Usado') }}">
                                                 <div class="row" style="gap:8px;align-items:center">
@@ -198,11 +200,37 @@
                     </div>
                 @endif
             </section>
+
+            @if ($sinCosto !== [])
+                <section class="card card-pad" data-test="envasado-costos">
+                    <div class="card-head">
+                        <div>
+                            <div class="heading"><span class="heading-icon"><x-icon name="status-alert" /></span>{{ __('Falta el costo') }}</div>
+                            <p class="subtle" style="margin:9px 0 0">{{ __('Complétalo para registrar el envasado: así el costo de las presentaciones es real. Se guarda en la ficha y no se vuelve a pedir.') }}</p>
+                        </div>
+                    </div>
+                    <div class="costos-pendientes">
+                        @foreach ($sinCosto as $materialId => $propuesto)
+                            @php($material = $materialId === $granel->id ? $granel : $preparacion['materias']->get($materialId))
+                            @if ($material)
+                                <div wire:key="costo-{{ $materialId }}">
+                                    <b style="display:block;margin-bottom:6px">{{ $material->nombre }}</b>
+                                    @include('livewire.produccion.partials.costo-pendiente', ['id' => $materialId, 'nombre' => $material->nombre, 'unidad' => $material->unidad->abreviatura, 'propuesto' => $propuesto])
+                                </div>
+                            @endif
+                        @endforeach
+                    </div>
+                </section>
+            @endif
+
+            @if ($permiteNegativo)
+                @include('livewire.produccion.partials.autorizar-sin-stock')
+            @endif
         @endif
 
         <div class="row" style="justify-content:flex-end;gap:10px">
             <a class="btn ghost" href="{{ route('produccion.envasados') }}">{{ __('Cancelar') }}</a>
-            <button class="btn primary" type="submit" wire:loading.attr="disabled" wire:target="guardar" data-test="registrar-envasado" @disabled($sucursales->isEmpty() || ! $preparacion)>
+            <button class="btn primary" type="submit" wire:loading.attr="disabled" wire:target="guardar" @disabled($sucursales->isEmpty() || ! $preparacion || ! $costosCompletos || ($permiteNegativo && ! $autorizoSinStock)) data-test="registrar-envasado">
                 <x-icon name="check" /> {{ __('Registrar envasado') }}
             </button>
         </div>

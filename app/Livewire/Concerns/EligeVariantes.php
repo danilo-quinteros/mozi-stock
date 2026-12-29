@@ -19,8 +19,8 @@ use Livewire\Attributes\Locked;
  * pantallas de captura a través de CapturaProductos:
  *
  * - Pedidos y ventas, y POS (pantallas que venden): botones de color y de talla con el stock vendible de cada
- *   combinación en la sucursal; las que no tienen stock se ven deshabilitadas. Cada botón agrega una unidad con la
- *   misma acción que el buscador (el POS vuelve a revisar el stock).
+ *   combinación en la sucursal; las que no tienen stock se ven deshabilitadas, salvo para quien puede vender sin
+ *   stock. Cada botón agrega una unidad con la misma acción que el buscador (el POS vuelve a revisar el stock).
  * - Compras, ajustes y traspasos: cuadrícula tallas × colores para escribir cantidades (y el costo, en compras).
  *   Al aceptar se convierte en líneas normales, una por combinación; las acciones del servidor no cambian.
  *
@@ -251,6 +251,12 @@ trait EligeVariantes
         return $this->admiteSinControlDeStock();
     }
 
+    /** POS y Pedidos lo redefinen: quien vende puede hacerlo sin stock registrado (VentaSinStock). */
+    protected function vendeSinStock(): bool
+    {
+        return false;
+    }
+
     /** Compras: la línea tiene costo, y la cuadrícula ofrece uno para todas. */
     protected function selectorPideCosto(): bool
     {
@@ -263,7 +269,7 @@ trait EligeVariantes
     private function datosSelector(int $modeloId): array
     {
         return app(SelectorVariantes::class)->delModelo((int) $this->actorSelector()->empresa_id, $modeloId,
-            $this->sucursalSelector(), $this->stockVendibleEnSelector());
+            $this->sucursalSelector(), $this->stockVendibleEnSelector(), $this->vendeSinStock());
     }
 
     /**

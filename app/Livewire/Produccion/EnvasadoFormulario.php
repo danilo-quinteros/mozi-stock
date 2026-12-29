@@ -6,8 +6,10 @@ use App\Domain\Inventario\DatosLote;
 use App\Domain\Inventario\LibroLotes;
 use App\Domain\Produccion\Actions\RegistrarEnvasado;
 use App\Domain\Produccion\Consultas\DisponibilidadMaterias;
+use App\Domain\Produccion\CostosPendientes;
 use App\Domain\Produccion\Escalado;
 use App\Domain\Produccion\Presentaciones;
+use App\Livewire\Concerns\CompletaMateriales;
 use App\Models\Producto;
 use App\Models\Sucursal;
 use App\Models\User;
@@ -31,6 +33,8 @@ use stdClass;
 #[Title('Nuevo envasado')]
 class EnvasadoFormulario extends Component
 {
+    use CompletaMateriales;
+
     /** Clave de idempotencia de este envasado: un doble clic o reintento devuelve el mismo. */
     #[Locked]
     public string $clave = '';
@@ -80,6 +84,7 @@ class EnvasadoFormulario extends Component
         $this->envases = [];
         $this->granel_real = '';
         $this->editados = [];
+        $this->olvidarMateriales();
         $this->lote_id = $this->loteSugerido();
         $this->resetErrorBag();
     }
@@ -111,7 +116,7 @@ class EnvasadoFormulario extends Component
             'envases' => $this->envases,
             'nota' => $this->nota,
             'clave' => $this->clave,
-        ]);
+        ] + $this->datosMateriales());
         session()->flash('aviso', __('Envasado :codigo registrado: las presentaciones entraron al stock.', ['codigo' => $envasado->codigo()]));
         $this->redirectRoute('produccion.envasados.ver', ['envasado' => $envasado->id], navigate: false);
     }
@@ -121,14 +126,26 @@ class EnvasadoFormulario extends Component
         $preparacion = $this->preparacion();
         $sucursalId = $this->sucursalId();
         $lotes = $preparacion === null ? [] : $this->lotes($preparacion['granel'], $sucursalId);
+        $faltantes = $preparacion === null || $sucursalId === null ? [] : $this->faltantes($preparacion['granel'], $sucursalId, $lotes);
+        // El granel siempre necesita stock (su lote pasa a las presentaciones): solo los envases se pueden autorizar.
+        $envasesFaltantes = $preparacion === null ? [] : array_diff_key($faltantes, [$preparacion['granel']->id => true]);
+        // El costo se pide cuando ya hay unidades: antes no se sabe qué envases lleva.
+        $sinCosto = $preparacion === null || Decimal::comparar($preparacion['teoricos']['granel'], '0') <= 0 ? []
+            : CostosPendientes::de((int) $this->actor()->empresa_id, [$preparacion['granel']->id, ...array_keys($preparacion['teoricos']['envases_total'])]);
+        $this->proponerCostos($sinCosto);
 
         return view('livewire.produccion.envasado-formulario', [
-            'sucursales' => Sucursal::query()->where('activa', true)->orderBy('nombre')->get(['id', 'nombre']),
+            'sucursales' => Sucursal::query()->where('activa', true)
+                ->when(! $this->actor()->veTodasLasSucursales(), fn ($q) => $q->whereKey($this->actor()->sucursal_id))
+                ->orderBy('nombre')->get(['id', 'nombre']),
             'graneles' => $this->graneles(),
             'preparacion' => $preparacion,
             'conLote' => $preparacion !== null && $this->conLote($preparacion['granel']),
             'lotes' => $lotes,
-            'faltantes' => $preparacion === null || $sucursalId === null ? [] : $this->faltantes($preparacion['granel'], $sucursalId, $lotes),
+            'faltantes' => $faltantes,
+            'permiteNegativo' => $this->permiteSinStock($envasesFaltantes),
+            'sinCosto' => $sinCosto,
+            'costosCompletos' => $this->costosCompletos($sinCosto),
         ]);
     }
 
@@ -270,7 +287,7 @@ class EnvasadoFormulario extends Component
      * en la sucursal sin contar lo vencido. Solo informa.
      *
      * @param  list<array{id: int, numero: string|null, vencimiento: string|null, cantidad: string}>  $lotes
-     * @return array<int, array{disponible: string, falta: string}> producto_id => faltante
+     * @return array<int, array{disponible: string, falta: string, hay: string, quedara: string}> producto_id => faltante
      */
     private function faltantes(Producto $granel, int $sucursalId, array $lotes): array
     {
@@ -298,15 +315,23 @@ class EnvasadoFormulario extends Component
             $disponible = $lote['cantidad'] ?? '0';
 
             if (Decimal::comparar($disponible, $granelReal) < 0) {
-                $faltantes[$granel->id] = ['disponible' => $disponible, 'falta' => Decimal::restar($granelReal, $disponible)];
+                $faltantes[$granel->id] = [
+                    'disponible' => $disponible, 'falta' => Decimal::restar($granelReal, $disponible),
+                    'hay' => $disponible, 'quedara' => Decimal::restar($disponible, $granelReal),
+                ];
             }
         }
 
         return $faltantes;
     }
 
+    /** La sucursal del envasado: la elegida o, para quien trabaja en una sola, la suya (como en RegistrarEnvasado). */
     private function sucursalId(): ?int
     {
+        if (! $this->actor()->veTodasLasSucursales()) {
+            return $this->actor()->sucursal_id;
+        }
+
         return $this->sucursal_id !== null && ctype_digit($this->sucursal_id) ? (int) $this->sucursal_id : null;
     }
 

@@ -76,6 +76,9 @@ final class CatalogoDatos
     /** Sucursal fija sin vista amplia; null = vista amplia (toda la empresa). */
     private readonly ?int $sucursalVendedor;
 
+    /** Alcance de Producción (ContextoAgente::sucursalProduccion); null = todas las sucursales. */
+    private readonly ?int $sucursalProduccion;
+
     private readonly string $desfase;
 
     private readonly string $hoy;
@@ -91,6 +94,7 @@ final class CatalogoDatos
         $this->empresaId = $contexto->empresaId;
         // Sin vista amplia y sin sucursal no se ve ninguna fila: 0 nunca es un id válido.
         $this->sucursalVendedor = $contexto->amplio ? null : ($contexto->sucursalId ?? 0);
+        $this->sucursalProduccion = $contexto->sucursalProduccion;
         $this->desfase = $contexto->fechaReferencia->format('P');
         $this->hoy = $contexto->fechaReferencia->format('Y-m-d');
         $this->produccion = $contexto->produccion();
@@ -903,7 +907,7 @@ final class CatalogoDatos
 
         return new Fuente('materias_primas', 'Materias primas e insumos de Producción (no se venden) por sucursal activa: existencia, lo que está en lotes vencidos, utilizable (lo que se puede usar para producir), mínimo, máximo, alerta (sin stock, bajo mínimo, sobre máximo o normal) y cantidad sugerida para comprar (hasta el máximo o, si no tiene, hasta el mínimo, como Producción › Sugerencia de compra). usos = productos cuya receta vigente la usa. Sin fecha principal.',
             true,
-            fn () => DB::table('productos as p')
+            fn () => $this->enProduccion(DB::table('productos as p'), 's.id')
                 ->join('sucursales as s', fn (JoinClause $j) => $j->on('s.empresa_id', '=', 'p.empresa_id')->where('s.activa', true))
                 ->join('unidades_medida as u', 'u.id', '=', 'p.unidad_medida_id')
                 ->leftJoin('stock_niveles as sn', fn (JoinClause $j) => $j->on('sn.empresa_id', '=', 'p.empresa_id')
@@ -1009,7 +1013,7 @@ final class CatalogoDatos
 
         return new Fuente('ordenes_produccion', 'Órdenes de producción en todos sus estados: emitida (todavía no descontó materia prima ni la reserva), aprobada (ya descontó la materia prima), finalizada (ya ingresó lo obtenido) o anulada. dias_atraso = días desde la fecha programada de una emitida o aprobada. Para cuánto se produjo usa la fuente produccion. Fecha principal: emisión.',
             true,
-            fn () => DB::table('ordenes_produccion as o')
+            fn () => $this->enProduccion(DB::table('ordenes_produccion as o'), 'o.sucursal_id')
                 ->join('productos as p', fn (JoinClause $j) => $j->on('p.id', '=', 'o.producto_id')->on('p.empresa_id', '=', 'o.empresa_id'))
                 ->join('unidades_medida as u', 'u.id', '=', 'p.unidad_medida_id')
                 ->join('sucursales as s', fn (JoinClause $j) => $j->on('s.id', '=', 'o.sucursal_id')->on('s.empresa_id', '=', 'o.empresa_id'))
@@ -1063,7 +1067,7 @@ final class CatalogoDatos
     {
         return new Fuente('produccion', 'Lo producido: solo órdenes finalizadas, por su fecha de finalización (las mismas cifras de Reportes de producción). rendimiento = obtenido ÷ planificado × 100: menos de 100 es merma, más es excedente. costo = costo de materiales (materias primas a costo promedio al aprobar), sin mano de obra ni gastos indirectos. Las cantidades están en la unidad de cada producto: agrupa por producto antes de sumarlas. El lote de lo producido es el número de la orden.',
             true,
-            fn () => DB::table('ordenes_produccion as o')
+            fn () => $this->enProduccion(DB::table('ordenes_produccion as o'), 'o.sucursal_id')
                 ->join('productos as p', fn (JoinClause $j) => $j->on('p.id', '=', 'o.producto_id')->on('p.empresa_id', '=', 'o.empresa_id'))
                 ->join('unidades_medida as u', 'u.id', '=', 'p.unidad_medida_id')
                 ->join('sucursales as s', fn (JoinClause $j) => $j->on('s.id', '=', 'o.sucursal_id')->on('s.empresa_id', '=', 'o.empresa_id'))
@@ -1112,7 +1116,7 @@ final class CatalogoDatos
 
         return new Fuente('consumos_produccion', 'Materias primas usadas por cada orden finalizada, por la fecha de finalización de la orden: teórico (lo de la receta escalada), usado (lo real), diferencia (positiva = se usó de más), desvío % y costo con el costo unitario guardado al aprobar. Las cantidades están en la unidad de cada materia prima: agrupa por materia prima antes de sumarlas.',
             true,
-            fn () => DB::table('orden_produccion_items as i')
+            fn () => $this->enProduccion(DB::table('orden_produccion_items as i'), 'o.sucursal_id')
                 ->join('ordenes_produccion as o', fn (JoinClause $j) => $j->on('o.id', '=', 'i.orden_id')->on('o.empresa_id', '=', 'i.empresa_id'))
                 ->join('productos as p', fn (JoinClause $j) => $j->on('p.id', '=', 'o.producto_id')->on('p.empresa_id', '=', 'o.empresa_id'))
                 ->join('unidades_medida as u', 'u.id', '=', 'p.unidad_medida_id')
@@ -1158,7 +1162,7 @@ final class CatalogoDatos
     {
         return new Fuente('envasados', 'Envasados: una fila por presentación obtenida al envasar granel (las presentaciones llevan el mismo número de lote que el granel). unidades = unidades buenas; costo = granel y envases a costo promedio (costo de materiales). Fecha principal: fecha del envasado.',
             true,
-            fn () => DB::table('envasado_items as ei')
+            fn () => $this->enProduccion(DB::table('envasado_items as ei'), 'e.sucursal_id')
                 ->join('envasados as e', fn (JoinClause $j) => $j->on('e.id', '=', 'ei.envasado_id')->on('e.empresa_id', '=', 'ei.empresa_id'))
                 ->join('productos as p', fn (JoinClause $j) => $j->on('p.id', '=', 'ei.producto_id')->on('p.empresa_id', '=', 'ei.empresa_id'))
                 ->join('unidades_medida as u', 'u.id', '=', 'p.unidad_medida_id')
@@ -1206,7 +1210,7 @@ final class CatalogoDatos
 
         return new Fuente('materiales_envasado', 'Materiales de cada envasado: el granel y cada envase (botellas, tapas, etiquetas). necesario = lo que piden las unidades obtenidas; usado = lo real; merma = usado − necesario (positiva = se perdió material). Costo con el costo guardado en el envasado. Las cantidades están en la unidad de cada material: agrupa por material antes de sumarlas. Fecha principal: fecha del envasado.',
             true,
-            fn () => DB::query()->fromSub(MaterialesEnvasado::consulta($this->empresaId), 'mx')
+            fn () => DB::query()->fromSub(MaterialesEnvasado::consulta($this->empresaId, sucursalId: $this->sucursalProduccion), 'mx')
                 ->join('envasados as e', fn (JoinClause $j) => $j->on('e.id', '=', 'mx.envasado_id')->where('e.empresa_id', '=', $this->empresaId))
                 ->join('productos as m', fn (JoinClause $j) => $j->on('m.id', '=', 'mx.producto_id')->where('m.empresa_id', '=', $this->empresaId))
                 ->join('unidades_medida as mu', 'mu.id', '=', 'm.unidad_medida_id')
@@ -1380,6 +1384,12 @@ final class CatalogoDatos
     private function conSucursal(Builder $consulta, string $columna): Builder
     {
         return $consulta->when($this->sucursalVendedor !== null, fn (Builder $q) => $q->where($columna, $this->sucursalVendedor));
+    }
+
+    /** Fuentes de Producción: quien trabaja en una sola sucursal solo consulta la suya, como en sus pantallas. */
+    private function enProduccion(Builder $consulta, string $columna): Builder
+    {
+        return $consulta->when($this->sucursalProduccion !== null, fn (Builder $q) => $q->where($columna, $this->sucursalProduccion));
     }
 
     /**

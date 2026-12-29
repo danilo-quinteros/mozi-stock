@@ -306,13 +306,16 @@
                 @endif
                 @include('livewire.despachos.casilla-entregado')
             @endif
+            @if ($productosSinStock !== [])
+                <div style="margin-top:17px">@include('livewire.ventas.partials.sin-stock', ['faltantes' => $productosSinStock])</div>
+            @endif
             <p class="modal-info" style="margin-top:17px">{!! __('Al confirmar se descontará el stock de la sucursal y se registrarán <strong>únicamente los pagos recibidos</strong>.') !!}</p>
             <div class="modal-actions">
                 @if ($flujoEntrega !== null)
                     @include('livewire.despachos.estado-resultante')
                 @endif
                 <button type="button" class="btn ghost" wire:click="$set('confirmando', false)">{{ __('Volver') }}</button>
-                <button type="button" class="btn primary" wire:click="confirmar" wire:loading.attr="disabled" wire:target="confirmar"><x-icon name="check" /> {{ __('Confirmar venta') }}</button>
+                <button type="button" class="btn primary" wire:click="confirmar" wire:loading.attr="disabled" wire:target="confirmar"><x-icon name="check" /> {{ $productosSinStock === [] ? __('Confirmar venta') : __('Sí, vender') }}</button>
             </div>
         </x-modal>
     @endif

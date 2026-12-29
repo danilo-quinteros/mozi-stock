@@ -97,6 +97,7 @@ final class AnalizarCostoProduccion extends HerramientaProduccion
     public function ejecutar(ContextoAgente $contexto, array $argumentos): array
     {
         $empresaId = $contexto->empresaId;
+        $sucursalId = $contexto->sucursalProduccion;
         $conReceta = fn (Builder $q) => $q->whereExists(fn (Builder $r) => $r->selectRaw('1')->from('recetas as rr')
             ->whereColumn('rr.empresa_id', 'p.empresa_id')->whereColumn('rr.producto_id', 'p.id'));
         $producto = $this->producto($contexto, $argumentos['producto'] ?? null, Producto::CLASE_VENTA, 'un producto con receta', $conReceta)
@@ -104,11 +105,11 @@ final class AnalizarCostoProduccion extends HerramientaProduccion
         $periodo = $this->periodo($contexto, $argumentos, self::DIAS);
         $delProducto = fn (Builder $q) => $q->where('o.producto_id', $producto->id);
 
-        $ordenes = $delProducto(ReporteProduccion::porOrden($empresaId, $periodo))->limit(self::MAX_ORDENES + 1)->get();
-        $total = $delProducto(ReporteProduccion::porProducto($empresaId, $periodo))->first();
-        $materias = $delProducto(ReporteProduccion::materias($empresaId, $periodo))->get();
+        $ordenes = $delProducto(ReporteProduccion::porOrden($empresaId, $periodo, $sucursalId))->limit(self::MAX_ORDENES + 1)->get();
+        $total = $delProducto(ReporteProduccion::porProducto($empresaId, $periodo, $sucursalId))->first();
+        $materias = $delProducto(ReporteProduccion::materias($empresaId, $periodo, $sucursalId))->get();
         [$mitad1, $mitad2] = $this->mitades($periodo);
-        $partes = [$this->parte($empresaId, $mitad1, $delProducto), $this->parte($empresaId, $mitad2, $delProducto)];
+        $partes = [$this->parte($empresaId, $mitad1, $sucursalId, $delProducto), $this->parte($empresaId, $mitad2, $sucursalId, $delProducto)];
         $receta = $this->receta($contexto, (int) $producto->id, $argumentos['simular'] ?? []);
 
         $costoMaterias = $materias->reduce(fn (string $s, stdClass $m) => Decimal::sumar($s, (string) $m->costo, 6), '0');
@@ -208,13 +209,13 @@ final class AnalizarCostoProduccion extends HerramientaProduccion
      * @param  callable(Builder): Builder  $delProducto
      * @return array{obtenido: string, materias: Collection<int, stdClass>}
      */
-    private function parte(int $empresaId, Periodo $periodo, callable $delProducto): array
+    private function parte(int $empresaId, Periodo $periodo, ?int $sucursalId, callable $delProducto): array
     {
-        $total = $delProducto(ReporteProduccion::porProducto($empresaId, $periodo))->first();
+        $total = $delProducto(ReporteProduccion::porProducto($empresaId, $periodo, $sucursalId))->first();
 
         return [
             'obtenido' => (string) ($total->obtenida ?? '0'),
-            'materias' => $delProducto(ReporteProduccion::materias($empresaId, $periodo))->get()->keyBy(fn (stdClass $m): int => (int) $m->id),
+            'materias' => $delProducto(ReporteProduccion::materias($empresaId, $periodo, $sucursalId))->get()->keyBy(fn (stdClass $m): int => (int) $m->id),
         ];
     }
 
@@ -362,7 +363,7 @@ final class AnalizarCostoProduccion extends HerramientaProduccion
 
         [$inicio, $fin] = $periodo->limitesUtc();
 
-        return array_values(DB::table('compra_items as ci')
+        return array_values($this->enSucursal(DB::table('compra_items as ci'), $contexto, 'c.sucursal_id')
             ->join('compras as c', fn (JoinClause $j) => $j->on('c.id', '=', 'ci.compra_id')->on('c.empresa_id', '=', 'ci.empresa_id'))
             ->join('productos as m', fn (JoinClause $j) => $j->on('m.id', '=', 'ci.producto_id')->on('m.empresa_id', '=', 'ci.empresa_id'))
             ->join('unidades_medida as mu', 'mu.id', '=', 'm.unidad_medida_id')

@@ -3,7 +3,7 @@
 <x-ayuda.captura id="productos-lista" alt="Catálogo de productos con filtros y stock" />
 
 <h2>El catálogo</h2>
-<p>Busca por nombre, marca, código o código de barras, y filtra por categoría, marca, stock o precio. La columna de stock muestra la sucursal elegida y la <b>Alerta</b> marca lo que está sin stock o en su mínimo.</p>
+<p>Busca por nombre, marca, código o código de barras, y filtra por categoría, marca, stock o precio. La columna de stock muestra la sucursal elegida y la <b>Alerta</b> marca lo que está sin stock, en negativo o en su mínimo.</p>
 <x-ayuda.nota tipo="consejo">Para cambiar un precio rápido, haz clic sobre el precio en la tabla, escribe el nuevo y guarda. No hace falta abrir la ficha.</x-ayuda.nota>
 
 <h2>Crear un producto</h2>

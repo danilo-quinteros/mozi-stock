@@ -1,0 +1,37 @@
+<?php
+
+namespace App\Domain\Ventas;
+
+use App\Domain\Inventario\LibroLotes;
+use App\Enums\Permiso;
+use App\Models\Producto;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Venta sin stock registrado (decisión del propietario, 29/12/2026): el producto está en la mano, pero el sistema
+ * todavía no lo sabe. Hacen falta tres cosas: el interruptor de la empresa, el permiso «Vender sin stock» de quien
+ * confirma y que confirme el aviso con esos productos. Las pantallas preguntan aquí qué mostrar; ConfirmarVenta vuelve
+ * a preguntar dentro de la transacción y LibroStock excluye siempre los productos que se llevan por lote.
+ */
+final class VentaSinStock
+{
+    public function __construct(private readonly LibroLotes $lotes) {}
+
+    /** Si la empresa lo permite y el usuario tiene el permiso. Lee el interruptor de la base, no de la sesión. */
+    public function permitida(User $actor): bool
+    {
+        return $actor->tienePermiso(Permiso::VentasSinStock)
+            && (bool) DB::table('empresas')->where('id', $actor->empresa_id)->value('vender_sin_stock');
+    }
+
+    /**
+     * Si el producto admite quedar en negativo: controla stock y no se lleva por lote. Uno vencido o sin lote no se
+     * vende nunca, porque habría que decir de qué lote salió.
+     */
+    public function admite(Producto $producto): bool
+    {
+        return $producto->controla_stock
+            && ! ($producto->controla_vencimiento && $this->lotes->activo((int) $producto->empresa_id));
+    }
+}

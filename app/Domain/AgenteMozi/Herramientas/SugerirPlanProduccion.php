@@ -182,7 +182,7 @@ final class SugerirPlanProduccion extends HerramientaProduccion
         $stock = $this->stockUtilizable($contexto, $sucursalIds, $productos);
         $ventas = $this->ventaNeta($contexto, $sucursalIds, $productos);
         $movimientos = $this->movimientosPorDia($contexto, $sucursalIds, $productos, $desde, $hasta);
-        $ordenes = $this->enOrdenes($empresaId, $granelIds);
+        $ordenes = $this->enOrdenes($contexto, $granelIds);
         $produccion = $this->sucursalesProduccion($empresaId, $granelIds, $sucursales);
         $calendario = $this->calendario($desde, $hasta);
 
@@ -444,7 +444,7 @@ final class SugerirPlanProduccion extends HerramientaProduccion
         }
 
         $productos = array_merge($granelIds, array_values($presentaciones->pluck('id')->map(fn ($id): int => (int) $id)->all()));
-        $sucursales = DB::table('sucursales')->where('empresa_id', $empresaId)->where('activa', true)->orderBy('nombre')->orderBy('id')->get(['id', 'nombre']);
+        $sucursales = $this->enSucursal(DB::table('sucursales')->where('empresa_id', $empresaId)->where('activa', true), $contexto, 'id')->orderBy('nombre')->orderBy('id')->get(['id', 'nombre']);
         $sucursalIds = array_values($sucursales->pluck('id')->map(fn ($id): int => (int) $id)->all());
 
         return ['graneles' => $graneles, 'porGranel' => $porGranel, 'granelIds' => $granelIds, 'productos' => $productos,
@@ -596,7 +596,7 @@ final class SugerirPlanProduccion extends HerramientaProduccion
      * @param  list<int>  $graneles
      * @return array<int, array{cantidad: string, ordenes: int}>
      */
-    private function enOrdenes(int $empresaId, array $graneles): array
+    private function enOrdenes(ContextoAgente $contexto, array $graneles): array
     {
         if ($graneles === []) {
             return [];
@@ -604,8 +604,8 @@ final class SugerirPlanProduccion extends HerramientaProduccion
 
         $porGranel = [];
 
-        foreach (DB::table('ordenes_produccion')
-            ->where('empresa_id', $empresaId)
+        foreach ($this->enSucursal(DB::table('ordenes_produccion'), $contexto, 'sucursal_id')
+            ->where('empresa_id', $contexto->empresaId)
             ->whereIn('estado', [EstadoOrdenProduccion::Emitida->value, EstadoOrdenProduccion::Aprobada->value])
             ->whereIn('producto_id', $graneles)
             ->groupBy('producto_id')

@@ -163,9 +163,8 @@ class ReportesCsvController extends Controller
             $pestana === 'inventario' => Csv::descargar('inventario.csv', [__('Producto'), 'SKU', __('Sucursal'), __('Existencias'), __('Unidad'), __('Mínimo'), __('Estado')],
                 function () use ($empresaId, $sucursalId, $buscar, $request): iterable {
                     foreach (InventarioSucursales::consulta($empresaId, $sucursalId, $buscar, $request->boolean('alertas'))->cursor() as $f) {
-                        $alerta = ListadoProductos::alerta((string) $f->stock, (string) $f->minimo);
                         yield [$f->nombre, $f->sku, $f->sucursal, (string) $f->stock, $f->abreviatura, (string) $f->minimo,
-                            ['sin_stock' => __('Sin stock'), 'bajo' => __('Stock bajo'), 'normal' => __('Normal')][$alerta]];
+                            ListadoProductos::etiquetaAlerta((string) $f->stock, (string) $f->minimo)];
                     }
                 }),
             $pestana === 'creditos' => $request->query('agrupar') === 'cliente'

@@ -3,6 +3,8 @@
 namespace App\Livewire\Empresa;
 
 use App\Domain\Tenancy\Actions\ActualizarEmpresa;
+use App\Domain\Tenancy\Actions\CambiarProducirSinStock;
+use App\Domain\Tenancy\Actions\CambiarVenderSinStock;
 use App\Domain\Tenancy\DatosEmpresa;
 use App\Livewire\Concerns\MuestraAvisos;
 use App\Models\Empresa;
@@ -48,6 +50,33 @@ class Configuracion extends Component
         $datos = $this->validate(DatosEmpresa::reglas(), [], DatosEmpresa::atributos());
         $accion->ejecutar($this->actor(), $this->empresa(), DatosEmpresa::normalizar($datos));
         $this->avisar(__('Datos de la empresa guardados.'));
+    }
+
+    /**
+     * Interruptor «Permitir vender sin stock registrado». Recibe el valor final, no «alternar»: un doble clic no lo
+     * devuelve a como estaba.
+     */
+    public function cambiarVenderSinStock(CambiarVenderSinStock $accion, bool $permitir): void
+    {
+        if (! $accion->ejecutar($this->actor(), $this->empresa(), $permitir)) {
+            return;
+        }
+
+        $this->avisar($permitir
+            ? __('Ahora se puede vender sin stock registrado. Los administradores ya pueden; al resto dale el permiso «Vender sin stock» en Roles.')
+            : __('Ya no se puede vender sin stock registrado.'));
+    }
+
+    /** Interruptor «Permitir producir sin stock registrado», aparte del de ventas. También recibe el valor final. */
+    public function cambiarProducirSinStock(CambiarProducirSinStock $accion, bool $permitir): void
+    {
+        if (! $accion->ejecutar($this->actor(), $this->empresa(), $permitir)) {
+            return;
+        }
+
+        $this->avisar($permitir
+            ? __('Ahora se puede producir sin stock registrado. Lo autoriza quien tiene el permiso «Producción».')
+            : __('Ya no se puede producir sin stock registrado.'));
     }
 
     public function render(): View

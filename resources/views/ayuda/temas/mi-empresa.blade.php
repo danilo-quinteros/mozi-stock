@@ -23,5 +23,16 @@
 <p>También puedes marcar o desmarcar cada función por separado. Antes de guardar ves qué se activa y qué se desactiva.</p>
 <x-ayuda.nota tipo="info">Despachos y Pedidos en cocina no pueden estar activas a la vez. Producción necesita Lotes y vencimientos.</x-ayuda.nota>
 
+<h2>Vender sin stock registrado</h2>
+<p>En <b>Ventas</b>, activa <x-ayuda.ui>Permitir vender sin stock registrado</x-ayuda.ui> si a veces el producto está en la tienda antes de que se registre su compra. Está apagado de inicio.</p>
+<ul>
+    <li>Pueden hacerlo los administradores y los roles con el permiso <b>Vender sin stock</b>. Al resto se le sigue bloqueando la venta. Ver <x-ayuda.enlace tema="usuarios-y-roles">Usuarios y roles</x-ayuda.enlace>.</li>
+    <li>Cada venta pide confirmar el aviso y queda registrado quién la confirmó.</li>
+    <li>El stock queda en negativo hasta que registres la compra o corrijas el conteo.</li>
+</ul>
+
+<h2>Producir sin stock registrado</h2>
+<p>Si tu empresa usa Producción, en <b>Producción</b> activa <x-ayuda.ui>Permitir producir sin stock registrado</x-ayuda.ui>. Es independiente del de ventas. Lo autoriza, orden por orden, quien tiene el permiso <b>Producción</b>. Ver <x-ayuda.enlace tema="ordenes-de-produccion">Órdenes de producción</x-ayuda.enlace>.</p>
+
 <h2>Facturación electrónica</h2>
 <p>Si MoziStudios habilitó la facturación SIAT para tu empresa, aquí está el acceso <x-ayuda.ui>Abrir facturación</x-ayuda.ui>. Ver <x-ayuda.enlace tema="facturacion-siat">Facturación SIAT</x-ayuda.enlace>.</p>

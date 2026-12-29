@@ -61,7 +61,7 @@ final class GuardarProducto
 
     private const CAMPOS = ['nombre', 'marca', 'contenido', 'tipo_venta', 'sku', 'codigo_barras', 'descripcion', 'categoria_id', 'unidad_medida_id',
         'precio_consumidor', 'precio_minorista', 'precio_mayorista', 'stock_minimo', 'activo', 'controla_stock', 'controla_vencimiento',
-        'clase', 'es_servicio', 'stock_maximo', 'observacion', 'costo_promedio', 'granel_id', 'granel_por_unidad'];
+        'clase', 'es_servicio', 'stock_maximo', 'observacion', 'costo_promedio', 'sin_costo', 'granel_id', 'granel_por_unidad'];
 
     public function __construct(
         private readonly Auditor $auditor,
@@ -335,7 +335,9 @@ final class GuardarProducto
      * - clase: solo al crear; después no cambia por aquí (una materia prima nunca pasa a venderse sin querer);
      * - stock máximo: opcional, ≥ 0 y ≥ mínimo;
      * - observación: hasta 250 caracteres;
-     * - costo inicial: solo en materias primas sin compras; después el costo lo calcula cada compra (§ 9).
+     * - costo inicial: solo en materias primas sin compras, o mientras su costo siga en 0 (compras a Bs 0); después el
+     *   costo lo calcula cada compra (§ 9);
+     * - sin costo: confirma que el material es gratis; con un costo mayor que 0 no tiene sentido y se quita.
      * Una materia prima siempre controla stock y no lleva precios de venta.
      *
      * @param  array<string, mixed>  $datos
@@ -388,12 +390,13 @@ final class GuardarProducto
             $atributos['controla_stock'] = true;
         }
 
+        $costoFinal = (string) $producto->costo_promedio;
         $costoTexto = array_key_exists('costo_inicial', $datos) ? trim((string) $datos['costo_inicial']) : '';
 
         if ($esMateria && $costoTexto !== '') {
             $costo = Decimal::normalizar($costoTexto, 6);
 
-            $conCompras = $producto->exists
+            $conCompras = $producto->exists && Decimal::comparar((string) $producto->costo_promedio, '0', 6) !== 0
                 && DB::table('compra_items')->where('empresa_id', $empresaId)->where('producto_id', $producto->id)->exists();
 
             if ($costo === null || Decimal::comparar($costo, '0', 6) < 0) {
@@ -401,9 +404,14 @@ final class GuardarProducto
             } elseif ($conCompras && Decimal::comparar($costo, (string) $producto->costo_promedio, 6) !== 0) {
                 $errores['costo_inicial'] = __('Esta materia prima ya tiene compras: su costo lo calcula el sistema con cada compra.');
             } elseif (! $conCompras) {
-                // Con compras no se escribe nunca: una compra simultánea pudo haberlo recalculado.
-                $atributos['costo_promedio'] = $costo;
+                // Si una compra simultánea lo recalcula, vale el de la compra (revisarControlDeStock).
+                $atributos['costo_promedio'] = $costoFinal = $costo;
             }
+        }
+
+        if ($esMateria && (array_key_exists('sin_costo', $datos) || $producto->sin_costo)) {
+            $atributos['sin_costo'] = (bool) ($datos['sin_costo'] ?? $producto->sin_costo)
+                && Decimal::comparar($costoFinal, '0', 6) === 0;
         }
 
         return $atributos;
@@ -419,7 +427,13 @@ final class GuardarProducto
     private function revisarControlDeStock(Producto $producto): ?bool
     {
         $actual = DB::table('productos')->where('empresa_id', $producto->empresa_id)->where('id', $producto->id)
-            ->lockForUpdate()->first(['controla_stock', 'controla_vencimiento']);
+            ->lockForUpdate()->first(['controla_stock', 'controla_vencimiento', 'costo_promedio']);
+
+        // El costo cambió en la base desde que se abrió la ficha (entró una compra): vale el de la compra.
+        if ($producto->isDirty('costo_promedio') && Decimal::comparar((string) ($actual->costo_promedio ?? '0'), (string) $producto->getOriginal('costo_promedio'), 6) !== 0) {
+            $producto->costo_promedio = (string) ($actual->costo_promedio ?? '0');
+        }
+
         $tenia = (bool) ($actual->controla_vencimiento ?? false);
 
         if (! $producto->isDirty('controla_vencimiento')) {
@@ -452,7 +466,7 @@ final class GuardarProducto
             'sucursal' => $nombres[$nivel->sucursal_id] ?? '—', 'cantidad' => Decimal::formatear((string) $nivel->cantidad),
         ]))->implode(', ');
 
-        throw ValidationException::withMessages(['controla_stock' => __('Para dejar de controlar el stock, primero llévalo a 0 en todas las sucursales con un ajuste de salida. Tiene stock en: :sucursales.', ['sucursales' => $detalle])]);
+        throw ValidationException::withMessages(['controla_stock' => __('Para dejar de controlar el stock, primero llévalo a 0 en todas las sucursales con un ajuste. Tiene stock en: :sucursales.', ['sucursales' => $detalle])]);
     }
 
     /**

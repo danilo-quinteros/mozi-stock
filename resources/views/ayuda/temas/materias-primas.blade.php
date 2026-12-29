@@ -15,3 +15,11 @@
 
 <h2>Sugerencia de compra</h2>
 <p>Lista lo que está bajo el mínimo y propone comprar hasta el máximo (o hasta el mínimo si no tiene máximo). Se puede exportar a CSV para enviarla al proveedor.</p>
+
+<h2 id="stock-negativo">Stock negativo</h2>
+<p>Si tu empresa permite producir sin stock registrado, una materia prima puede quedar en negativo. El Inicio te avisa y aquí puedes filtrar por <b>Stock negativo</b>.</p>
+<ul>
+    <li><b>Faltaba registrar la compra o el traspaso:</b> regístralo. Lo que ya se usó se descuenta solo: si hay −6 y llegan 50, quedan 44.</li>
+    <li><b>No sabes qué pasó:</b> cuenta lo que hay, pulsa <x-ayuda.ui>Corregir</x-ayuda.ui> y escribe la cantidad. Si se controla por lote, escribe también el lote y su vencimiento.</li>
+</ul>
+<x-ayuda.nota tipo="consejo">Usa una sola forma. Si corriges el conteo y después registras la misma compra, el stock se suma dos veces.</x-ayuda.nota>

@@ -130,7 +130,7 @@ final class EmitirOrden
      */
     public function editar(User $actor, OrdenProduccion $orden, array $datos): OrdenProduccion
     {
-        Gate::forUser($actor)->authorize('usar-produccion');
+        Gate::forUser($actor)->authorize('update', $orden);
 
         $empresaId = (int) $actor->empresa_id;
         $producto = Producto::query()->with('unidad:id,abreviatura,admite_decimales')->findOrFail($orden->producto_id);
@@ -141,6 +141,8 @@ final class EmitirOrden
 
         return DB::transaction(function () use ($actor, $empresaId, $orden, $sucursal, $cantidad, $fecha, $nota): OrdenProduccion {
             $bloqueada = OrdenProduccion::query()->whereKey($orden->id)->lockForUpdate()->firstOrFail();
+            // Otra vez con la orden bloqueada: mientras tanto pudo pasar a otra sucursal.
+            Gate::forUser($actor)->authorize('update', $bloqueada);
 
             if ($bloqueada->estado !== EstadoOrdenProduccion::Emitida) {
                 throw ValidationException::withMessages(['orden' => __('La orden :codigo ya está :estado: no se puede editar.', [

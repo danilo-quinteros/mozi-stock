@@ -13,8 +13,8 @@ use Illuminate\Support\Facades\DB;
 use stdClass;
 
 /**
- * Base de las herramientas de Producción (AGENTE_MOZI_IA.md § 2.1): solo el administrador con la capacidad (Gate
- * usar-produccion), solo lectura. Producto y sucursal llegan por nombre o código y se resuelven dentro de la empresa
+ * Base de las herramientas de Producción (AGENTE_MOZI_IA.md § 2.1): permiso Producción con la capacidad (Gate
+ * usar-produccion), solo lectura y con el alcance de sucursales de sus pantallas (enSucursal()). Producto y sucursal llegan por nombre o código y se resuelven dentro de la empresa
  * de la sesión; un nombre ambiguo vuelve como error de argumentos con hasta 10 coincidencias para que el modelo
  * pregunte. Stock utilizable de una materia prima = saldo de la sucursal − lotes vencidos, nunca negativo, como
  * DisponibilidadMaterias (lo vencido solo cuenta con Lotes y vencimientos activo y en productos que lo controlan).
@@ -29,6 +29,18 @@ abstract class HerramientaProduccion extends HerramientaNegocio
     public function permiso(): ?string
     {
         return 'usar-produccion';
+    }
+
+    /** Alcance de Producción (null = todas las sucursales): el que se muestra en la procedencia de cada resultado. */
+    protected function sucursalVendedor(ContextoAgente $contexto): ?int
+    {
+        return $contexto->sucursalProduccion;
+    }
+
+    /** Solo las filas de su sucursal para quien no trabaja en todas (ESPECIFICACION_PERMISOS.md § 6.2). */
+    protected function enSucursal(Builder $consulta, ContextoAgente $contexto, string $columna): Builder
+    {
+        return $consulta->when($contexto->sucursalProduccion !== null, fn (Builder $q) => $q->where($columna, $contexto->sucursalProduccion));
     }
 
     /**
@@ -90,7 +102,7 @@ abstract class HerramientaProduccion extends HerramientaNegocio
             return null;
         }
 
-        $base = fn () => DB::table('sucursales')->where('empresa_id', $contexto->empresaId)->where('activa', true);
+        $base = fn () => $this->enSucursal(DB::table('sucursales')->where('empresa_id', $contexto->empresaId)->where('activa', true), $contexto, 'id');
         $exactas = $base()->where('nombre', $texto)->limit(2)->get(['id', 'nombre']);
 
         if ($exactas->count() === 1) {

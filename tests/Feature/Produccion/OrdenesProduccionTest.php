@@ -29,7 +29,6 @@ use App\Models\Sucursal;
 use App\Models\UnidadMedida;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -426,10 +425,10 @@ test('P3: another company or a seller cannot see or act on the orders', function
     $this->get(route('produccion.ordenes.finalizar', $orden))->assertNotFound();
     Livewire::test(Ordenes::class)->assertDontSee('OP-0001');
 
-    expect(fn () => app(AprobarOrden::class)->ejecutar($adminB, $orden))->toThrow(ModelNotFoundException::class)
-        ->and(fn () => app(AnularOrden::class)->ejecutar($adminB, $orden, 'Intento ajeno'))->toThrow(ModelNotFoundException::class)
+    expect(fn () => app(AprobarOrden::class)->ejecutar($adminB, $orden))->toThrow(AuthorizationException::class)
+        ->and(fn () => app(AnularOrden::class)->ejecutar($adminB, $orden, 'Intento ajeno'))->toThrow(AuthorizationException::class)
         ->and(fn () => opEmitir($adminB, $this->suavizante, $sucursalB, '10'))->toThrow(ValidationException::class, 'Elige un producto de tu empresa')
-        ->and(fn () => app(EmitirOrden::class)->editar($adminB, $orden, ['sucursal_id' => $sucursalB->id, 'cantidad' => '5', 'fecha_programada' => '2026-12-01']))->toThrow(ModelNotFoundException::class)
+        ->and(fn () => app(EmitirOrden::class)->editar($adminB, $orden, ['sucursal_id' => $sucursalB->id, 'cantidad' => '5', 'fecha_programada' => '2026-12-01']))->toThrow(AuthorizationException::class)
         ->and($orden->fresh()->estado)->toBe(EstadoOrdenProduccion::Emitida);
 
     $this->actingAs($this->admin);

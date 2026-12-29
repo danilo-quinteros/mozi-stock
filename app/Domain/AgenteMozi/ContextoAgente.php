@@ -20,6 +20,9 @@ use LogicException;
  * amplio (antes «administrador»): el usuario ve toda la empresa con costos, compras, gastos y cuentas. Exige
  * reportes.ver y trabajar en todas las sucursales (ESPECIFICACION_PERMISOS.md § 6.7); sin eso el agente responde
  * solo sobre su sucursal y sin datos sensibles, como hasta ahora al vendedor.
+ *
+ * sucursalProduccion: alcance de Producción, el mismo de sus pantallas (User::acotarSucursal()). null = todas; quien
+ * trabaja en una sola sucursal consulta órdenes, envasados y materias primas solo de la suya, tenga o no reportes.ver.
  */
 final readonly class ContextoAgente
 {
@@ -37,6 +40,7 @@ final readonly class ContextoAgente
         public string $referencia = '',
         public array $capacidades = [],
         public bool $produccionPermitida = false,
+        public ?int $sucursalProduccion = null,
     ) {}
 
     public static function desde(User $usuario, string $referencia = ''): self
@@ -60,6 +64,7 @@ final readonly class ContextoAgente
             referencia: $referencia,
             capacidades: self::capacidadesDe($usuario),
             produccionPermitida: $usuario->tienePermiso(Permiso::ProduccionGestionar),
+            sucursalProduccion: $usuario->acotarSucursal(null),
         );
     }
 

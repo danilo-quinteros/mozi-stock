@@ -67,7 +67,8 @@
         <td><b>{{ Decimal::formatear((string) $variante->stock) }}</b> {{ $variante->unidadStock() }} @isset($reservados[$variante->id])<small class="accent-text" data-reservado>{{ __('Reservado por despachar: :cantidad', ['cantidad' => Decimal::formatear($reservados[$variante->id])]) }}</small>@endisset</td>
         <td>
             @if ($alerta === 'sin_control')<span class="subtle">—</span>
-            @elseif ($alerta === 'sin_stock')<span class="badge danger">{{ __('Sin stock') }}</span>
+            @elseif ($alerta === 'sin_stock')<span class="badge danger">{{ ListadoProductos::etiquetaAlerta((string) $variante->stock, (string) $variante->minimo) }}</span>
+            @includeWhen($corrigeStock && Decimal::comparar((string) $variante->stock, '0') < 0, 'livewire.catalogo.partials.corregir-stock-boton', ['producto' => $variante])
             @elseif ($alerta === 'bajo')<span class="badge danger">{{ __('Stock bajo') }}</span>
             @else<span class="badge info">{{ __('Normal') }}</span>@endif
         </td>

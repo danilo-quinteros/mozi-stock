@@ -179,8 +179,8 @@ test('the database requires stock control for expiry products and protects lots,
         ->and(fn () => DB::table('lotes')->insert(['empresa_id' => $this->empresa->id, 'producto_id' => $this->amoxi->id, 'numero' => 'X9', 'vencimiento' => null, 'es_regularizacion' => false]))->toThrow(QueryException::class)
         // Un número = un vencimiento por producto, sin distinguir mayúsculas.
         ->and(fn () => DB::table('lotes')->insert(['empresa_id' => $this->empresa->id, 'producto_id' => $this->amoxi->id, 'numero' => 'a1', 'vencimiento' => '2027-09-30', 'es_regularizacion' => false]))->toThrow(QueryException::class)
-        // Saldo negativo y movimiento incoherente.
-        ->and(fn () => DB::table('stock_lotes')->where('lote_id', $lote->id)->update(['cantidad' => '-1']))->toThrow(QueryException::class)
+        // Movimiento incoherente. El saldo por lote sí admite negativo desde el 29/12/2026: lo usa solo «Sin lote»
+        // (ProducirSinStockTest); que un lote con número no baje de cero lo garantiza LibroLotes.
         ->and(fn () => DB::table('movimientos_stock_lotes')->insert([
             'empresa_id' => $this->empresa->id, 'operacion_id' => OperacionInventario::query()->value('id'), 'sucursal_id' => $this->matriz->id,
             'producto_id' => $this->amoxi->id, 'lote_id' => $lote->id, 'cantidad' => '2', 'saldo_anterior' => '5', 'saldo_posterior' => '8',

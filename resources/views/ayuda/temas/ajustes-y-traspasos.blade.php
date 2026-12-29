@@ -22,6 +22,15 @@
 <x-ayuda.captura id="ajuste-nuevo" alt="Formulario de nuevo ajuste de inventario" />
 <x-ayuda.nota tipo="info">Un ajuste no es un cobro ni un egreso: no mueve dinero. Si compraste mercadería, regístrala en <x-ayuda.enlace tema="compras">Compras</x-ayuda.enlace>.</x-ayuda.nota>
 
+<h2 id="stock-negativo">Poner al día un stock negativo</h2>
+<p>Si tu empresa permite vender sin stock registrado, un producto puede quedar en negativo. El Inicio te avisa y en <x-ayuda.enlace tema="productos">Productos</x-ayuda.enlace> puedes filtrar por <b>Stock negativo</b>. Hay tres formas de ponerlo al día:</p>
+<ul>
+    <li><b>Faltaba registrar la compra:</b> regístrala. Si hay −2 y llegaron 24, quedan 22.</li>
+    <li><b>Vino de otra sucursal:</b> registra el traspaso.</li>
+    <li><b>No sabes qué pasó:</b> cuenta lo que hay, pulsa <x-ayuda.ui>Corregir</x-ayuda.ui> en Productos y escribe la cantidad. El sistema calcula el ajuste.</li>
+</ul>
+<x-ayuda.nota tipo="consejo">Usa una sola forma. Si corriges el conteo y después registras la misma compra, el stock se suma dos veces.</x-ayuda.nota>
+
 <h2>Nuevo traspaso entre sucursales</h2>
 <x-ayuda.pasos>
     <x-ayuda.paso titulo="Pulsa «Nuevo traspaso»">Necesitas al menos dos sucursales activas.</x-ayuda.paso>

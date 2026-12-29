@@ -111,10 +111,17 @@ final class CostoPromedio
     /**
      * (S × anterior + importe) / (S + cantidad); con S ≤ 0, importe / cantidad. Redondeo comercial a 6 decimales
      * (bcdiv solo trunca). Pública para las pruebas de céntimos.
+     *
+     * Un ingreso a Bs 0 (bonificación) sin stock previo conserva el costo que ya se conocía: reemplazarlo por 0 dejaría
+     * a producción sin costo. Con stock previo sí baja el promedio, porque esas unidades entraron gratis.
      */
     public static function promedio(string $stockPrevio, string $costoAnterior, string $cantidad, string $importe): string
     {
         if (Decimal::comparar($stockPrevio, '0') <= 0) {
+            if (Decimal::comparar($importe, '0', 6) <= 0) {
+                return $costoAnterior;
+            }
+
             return Decimal::redondear(Decimal::dividir($importe, $cantidad, 8), 6);
         }
 

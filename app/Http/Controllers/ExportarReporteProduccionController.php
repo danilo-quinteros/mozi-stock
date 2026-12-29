@@ -15,7 +15,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * CSV de los reportes de producción (ESPECIFICACION_PRODUCCION.md § 12, P4), con la misma consulta y filtros que cada
- * pestaña de la pantalla. Siempre la empresa del usuario: una sucursal de otra empresa no devuelve filas. La ruta exige
+ * pestaña de la pantalla. Siempre la empresa del usuario: una sucursal de otra empresa no devuelve filas y quien
+ * trabaja en una sola sucursal recibe siempre la suya. La ruta exige
  * la capacidad y aquí se exige el gate usar-produccion. Importes con 2 decimales y costos unitarios con 4, como en la
  * pantalla; cantidades con sus 3 decimales.
  */
@@ -30,7 +31,7 @@ class ExportarReporteProduccionController extends Controller
         $empresaId = (int) $actor->empresa_id;
         $periodo = Periodo::rango((string) $request->query('desde', ''), (string) $request->query('hasta', ''));
         $valor = (string) $request->query('sucursal', '');
-        $sucursalId = ctype_digit($valor) ? (int) $valor : null;
+        $sucursalId = $actor->acotarSucursal(ctype_digit($valor) ? (int) $valor : null);
         $buscar = (string) $request->query('q', '');
         $sufijo = $periodo->desde->format('Y-m-d').'_'.$periodo->hasta->format('Y-m-d');
         $unitario = fn (?string $costo): string => $costo === null ? '' : Decimal::redondear($costo, 4);

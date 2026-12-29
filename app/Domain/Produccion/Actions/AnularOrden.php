@@ -28,7 +28,7 @@ final class AnularOrden
 
     public function ejecutar(User $actor, OrdenProduccion $orden, ?string $motivo): OrdenProduccion
     {
-        Gate::forUser($actor)->authorize('usar-produccion');
+        Gate::forUser($actor)->authorize('update', $orden);
 
         $motivo = MotivoAnulacion::validar($motivo);
         $empresaId = (int) $actor->empresa_id;
@@ -39,6 +39,8 @@ final class AnularOrden
 
         return DB::transaction(function () use ($actor, $empresaId, $orden, $motivo): OrdenProduccion {
             $bloqueada = OrdenProduccion::query()->whereKey($orden->id)->lockForUpdate()->firstOrFail();
+            // Otra vez con la orden bloqueada: mientras tanto pudo pasar a otra sucursal.
+            Gate::forUser($actor)->authorize('update', $bloqueada);
             $estado = $bloqueada->estado;
 
             if ($estado === EstadoOrdenProduccion::Anulada) {

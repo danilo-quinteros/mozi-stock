@@ -12,7 +12,7 @@ use Livewire\WithPagination;
 
 /**
  * Producción → Recetas (ESPECIFICACION_PRODUCCION.md § 3 y § 5): productos fabricados con su receta vigente.
- * Solo el administrador con la capacidad (ruta + gate usar-produccion).
+ * Permiso Producción (ruta + gate usar-produccion).
  */
 #[Title('Recetas')]
 class Recetas extends Component

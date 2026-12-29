@@ -2,3 +2,26 @@
 
 /* POS: «Sin control» en lugar de las unidades disponibles. */
 .pos-stock.sin_control { color: var(--muted); }
+
+/* Aviso «Vas a vender sin stock registrado» (POS y Pedidos y ventas): un producto por línea. */
+.sin-stock-aviso { margin-bottom: 16px; }
+.sin-stock-lista { list-style: none; font-size: 12px; margin: 10px 0; padding: 0; display: grid; gap: 8px; max-height: 40vh; overflow-y: auto; }
+.sin-stock-lista li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; }
+.sin-stock-lista b { color: var(--text-strong); }
+.sin-stock-lista span { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* Productos: «Corregir» junto a la alerta de stock negativo. */
+.corregir-stock { display: block; margin-top: 6px; }
+
+/* Producción: ventana «Aprobar orden» (un material por bloque), costo obligatorio y autorización de stock negativo. */
+.materiales-aprobar { list-style: none; margin: 0 0 14px; padding: 0; display: grid; }
+.materiales-aprobar li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 14px; padding: 10px 0; border-bottom: 1px solid var(--border-soft); }
+.materiales-aprobar li > div:nth-child(2) { text-align: right; font-variant-numeric: tabular-nums; }
+.materiales-aprobar small { display: block; margin-top: 3px; font-size: 12px; }
+.costo-pendiente { grid-column: 1 / -1; padding: 10px 12px; border: 1px solid var(--accent-border); border-radius: 12px; background: var(--accent-soft); }
+.costo-pendiente .field-label { display: flex; align-items: center; gap: 6px; }
+.costo-pendiente-campos { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.costo-pendiente-campos .input { max-width: 150px; }
+.costo-pendiente-campos .row { font-size: 14px; }
+.costos-pendientes { display: grid; gap: 14px; }
+.autorizar-sin-stock { margin-bottom: 14px; }

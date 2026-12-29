@@ -4,7 +4,10 @@ namespace App\Domain\Produccion\Actions;
 
 use App\Domain\Auditoria\Auditor;
 use App\Domain\Inventario\LibroStock;
+use App\Domain\Produccion\CostoPromedio;
+use App\Domain\Produccion\CostosPendientes;
 use App\Domain\Produccion\LineasOrden;
+use App\Domain\Produccion\ProduccionSinStock;
 use App\Domain\Tenancy\ResolverSucursal;
 use App\Enums\EstadoOrdenProduccion;
 use App\Enums\TipoOperacionInventario;
@@ -20,22 +23,32 @@ use Illuminate\Validation\ValidationException;
 /**
  * Aprobar una orden Emitida (ESPECIFICACION_PRODUCCION.md § 6.2 y § 6.4): descuenta de la sucursal la materia prima
  * teórica en una operación de inventario `produccion` / `consumo` (FEFO entre lotes vigentes, M3). Si no alcanza, se
- * rechaza sin guardar nada (PR7). Guarda en cada línea el costo promedio de la materia prima en ese momento (§ 9).
+ * rechaza sin guardar nada (PR7), salvo que la empresa lo permita y quien aprueba autorice dejar esos materiales en
+ * negativo (ProduccionSinStock). Guarda en cada línea el costo promedio de la materia prima en ese momento (§ 9); si una
+ * no tiene costo, hay que escribirlo o confirmar que es gratis (CostosPendientes).
  *
- * Orden de bloqueo (§ 11): la orden (FOR UPDATE) y después LibroStock (fichas, saldos, lotes). Repetir la solicitud
- * con la orden ya aprobada no hace nada: el estado se lee con la orden bloqueada.
+ * Orden de bloqueo (§ 11): la orden (FOR UPDATE), las fichas de las materias primas (CostoPromedio::bloquear) y después
+ * saldos y lotes en LibroStock. Repetir la solicitud con la orden ya aprobada no hace nada: el estado se lee con la
+ * orden bloqueada.
  */
 final class AprobarOrden
 {
     public function __construct(
         private readonly LibroStock $stock,
         private readonly ResolverSucursal $sucursales,
+        private readonly CostoPromedio $costos,
+        private readonly CostosPendientes $pendientes,
+        private readonly ProduccionSinStock $sinStock,
         private readonly Auditor $auditor,
     ) {}
 
-    public function ejecutar(User $actor, OrdenProduccion $orden): OrdenProduccion
+    /**
+     * @param  array{sin_stock?: mixed, costos?: mixed, gratis?: mixed}  $datos  sin_stock: materias primas autorizadas a quedar en
+     *                                                                           negativo; costos: producto_id => costo escrito; gratis: ids confirmados sin costo
+     */
+    public function ejecutar(User $actor, OrdenProduccion $orden, array $datos = []): OrdenProduccion
     {
-        Gate::forUser($actor)->authorize('usar-produccion');
+        Gate::forUser($actor)->authorize('update', $orden);
 
         $empresaId = (int) $actor->empresa_id;
         // Filas de saldo de las materias primas en la sucursal, antes y fuera de la transacción (como LibroStock).
@@ -44,8 +57,10 @@ final class AprobarOrden
             LineasOrden::deOrden($empresaId, $orden->id),
         ));
 
-        return DB::transaction(function () use ($actor, $empresaId, $orden): OrdenProduccion {
+        return DB::transaction(function () use ($actor, $empresaId, $orden, $datos): OrdenProduccion {
             $bloqueada = OrdenProduccion::query()->whereKey($orden->id)->lockForUpdate()->firstOrFail();
+            // Otra vez con la orden bloqueada: mientras tanto pudo pasar a otra sucursal.
+            Gate::forUser($actor)->authorize('update', $bloqueada);
 
             if (in_array($bloqueada->estado, [EstadoOrdenProduccion::Aprobada, EstadoOrdenProduccion::Finalizada], true)) {
                 return $bloqueada;
@@ -65,6 +80,12 @@ final class AprobarOrden
                 ])]);
             }
 
+            // Fichas en exclusiva antes que los saldos (§ 11): el costo que se guarda es el último confirmado y, si
+            // falta alguno, se completa aquí mismo sin que una compra lo cambie a la vez.
+            $materiales = array_column($lineas, 'nombre', 'producto_id');
+            $costos = $this->pendientes->completar($actor, $this->costos->bloquear($empresaId, array_keys($materiales)), $materiales, $datos['costos'] ?? null, $datos['gratis'] ?? null);
+            $sinStock = $this->sinStock->autorizados($actor, $datos['sin_stock'] ?? null, array_keys($materiales));
+
             $operacion = $this->stock->aplicar($actor, [
                 'tipo' => TipoOperacionInventario::Produccion,
                 'motivo' => 'consumo',
@@ -72,21 +93,17 @@ final class AprobarOrden
                 'sucursal_destino_id' => null,
                 'nota' => self::nota($bloqueada),
                 'clave' => (string) Str::uuid(),
+                'sin_stock' => $sinStock,
+                'sin_stock_lotes' => true,
             ], array_map(fn (array $l): array => [
                 'sucursal_id' => $sucursal->id, 'producto_id' => $l['producto_id'],
                 'cantidad' => '-'.$l['cantidad_teorica'], 'nombre' => $l['nombre'],
             ], $lineas));
 
-            // Lectura con bloqueo (las fichas ya están bloqueadas en compartido por LibroStock): el último costo
-            // confirmado, no el de la foto de la transacción.
-            $costos = DB::table('productos')->where('empresa_id', $empresaId)
-                ->whereIn('id', array_column($lineas, 'producto_id'))
-                ->sharedLock()
-                ->pluck('costo_promedio', 'id');
             $porLinea = [];
 
             foreach ($lineas as $linea) {
-                $porLinea[$linea['id']] = (string) ($costos[$linea['producto_id']] ?? '0');
+                $porLinea[$linea['id']] = $costos[$linea['producto_id']] ?? '0';
             }
 
             LineasOrden::actualizar($empresaId, 'costo_unitario', $porLinea);
@@ -100,7 +117,7 @@ final class AprobarOrden
             $this->auditor->registrar('orden_produccion.aprobada', $bloqueada, $actor, $empresaId, ['estado' => EstadoOrdenProduccion::Emitida->value], [
                 'estado' => EstadoOrdenProduccion::Aprobada->value, 'operacion' => $operacion->serie.'-'.$operacion->numero,
                 'items' => array_map(fn (array $l): array => ['producto_id' => $l['producto_id'], 'cantidad' => $l['cantidad_teorica'], 'costo' => $porLinea[$l['id']]], $lineas),
-            ]);
+            ] + (($negativos = $this->sinStock->negativos($operacion, $sinStock)) === [] ? [] : ['sin_stock' => $negativos]));
 
             return $bloqueada;
         }, attempts: 3);

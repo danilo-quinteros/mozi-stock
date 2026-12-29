@@ -5,11 +5,13 @@ namespace App\Domain\Inventario;
 use App\Domain\Tenancy\Numerador;
 use App\Enums\TipoOperacionInventario;
 use App\Models\OperacionInventario;
+use App\Models\Producto;
 use App\Models\User;
 use App\Support\Decimal;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use LogicException;
 use stdClass;
 
@@ -19,7 +21,8 @@ use stdClass;
  *
  * - iniciar(): al marcar un producto, o al reactivar la capacidad con productos marcados, lo que el total tiene de
  *   más sobre la suma por lote pasa al lote de regularización de cada sucursal. Así se restablece el invariante
- *   stock_niveles = Σ stock_lotes.
+ *   stock_niveles = Σ stock_lotes. Un producto con stock negativo (vendido o usado sin stock registrado) no puede
+ *   empezar: no hay unidades que pasar a un lote, así que primero se regulariza el saldo.
  * - vaciar(): al desmarcar un producto, o al apagar la capacidad, deja en cero el saldo de cada lote.
  *
  * Cada cambio queda en el libro por lote bajo una operación de tipo Ajuste por sucursal (motivo de sistema, sin
@@ -36,9 +39,12 @@ final class ControlLotes
      * El actor puede ser el superadmin (Funciones del negocio desde su panel): la empresa se indica aparte.
      *
      * @param  list<int>  $productoIds  null en vaciar(): todos los de la empresa
+     * @param  string  $campo  campo del formulario que recibe el error si algún producto tiene stock negativo
      * @return string unidades que pasaron al lote de regularización
+     *
+     * @throws ValidationException
      */
-    public function iniciar(User $actor, int $empresaId, array $productoIds, string $nota): string
+    public function iniciar(User $actor, int $empresaId, array $productoIds, string $nota, string $campo = 'controla_vencimiento'): string
     {
         $ids = $this->bloquearFichas($empresaId, $productoIds);
 
@@ -57,9 +63,16 @@ final class ControlLotes
         }
 
         $movimientos = [];
+        $negativos = [];
         $total = '0';
 
         foreach ($niveles as $nivel) {
+            if (Decimal::comparar((string) $nivel->cantidad, '0') < 0) {
+                $negativos[(int) $nivel->producto_id] = true;
+
+                continue;
+            }
+
             $diferencia = Decimal::restar((string) $nivel->cantidad, $sumas[$nivel->sucursal_id.':'.$nivel->producto_id] ?? '0');
             $comparacion = Decimal::comparar($diferencia, '0');
 
@@ -81,9 +94,27 @@ final class ControlLotes
             $total = Decimal::sumar($total, $diferencia);
         }
 
+        if ($negativos !== []) {
+            throw ValidationException::withMessages([$campo => $this->mensajeNegativos($empresaId, array_keys($negativos))]);
+        }
+
         $this->registrar($actor, $empresaId, 'inicio_control_lotes', $nota, $movimientos);
 
         return $total;
+    }
+
+    /**
+     * @param  list<int>  $productoIds
+     */
+    private function mensajeNegativos(int $empresaId, array $productoIds): string
+    {
+        $nombres = Producto::query()->withoutGlobalScopes()->with('unidad:id,abreviatura')->where('empresa_id', $empresaId)
+            ->whereIn('id', $productoIds)->orderBy('nombre')->limit(5)->get(['id', 'nombre', 'contenido', 'unidad_medida_id'])->pluck('nombre')->all();
+        $otros = count($productoIds) - count($nombres);
+
+        return __('Hay productos con stock negativo: :productos. Regulariza su stock antes de controlar lote y vencimiento.', [
+            'productos' => implode(', ', $nombres).($otros > 0 ? ' '.trans_choice('y :count más|y :count más', $otros) : ''),
+        ]);
     }
 
     /**
@@ -106,7 +137,8 @@ final class ControlLotes
         $movimientos = [];
 
         foreach ($this->bloquearSaldos($empresaId, $ids) as $fila) {
-            if (Decimal::comparar((string) $fila->cantidad, '0') <= 0) {
+            // «Sin lote» puede estar en negativo (material usado sin stock registrado): también queda en cero.
+            if (Decimal::comparar((string) $fila->cantidad, '0') === 0) {
                 continue;
             }
 

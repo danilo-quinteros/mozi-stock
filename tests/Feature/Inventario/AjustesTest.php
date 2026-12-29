@@ -135,10 +135,13 @@ test('only administrators can register adjustments (owner decision)', function (
     $this->get(route('inventario.movimientos'))->assertForbidden();
 });
 
-test('the database itself refuses negative stock and edited history', function () {
+// Desde el 29/12/2026 el saldo negativo lo decide LibroStock (venta sin stock permitida); la base cuida el mínimo y que cada
+// movimiento cuadre (VenderSinStockTest).
+test('the database itself refuses a negative minimum, incoherent movements and edited history', function () {
     cargarStock($this->admin, $this->sucursal, $this->producto, '1');
 
-    expect(fn () => DB::table('stock_niveles')->update(['cantidad' => -1]))->toThrow(QueryException::class)
+    expect(fn () => DB::table('stock_niveles')->update(['stock_minimo' => -1]))->toThrow(QueryException::class)
+        ->and(fn () => DB::table('movimientos_stock')->update(['saldo_posterior' => 9]))->toThrow(QueryException::class)
         ->and(fn () => MovimientoStock::query()->first()->delete())->toThrow(LogicException::class)
         ->and(fn () => OperacionInventario::query()->first()->forceFill(['nota' => 'cambiada'])->save())->toThrow(LogicException::class);
 });

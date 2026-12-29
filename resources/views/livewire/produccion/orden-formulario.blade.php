@@ -72,7 +72,9 @@
             @else
                 @php($conFaltantes = collect($vista['lineas'])->contains(fn ($l) => $l['falta'] !== null))
                 @if ($conFaltantes)
-                    <div class="notice mini-note caja-alerta" style="margin-bottom:14px" data-test="aviso-faltantes"><x-icon name="status-alert" /><div>{{ __('No alcanza el stock de algunas materias primas en esta sucursal. Puedes emitir la orden, pero para aprobarla tiene que haber stock.') }}</div></div>
+                    <div class="notice mini-note caja-alerta" style="margin-bottom:14px" data-test="aviso-faltantes"><x-icon name="status-alert" /><div>{{ $vista['permite_negativo']
+                        ? __('No alcanza el stock de algunas materias primas en esta sucursal. Puedes emitir la orden; al aprobarla podrás autorizar que queden en negativo.')
+                        : __('No alcanza el stock de algunas materias primas en esta sucursal. Puedes emitir la orden, pero para aprobarla tiene que haber stock.') }}</div></div>
                 @endif
                 <div class="table-wrap">
                     <table>

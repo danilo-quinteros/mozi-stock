@@ -17,7 +17,7 @@ use Livewire\Component;
 
 /**
  * Formulario de materia prima (ESPECIFICACION_PRODUCCION.md § 4.1, Excel § 1.1): código, nombre, unidad, usos,
- * stock mínimo y máximo, observación, lote y vencimiento, y costo inicial mientras no tenga compras. Toda la regla
+ * stock mínimo y máximo, observación, lote y vencimiento, y costo inicial mientras no tenga compras o siga en 0. Toda la regla
  * vive en GuardarMateriaPrima; el producto se resuelve con el scope de empresa y solo si es materia prima.
  */
 #[Title('Materia prima')]
@@ -46,6 +46,9 @@ class MateriaPrimaFormulario extends Component
 
     public string $costo_inicial = '';
 
+    /** «No tiene costo (es gratis)»: producción no lo pide. */
+    public bool $sin_costo = false;
+
     public bool $activo = true;
 
     public function mount(?Producto $producto = null): void
@@ -70,6 +73,7 @@ class MateriaPrimaFormulario extends Component
         $this->controla_vencimiento = (bool) $producto->controla_vencimiento;
         $this->codigo_barras = (string) ($producto->codigo_barras ?? '');
         $this->costo_inicial = Decimal::comparar((string) $producto->costo_promedio, '0', 6) > 0 ? Decimal::simple((string) $producto->costo_promedio) : '';
+        $this->sin_costo = $producto->sin_costo;
         $this->activo = (bool) $producto->activo;
     }
 
@@ -97,9 +101,13 @@ class MateriaPrimaFormulario extends Component
             'stock_maximo' => $this->stock_maximo,
             'controla_vencimiento' => $this->controla_vencimiento,
             'codigo_barras' => $this->codigo_barras,
-            // Con compras el costo lo calcula el sistema: no se envía (GuardarProducto lo rechazaría si cambiara).
-            'costo_inicial' => $this->tieneCompras() ? '' : $this->costo_inicial,
         ];
+
+        // Con compras el costo lo calcula el sistema: no se envía (GuardarProducto lo rechazaría si cambiara).
+        if (! $this->costoBloqueado()) {
+            $datos += ['costo_inicial' => $this->sin_costo ? '0' : $this->costo_inicial, 'sin_costo' => $this->sin_costo];
+        }
+
         $actor = $this->actor();
 
         if ($this->materiaId === null) {
@@ -119,15 +127,19 @@ class MateriaPrimaFormulario extends Component
         return view('livewire.produccion.materia-prima-formulario', [
             'unidades' => UnidadMedida::query()->where('activa', true)->orderBy('nombre')->get(['id', 'nombre', 'abreviatura']),
             'conLotes' => app(LibroLotes::class)->activo((int) $this->actor()->empresa_id),
-            // Producción § 4.1: el costo inicial solo se edita mientras no haya compras.
-            'conCompras' => $this->tieneCompras(),
+            'costoBloqueado' => $this->costoBloqueado(),
         ]);
     }
 
-    private function tieneCompras(): bool
+    /**
+     * Producción § 4.1: el costo inicial se edita mientras no haya compras. Si las hay pero entraron a Bs 0, el costo
+     * sigue en 0 y también se puede escribir: sin él no se puede producir.
+     */
+    private function costoBloqueado(): bool
     {
-        return $this->materiaId !== null && DB::table('compra_items')
-            ->where('empresa_id', (int) $this->actor()->empresa_id)->where('producto_id', $this->materiaId)->exists();
+        return $this->materiaId !== null
+            && DB::table('productos')->where('empresa_id', (int) $this->actor()->empresa_id)->where('id', $this->materiaId)->where('costo_promedio', '>', 0)->exists()
+            && DB::table('compra_items')->where('empresa_id', (int) $this->actor()->empresa_id)->where('producto_id', $this->materiaId)->exists();
     }
 
     private function actor(): User

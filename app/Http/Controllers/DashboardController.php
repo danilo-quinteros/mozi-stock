@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Domain\Catalogo\Consultas\ListadoProductos;
 use App\Domain\Creditos\Consultas\CuentasPorCobrar;
 use App\Domain\Inventario\Consultas\ReporteVencimientos;
+use App\Domain\Inventario\Consultas\StockNegativo;
 use App\Domain\Reportes\Consultas\Cobros;
 use App\Domain\Reportes\Consultas\PanelInicio;
 use App\Domain\Reportes\Consultas\VentasPeriodo;
@@ -13,7 +14,9 @@ use App\Domain\Tenancy\GuiaConfiguracion;
 use App\Enums\Capacidad;
 use App\Enums\EstadoPagoSaas;
 use App\Enums\Permiso;
+use App\Models\OperacionInventario;
 use App\Models\PagoSaas;
+use App\Models\Producto;
 use App\Models\Sucursal;
 use App\Models\Suscripcion;
 use App\Models\User;
@@ -79,6 +82,8 @@ class DashboardController extends Controller
             'ventas' => VentasPeriodo::totales($empresaId, $hoy, $sucursalId),
             'porCobrar' => CuentasPorCobrar::resumen($empresaId, $sucursalId),
             'alertas' => ListadoProductos::contarAlertas($empresaId, $sucursalId),
+            'negativos' => $this->negativos($user, $sucursalId),
+            'materiasNegativas' => $this->materiasNegativas($user, $sucursalId),
             // Productos activos con precio 0 (p. ej. recién agregados de Cyclone): se avisan para no venderlos gratis.
             'sinPrecio' => ListadoProductos::contarSinPrecio($empresaId),
             'serie' => PanelInicio::cobrosPorDia($empresaId, $sucursalId),
@@ -106,10 +111,34 @@ class DashboardController extends Controller
             'actividad' => PanelInicio::actividadDeHoy($empresaId, $sucursalId, $user->id),
             'pedidos' => PanelInicio::pedidosPendientes($empresaId, $sucursalId),
             'alertas' => ListadoProductos::contarAlertas($empresaId, $sucursalId),
+            'negativos' => $this->negativos($user, $sucursalId),
+            'materiasNegativas' => $this->materiasNegativas($user, $sucursalId),
             'serie' => PanelInicio::ventasPorDia($empresaId, $sucursalId, $user->id),
             'ultimas' => PanelInicio::ultimasVentas($empresaId, $sucursalId, $user->id),
             'stockBajo' => PanelInicio::stockBajo($empresaId, $sucursalId),
             'masVendidos' => PanelInicio::masVendidos($empresaId, $sucursalId),
         ];
+    }
+
+    /**
+     * Aviso de stock negativo, solo para quien puede corregirlo (permiso «Registrar ajustes»), en su sucursal.
+     *
+     * @return list<array{sucursal_id: int, sucursal: string, productos: int}>
+     */
+    private function negativos(User $user, ?int $sucursalId): array
+    {
+        return $user->can('create', OperacionInventario::class) ? StockNegativo::porSucursal((int) $user->empresa_id, $sucursalId) : [];
+    }
+
+    /**
+     * Lo mismo con las materias primas usadas sin stock registrado, para quien gestiona Producción (el gate exige la
+     * capacidad: las demás empresas no hacen esta consulta).
+     *
+     * @return list<array{sucursal_id: int, sucursal: string, productos: int}>
+     */
+    private function materiasNegativas(User $user, ?int $sucursalId): array
+    {
+        return Gate::forUser($user)->allows('usar-produccion')
+            ? StockNegativo::porSucursal((int) $user->empresa_id, $sucursalId, Producto::CLASE_MATERIA_PRIMA) : [];
     }
 }

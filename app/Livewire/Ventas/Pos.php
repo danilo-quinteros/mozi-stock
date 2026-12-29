@@ -17,6 +17,7 @@ use App\Enums\Capacidad;
 use App\Enums\MetodoPago;
 use App\Enums\ModoFacturacion;
 use App\Enums\TipoPrecio;
+use App\Livewire\Concerns\AvisaSinStock;
 use App\Livewire\Concerns\CapturaFactura;
 use App\Livewire\Concerns\CapturaProductos;
 use App\Livewire\Concerns\EligeCliente;
@@ -48,7 +49,7 @@ use Livewire\Component;
  */
 class Pos extends Component
 {
-    use CapturaFactura, CapturaProductos, EligeCliente, MuestraAvisos {
+    use AvisaSinStock, CapturaFactura, CapturaProductos, EligeCliente, MuestraAvisos {
         CapturaProductos::agregarProducto as private agregarAlCarrito;
     }
 
@@ -293,23 +294,28 @@ class Pos extends Component
         return true;
     }
 
-    /**
-     * Agrega una unidad si la sucursal tiene stock para ella, o sin límite si el producto no controla
-     * stock. ConfirmarVenta lo vuelve a validar con bloqueo.
-     */
+    protected function vendeSinStock(): bool
+    {
+        return $this->puedeVenderSinStock();
+    }
+
     /** Nombre comercial completo para los avisos («Desengrasante de cocina 650 ml»); null si no es de la empresa. */
     private function nombreProducto(int $id): ?string
     {
         return Producto::query()->with('unidad:id,abreviatura')->find($id, ['id', 'nombre', 'contenido', 'unidad_medida_id'])?->nombre;
     }
 
+    /**
+     * Agrega una unidad si la sucursal tiene stock para ella, o sin límite si el producto no controla stock o si quien
+     * vende puede hacerlo sin stock (se confirma una sola vez, al cobrar). ConfirmarVenta lo vuelve a validar con bloqueo.
+     */
     public function agregarProducto(int $id): bool
     {
         $enCarrito = collect($this->lineas)->firstWhere('id', $id)['cantidad'] ?? '0';
         $deseada = Decimal::sumar(Decimal::normalizar((string) $enCarrito, Decimal::ESCALA_CANTIDAD) ?? '0', '1');
         $stock = $this->stockDe($id);
 
-        if ($stock !== null && Decimal::comparar($stock, $deseada) < 0) {
+        if ($stock !== null && Decimal::comparar($stock, $deseada) < 0 && ! $this->permiteSinStock($id)) {
             $nombre = $this->nombreProducto($id);
             $this->mensajeCaptura = $nombre === null ? __('El producto no está disponible.')
                 : __('No hay más existencias de :producto en esta sucursal.', ['producto' => $nombre]);
@@ -344,7 +350,7 @@ class Pos extends Component
 
         $stock = $paso > 0 ? $this->stockDe($this->lineas[$indice]['id']) : null;
 
-        if ($stock !== null && Decimal::comparar($stock, $nueva) < 0) {
+        if ($stock !== null && Decimal::comparar($stock, $nueva) < 0 && ! $this->permiteSinStock($this->lineas[$indice]['id'])) {
             $this->mensajeCaptura = __('Stock insuficiente en esta sucursal.');
 
             return;
@@ -653,9 +659,15 @@ class Pos extends Component
         $this->resetValidation();
     }
 
-    public function confirmar(VenderEnPos $accion, bool $precioCeroAceptado = false): void
+    /**
+     * Los avisos previos al cobro (precio Bs 0,00 y venta sin stock) vuelven a llamar aquí con su aceptación. Solo se
+     * autoriza sin stock lo que el aviso mostró: la lista la fijó el servidor en la llamada anterior.
+     */
+    public function confirmar(VenderEnPos $accion, bool $precioCeroAceptado = false, bool $sinStockAceptado = false): void
     {
+        $aceptados = $sinStockAceptado ? array_column($this->productosSinStock, 'id') : [];
         $this->productosPrecioCero = [];
+        $this->productosSinStock = [];
         $caja = $this->cajaActual();
 
         if ($caja === null) {
@@ -708,6 +720,15 @@ class Pos extends Component
             throw ValidationException::withMessages(['recibido' => __('Faltan :importe para cubrir el cobro.', ['importe' => Decimal::bs($faltante)])]);
         }
 
+        $datosFactura = $this->datosFactura();
+        $faltan = $this->faltantesPorConfirmar($this->sucursal_id === null ? null : (int) $this->sucursal_id);
+
+        if (array_diff(array_column($faltan, 'id'), $aceptados) !== []) {
+            $this->productosSinStock = $faltan;
+
+            return;
+        }
+
         $venta = $accion->ejecutar($this->actor(), [
             'sucursal_id' => $this->sucursal_id === null ? null : (int) $this->sucursal_id,
             'caja_id' => $caja->id,
@@ -730,7 +751,7 @@ class Pos extends Component
             'electronico' => $this->pago_electronico,
             'clave' => $this->claveConfirmacion,
             'vencimiento' => $this->pago_en_cuotas ? $this->pago_vencimiento : null,
-        ], $this->datosFactura(), entregado: $this->entregado, nombreMesa: $this->nombreMesa);
+        ], $datosFactura, entregado: $this->entregado, nombreMesa: $this->nombreMesa, sinStockAceptado: $aceptados);
 
         // Venta lista: su pestaña se cierra y se vuelve a la venta en espera más cercana, o a una nueva vacía con
         // claves nuevas si no queda ninguna.
@@ -815,6 +836,8 @@ class Pos extends Component
             'categorias' => Categoria::query()->where('activa', true)
                 ->whereIn('id', Producto::query()->where('activo', true)->where('clase', Producto::CLASE_VENTA)->whereNotNull('categoria_id')->select('categoria_id'))
                 ->orderBy('nombre')->get(['id', 'nombre']),
+            // Tarjetas sin stock: se pueden agregar si quien vende puede hacerlo sin stock registrado.
+            'sinStockPermitido' => fn (Producto|Modelo $p): bool => $p instanceof Modelo ? $this->puedeVenderSinStock() : $this->admiteSinStock($p),
             'filas' => $resumen['filas'],
             'enVenta' => $this->enVenta($resumen['filas']),
             'calculo' => $resumen['calculo'],
@@ -908,7 +931,7 @@ class Pos extends Component
                 $lineasCalculo[$indice] = ['cantidad' => $cantidad, 'precio_unitario' => (string) $precio,
                     'descuento_tipo' => 'bs', 'descuento_valor' => '0'];
 
-                if ($stock !== null && Decimal::comparar($stock, $cantidad) < 0) {
+                if ($stock !== null && Decimal::comparar($stock, $cantidad) < 0 && ! $this->admiteSinStock($producto)) {
                     $errores[] = __(':producto: stock insuficiente en esta sucursal.', ['producto' => $producto->nombre]);
                 }
             }
@@ -950,6 +973,12 @@ class Pos extends Component
 
         return $recibido === null || Decimal::comparar($recibido, $cobro, 2) < 0
             ? null : Decimal::restar($recibido, $cobro, Decimal::ESCALA_DINERO);
+    }
+
+    private function permiteSinStock(int $productoId): bool
+    {
+        return $this->puedeVenderSinStock()
+            && $this->admiteSinStock(Producto::query()->find($productoId, ['id', 'empresa_id', 'controla_stock', 'controla_vencimiento']));
     }
 
     /**

@@ -12,18 +12,20 @@ use Illuminate\Support\Facades\DB;
  * y el análisis de rendimiento (UC-23).
  *
  * Columnas del resultado (alias mx): envasado_id, producto_id, tipo ('granel' o 'envase'), orden, necesario, usado,
- * costo_unitario. Las dos ramas filtran por empresa y, si se indican, por los límites UTC de la fecha del envasado.
+ * costo_unitario. Las dos ramas filtran por empresa y, si se indican, por los límites UTC de la fecha del envasado y
+ * por sucursal.
  */
 final class MaterialesEnvasado
 {
     /**
      * @param  array{0: string, 1: string}|null  $limitesUtc  [desde, hasta) en UTC
      */
-    public static function consulta(int $empresaId, ?array $limitesUtc = null): Builder
+    public static function consulta(int $empresaId, ?array $limitesUtc = null, ?int $sucursalId = null): Builder
     {
         $granel = DB::table('envasados as eg')
             ->where('eg.empresa_id', $empresaId)
             ->when($limitesUtc !== null, fn (Builder $q) => $q->where('eg.created_at', '>=', $limitesUtc[0])->where('eg.created_at', '<', $limitesUtc[1]))
+            ->when($sucursalId !== null, fn (Builder $q) => $q->where('eg.sucursal_id', $sucursalId))
             ->select(['eg.id as envasado_id', 'eg.granel_id as producto_id', DB::raw("'granel' AS tipo"), DB::raw('0 AS orden'),
                 'eg.granel_teorico as necesario', 'eg.granel_real as usado', 'eg.granel_costo_unitario as costo_unitario']);
 
@@ -31,6 +33,7 @@ final class MaterialesEnvasado
             ->join('envasados as ee', fn ($j) => $j->on('ee.id', '=', 'ec.envasado_id')->on('ee.empresa_id', '=', 'ec.empresa_id'))
             ->where('ec.empresa_id', $empresaId)
             ->when($limitesUtc !== null, fn (Builder $q) => $q->where('ee.created_at', '>=', $limitesUtc[0])->where('ee.created_at', '<', $limitesUtc[1]))
+            ->when($sucursalId !== null, fn (Builder $q) => $q->where('ee.sucursal_id', $sucursalId))
             ->select(['ec.envasado_id', 'ec.producto_id', DB::raw("'envase' AS tipo"), 'ec.orden',
                 'ec.cantidad_teorica as necesario', 'ec.cantidad_real as usado', 'ec.costo_unitario']);
 

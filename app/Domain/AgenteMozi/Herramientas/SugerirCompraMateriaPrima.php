@@ -80,7 +80,7 @@ final class SugerirCompraMateriaPrima extends HerramientaProduccion
         $hoy = $contexto->fechaReferencia->format('Y-m-d');
         $dias = (int) ($argumentos['horizon_days'] ?? self::HORIZONTE);
         $hasta = $contexto->fechaReferencia->addDays($dias)->format('Y-m-d');
-        $emitidas = fn () => DB::table('ordenes_produccion as o')
+        $emitidas = fn () => $this->enSucursal(DB::table('ordenes_produccion as o'), $contexto, 'o.sucursal_id')
             ->where('o.empresa_id', $empresaId)
             ->where('o.estado', EstadoOrdenProduccion::Emitida->value)
             ->where('o.fecha_programada', '<=', $hasta);
@@ -100,7 +100,7 @@ final class SugerirCompraMateriaPrima extends HerramientaProduccion
         $plan = $incluirPlan ? $this->necesidadPlan($contexto, $dias) : ['necesidad' => [], 'productos' => 0];
         $materiasPedidas = array_values(array_unique(array_merge([], ...array_map('array_keys', [...array_values($necesidad), ...array_values($plan['necesidad'])]))));
         $sucursalesPedidas = array_values(array_unique(array_merge(array_keys($necesidad), array_keys($plan['necesidad']))));
-        $base = DB::table('productos as p')
+        $base = $this->enSucursal(DB::table('productos as p'), $contexto, 's.id')
             ->join('unidades_medida as u', 'u.id', '=', 'p.unidad_medida_id')
             ->join('sucursales as s', 's.empresa_id', '=', 'p.empresa_id')
             ->leftJoin('stock_niveles as sn', fn (JoinClause $j) => $j->on('sn.producto_id', '=', 'p.id')->on('sn.sucursal_id', '=', 's.id')->on('sn.empresa_id', '=', 'p.empresa_id'))
@@ -220,7 +220,8 @@ final class SugerirCompraMateriaPrima extends HerramientaProduccion
         $pedido = $necesidad[$sucursalId][$productoId] ?? ['cantidad' => '0', 'ordenes' => 0];
         $delPlan = $plan[$sucursalId][$productoId]['cantidad'] ?? '0.000';
         $total = Decimal::sumar($pedido['cantidad'], $delPlan);
-        $utilizable = $stock[$sucursalId][$productoId]['utilizable'] ?? $existencia;
+        // Bajo cero (se usó sin stock registrado), lo que falta también hay que comprarlo.
+        $utilizable = Decimal::comparar($existencia, '0') < 0 ? $existencia : ($stock[$sucursalId][$productoId]['utilizable'] ?? $existencia);
         $aComprar = '0.000';
 
         if (Decimal::comparar($total, '0') > 0) {
@@ -305,8 +306,10 @@ final class SugerirCompraMateriaPrima extends HerramientaProduccion
             ->join('compras as c', fn (JoinClause $j) => $j->on('c.id', '=', 'ci.compra_id')->on('c.empresa_id', '=', 'ci.empresa_id'))
             ->leftJoin('proveedores as pr', fn (JoinClause $j) => $j->on('pr.id', '=', 'c.proveedor_id')->on('pr.empresa_id', '=', 'c.empresa_id'))
             ->where('ci.empresa_id', $empresaId)
-            ->whereIn('ci.id', DB::table('compra_items')->where('empresa_id', $empresaId)->whereIn('producto_id', $productos)
-                ->groupBy('producto_id')->selectRaw('MAX(id)'))
+            ->whereIn('ci.id', $this->enSucursal(DB::table('compra_items as cu'), $contexto, 'co.sucursal_id')
+                ->when($contexto->sucursalProduccion !== null, fn (Builder $q) => $q->join('compras as co', fn (JoinClause $j) => $j->on('co.id', '=', 'cu.compra_id')->on('co.empresa_id', '=', 'cu.empresa_id')))
+                ->where('cu.empresa_id', $empresaId)->whereIn('cu.producto_id', $productos)
+                ->groupBy('cu.producto_id')->selectRaw('MAX(cu.id)'))
             ->select(['ci.producto_id', 'ci.costo_unitario', 'pr.nombre as proveedor'])
             ->selectRaw('DATE('.$this->local('c.fecha').') AS fecha', [$this->desfase($contexto)])
             ->get()

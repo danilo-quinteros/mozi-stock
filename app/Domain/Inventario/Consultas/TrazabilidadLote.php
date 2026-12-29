@@ -39,7 +39,7 @@ final class TrazabilidadLote
             ->orderByDesc('m.created_at')
             ->orderByDesc('m.id')
             ->select([
-                'm.id', 'm.created_at', 'm.cantidad', 'm.saldo_posterior', 's.nombre as sucursal',
+                'm.id', 'm.created_at', 'm.cantidad', 'm.saldo_posterior', 'm.sucursal_id', 's.nombre as sucursal',
                 'o.serie', 'o.numero', 'o.tipo', 'o.motivo', 'o.nota', 'd.nombre as destino', 'u.name as usuario',
                 'v.id as venta_id', 'c.id as compra_id', 'pr.nombre as proveedor', 'dv.venta_id as devolucion_venta_id', 'cl.nombre as cliente',
                 'op.id as orden_id', 'op.numero as orden_numero', 'en.id as envasado_id', 'en.numero as envasado_numero',
@@ -47,7 +47,7 @@ final class TrazabilidadLote
     }
 
     /**
-     * Stock actual del lote por sucursal (solo las que tienen).
+     * Stock actual del lote por sucursal (solo las que tienen). «Sin lote» puede estar bajo cero.
      *
      * @return list<stdClass> filas con sucursal_id, sucursal y cantidad
      */
@@ -58,7 +58,7 @@ final class TrazabilidadLote
             ->where('sl.empresa_id', $empresaId)
             ->where('s.empresa_id', $empresaId)
             ->where('sl.lote_id', $loteId)
-            ->where('sl.cantidad', '>', 0)
+            ->where('sl.cantidad', '<>', 0)
             ->orderBy('s.nombre')
             ->get(['s.id as sucursal_id', 's.nombre as sucursal', 'sl.cantidad'])
             ->all());

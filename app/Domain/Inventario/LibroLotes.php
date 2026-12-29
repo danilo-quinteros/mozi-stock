@@ -30,6 +30,10 @@ use stdClass;
  * - nada: una salida se reparte sola según la política del tipo de operación (§ 5.2 a § 5.4) y un ingreso va al
  *   lote de regularización (§ 9): stock sin lote conocido, que se vende primero y se regulariza desde Vencimientos.
  *
+ * Bajo cero solo puede quedar el lote de regularización, y solo si la operación lo pide y alguien lo autorizó
+ * (producir sin stock registrado): primero se usan los lotes vigentes y lo que falta se anota ahí. El siguiente ingreso
+ * de ese producto en la sucursal lo cubre en la misma operación (compensar). Un lote con número nunca es negativo.
+ *
  * Coste para quien no usa el módulo (§ 7.3): LibroStock solo llama aquí si algún producto de la operación está
  * marcado y la empresa tiene la capacidad; sin eso no se consulta ninguna tabla de lotes.
  *
@@ -227,9 +231,10 @@ final class LibroLotes
      *
      * @param  list<array<string, mixed>>  $cambios  solo de productos con lote
      * @param  array<string, string>  $totales  «sucursal:producto» => stock_niveles.cantidad antes de la operación
+     * @param  array<int, true>  $sinStock  productos cuyo faltante puede quedar en «Sin lote» bajo cero
      * @return array{movimientos: list<array{stock_lote_id: int, sucursal_id: int, producto_id: int, lote_id: int, cantidad: string, saldo_anterior: string, saldo_posterior: string}>, errores: array<string, list<string>>}
      */
-    public function preparar(int $empresaId, TipoOperacionInventario $tipo, array $cambios, array $totales): array
+    public function preparar(int $empresaId, TipoOperacionInventario $tipo, array $cambios, array $totales, array $sinStock = []): array
     {
         $pares = [];
         $nombres = [];
@@ -347,10 +352,25 @@ final class LibroLotes
             }
 
             $par = $c['sucursal_id'].':'.$c['producto_id'];
-            $error = $this->repartir($politica, $hoy, $porPar[$par] ?? [], $lotes, $saldos, Decimal::restar('0', (string) $c['cantidad']), (string) $c['nombre']);
+            $pedido = Decimal::restar('0', (string) $c['cantidad']);
+            $faltante = isset($sinStock[(int) $c['producto_id']])
+                ? Decimal::restar($pedido, $this->vigente($hoy, $porPar[$par] ?? [], $lotes, $saldos))
+                : '0';
+
+            $deuda = null;
+
+            if (Decimal::comparar($faltante, '0') > 0) {
+                // Autorizado: sale todo lo vigente y el resto queda «Sin lote», en negativo hasta el próximo ingreso.
+                $pedido = Decimal::restar($pedido, $faltante);
+                $deuda = $this->filaDestino($empresaId, $estado, (int) $c['sucursal_id'], (int) $c['producto_id'], null);
+            }
+
+            $error = $this->repartir($politica, $hoy, $porPar[$par] ?? [], $lotes, $saldos, $pedido, (string) $c['nombre']);
 
             if ($error !== null) {
                 $errores[$par][] = $error;
+            } elseif ($deuda !== null) {
+                $saldos[(int) $deuda->id] = Decimal::restar($saldos[(int) $deuda->id], $faltante);
             }
         }
 
@@ -393,18 +413,123 @@ final class LibroLotes
 
         foreach ($estado['filas'] as $fila) {
             $anterior = $estado['originales'][(int) $fila->id];
-            $posterior = $saldos[(int) $fila->id];
-            $cantidad = Decimal::restar($posterior, $anterior);
+            $cantidad = Decimal::restar($saldos[(int) $fila->id], $anterior);
 
             if (Decimal::comparar($cantidad, '0') !== 0) {
-                $movimientos[] = [
-                    'stock_lote_id' => (int) $fila->id, 'sucursal_id' => (int) $fila->sucursal_id, 'producto_id' => (int) $fila->producto_id,
-                    'lote_id' => (int) $fila->lote_id, 'cantidad' => $cantidad, 'saldo_anterior' => $anterior, 'saldo_posterior' => $posterior,
-                ];
+                $movimientos[] = self::movimiento($fila, $anterior, $cantidad);
             }
         }
 
+        // 6. Lo que quedó «Sin lote» bajo cero se cubre con lo que acaba de ingresar.
+        $ingresos = array_fill_keys(array_map(fn (array $c): string => $c['sucursal_id'].':'.$c['producto_id'], array_values(array_filter($cambios, $positivo))), true);
+        array_push($movimientos, ...$this->compensar($empresaId, $hoy, $estado, $ingresos));
+
         return ['movimientos' => $movimientos, 'errores' => $errores];
+    }
+
+    /**
+     * @return array{stock_lote_id: int, sucursal_id: int, producto_id: int, lote_id: int, cantidad: string, saldo_anterior: string, saldo_posterior: string}
+     */
+    private static function movimiento(stdClass $fila, string $anterior, string $cantidad): array
+    {
+        return [
+            'stock_lote_id' => (int) $fila->id, 'sucursal_id' => (int) $fila->sucursal_id, 'producto_id' => (int) $fila->producto_id,
+            'lote_id' => (int) $fila->lote_id, 'cantidad' => $cantidad, 'saldo_anterior' => $anterior,
+            'saldo_posterior' => Decimal::sumar($anterior, $cantidad),
+        ];
+    }
+
+    /**
+     * Unidades no vencidas de un par: lo que puede usar una salida automática de producción.
+     *
+     * @param  array<int, stdClass>  $filas
+     * @param  array<int, stdClass>  $lotes
+     * @param  array<int, string>  $saldos
+     */
+    private function vigente(string $hoy, array $filas, array $lotes, array $saldos): string
+    {
+        $suma = '0';
+
+        foreach ($filas as $fila) {
+            $saldo = $saldos[(int) $fila->id];
+            $lote = $lotes[(int) $fila->lote_id] ?? null;
+
+            if ($lote !== null && Decimal::comparar($saldo, '0') > 0
+                && ! DatosLote::vencido($lote->vencimiento === null ? null : (string) $lote->vencimiento, $hoy)) {
+                $suma = Decimal::sumar($suma, $saldo);
+            }
+        }
+
+        return $suma;
+    }
+
+    /**
+     * El material se usó antes de registrarlo: cuando entra la compra (o un traspaso, un ajuste o una devolución), lo que
+     * está «Sin lote» bajo cero salió en realidad de esas unidades. Lo pasa de los lotes vigentes, primero del que vence
+     * antes, al de regularización, hasta dejarlo en cero. El total no cambia. Son movimientos aparte de los del ingreso,
+     * así la trazabilidad del lote muestra lo que entró y lo que ya se había usado.
+     *
+     * Sin saldos bajo cero no hace ninguna consulta. Con ellos, una para las fechas de los lotes con stock del par.
+     *
+     * @param  array{filas: list<stdClass>, porLote: array<string, stdClass>, porPar: array<string, list<stdClass>>, saldos: array<int, string>, originales: array<int, string>}  $estado
+     * @param  array<string, true>  $ingresos  pares «sucursal:producto» que recibieron unidades en esta operación
+     * @return list<array{stock_lote_id: int, sucursal_id: int, producto_id: int, lote_id: int, cantidad: string, saldo_anterior: string, saldo_posterior: string}>
+     */
+    private function compensar(int $empresaId, string $hoy, array &$estado, array $ingresos): array
+    {
+        $deudas = [];
+        $conSaldo = [];
+
+        foreach (array_intersect_key($estado['porPar'], $ingresos) as $par => $filas) {
+            foreach ($filas as $fila) {
+                $signo = Decimal::comparar($estado['saldos'][(int) $fila->id], '0');
+
+                if ($signo < 0) {
+                    $deudas[$par] = $fila;
+                } elseif ($signo > 0) {
+                    $conSaldo[$par][] = $fila;
+                }
+            }
+        }
+
+        $conSaldo = array_intersect_key($conSaldo, $deudas);
+
+        if ($conSaldo === []) {
+            return [];
+        }
+
+        $vencimientos = DB::table('lotes')->where('empresa_id', $empresaId)
+            ->whereIn('id', array_map(fn (stdClass $f): int => (int) $f->lote_id, array_merge(...array_values($conSaldo))))
+            ->orderBy('id')->sharedLock()->pluck('vencimiento', 'id')->map(fn (mixed $fecha): string => (string) $fecha)->all();
+        $movimientos = [];
+
+        foreach ($conSaldo as $par => $filas) {
+            $deuda = $deudas[$par];
+            $filas = array_filter($filas, fn (stdClass $f): bool => ! DatosLote::vencido($vencimientos[(int) $f->lote_id] ?? null, $hoy));
+            usort($filas, fn (stdClass $a, stdClass $b): int => [$vencimientos[(int) $a->lote_id] ?? '', (int) $a->lote_id] <=> [$vencimientos[(int) $b->lote_id] ?? '', (int) $b->lote_id]);
+            $cubierto = '0';
+
+            foreach ($filas as $fila) {
+                $pendiente = Decimal::restar('0', Decimal::sumar($estado['saldos'][(int) $deuda->id], $cubierto));
+                $saldo = $estado['saldos'][(int) $fila->id];
+                $toma = Decimal::comparar($saldo, $pendiente) < 0 ? $saldo : $pendiente;
+
+                if (Decimal::comparar($toma, '0') <= 0) {
+                    break;
+                }
+
+                $movimientos[] = self::movimiento($fila, $saldo, Decimal::restar('0', $toma));
+                $estado['saldos'][(int) $fila->id] = Decimal::restar($saldo, $toma);
+                $cubierto = Decimal::sumar($cubierto, $toma);
+            }
+
+            if (Decimal::comparar($cubierto, '0') > 0) {
+                $movimientos[] = self::movimiento($deuda, $estado['saldos'][(int) $deuda->id], $cubierto);
+                $estado['saldos'][(int) $deuda->id] = Decimal::sumar($estado['saldos'][(int) $deuda->id], $cubierto);
+            }
+        }
+
+        return $movimientos;
     }
 
     /**
@@ -517,9 +642,16 @@ final class LibroLotes
                 }
             }
 
-            // Vence más tarde primero; el de regularización (stock anterior, sin fecha) al final.
-            uksort($disponibles, function (int $a, int $b) use ($lotes): int {
-                $rango = fn (int $id): int => (bool) ($lotes[$id]->es_regularizacion ?? true) ? 1 : 0;
+            // Vence más tarde primero; el de regularización (stock anterior, sin fecha) al final, salvo que esté bajo
+            // cero: ahí lo devuelto primero salda lo que se usó sin stock registrado.
+            $deuda = fn (int $id): bool => isset($estado['porLote'][$clave = $c['sucursal_id'].':'.$c['producto_id'].':'.$id])
+                && Decimal::comparar($estado['saldos'][(int) $estado['porLote'][$clave]->id], '0') < 0;
+            uksort($disponibles, function (int $a, int $b) use ($lotes, $deuda): int {
+                $rango = fn (int $id): int => match (true) {
+                    $deuda($id) => -1,
+                    (bool) ($lotes[$id]->es_regularizacion ?? true) => 1,
+                    default => 0,
+                };
                 $fecha = fn (int $id): string => (string) ($lotes[$id]->vencimiento ?? '');
 
                 return [$rango($a), $fecha($b), $b] <=> [$rango($b), $fecha($a), $a];
@@ -554,19 +686,25 @@ final class LibroLotes
     {
         $ahora = Carbon::now();
 
-        foreach (array_chunk($movimientos, 500) as $parte) {
+        // Un lote puede moverse dos veces en la operación (ingreso y compensación): queda el último saldo.
+        $finales = array_column($movimientos, 'saldo_posterior', 'stock_lote_id');
+
+        foreach (array_chunk($finales, 500, true) as $parte) {
             $casos = implode(' ', array_fill(0, count($parte), 'WHEN ? THEN ?'));
             $valores = [];
 
-            foreach ($parte as $m) {
-                array_push($valores, $m['stock_lote_id'], $m['saldo_posterior']);
+            foreach ($parte as $id => $saldo) {
+                array_push($valores, $id, $saldo);
             }
 
             $marcadores = implode(',', array_fill(0, count($parte), '?'));
             DB::update(
                 "UPDATE stock_lotes SET cantidad = CASE id {$casos} END, updated_at = ? WHERE empresa_id = ? AND id IN ({$marcadores})",
-                [...$valores, $ahora, $empresaId, ...array_column($parte, 'stock_lote_id')],
+                [...$valores, $ahora, $empresaId, ...array_keys($parte)],
             );
+        }
+
+        foreach (array_chunk($movimientos, 500) as $parte) {
             DB::table('movimientos_stock_lotes')->insert(array_map(fn (array $m): array => [
                 'empresa_id' => $empresaId, 'operacion_id' => $operacionId, 'sucursal_id' => $m['sucursal_id'],
                 'producto_id' => $m['producto_id'], 'lote_id' => $m['lote_id'], 'cantidad' => $m['cantidad'],
@@ -868,7 +1006,7 @@ final class LibroLotes
     }
 
     /**
-     * Número, fecha y tipo de los lotes que intervienen: los que tienen saldo en los pares, los elegidos y los de
+     * Número, fecha y tipo de los lotes que intervienen: los que tienen stock en los pares, los elegidos y los de
      * regularización de los ingresos sin lote. Una consulta, con bloqueo compartido.
      *
      * @param  array<int, stdClass>  $filas

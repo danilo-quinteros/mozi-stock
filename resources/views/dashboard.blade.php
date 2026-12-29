@@ -68,6 +68,33 @@
             </div></div>
         @endif
 
+        @if ($panel['negativos'] !== [])
+            {{-- Ventas sin stock registrado: quedan por registrar la compra o el traspaso, o por corregir el conteo. --}}
+            @php($totalNegativos = array_sum(array_column($panel['negativos'], 'productos')))
+            <div class="notice caja-alerta" style="margin-bottom:18px" data-test="aviso-stock-negativo"><x-icon name="status-alert" /><div>
+                <b>{{ trans_choice(':count producto con stock negativo|:count productos con stock negativo', $totalNegativos) }}</b>
+                <p>{{ __('Se vendieron sin stock registrado. Registra la compra o el traspaso que falta, o corrige el conteo.') }}</p>
+                <div class="row" style="flex-wrap:wrap;gap:8px;margin-top:10px">
+                    @foreach ($panel['negativos'] as $negativo)
+                        <a class="btn soft sm" href="{{ route('productos.index', ['stock' => 'negativo', 'sucursal' => $negativo['sucursal_id']]) }}">{{ count($panel['negativos']) === 1 ? __('Ver productos') : __(':sucursal (:cantidad)', ['sucursal' => $negativo['sucursal'], 'cantidad' => $negativo['productos']]) }} <x-icon name="arrow" size="sm" /></a>
+                    @endforeach
+                </div>
+            </div></div>
+        @endif
+
+        @if ($panel['materiasNegativas'] !== [])
+            {{-- Materias primas usadas en producción sin stock registrado. --}}
+            <div class="notice caja-alerta" style="margin-bottom:18px" data-test="aviso-materias-negativas"><x-icon name="status-alert" /><div>
+                <b>{{ trans_choice(':count materia prima con stock negativo|:count materias primas con stock negativo', array_sum(array_column($panel['materiasNegativas'], 'productos'))) }}</b>
+                <p>{{ __('Se usaron en producción sin stock registrado. Registra la compra o el traspaso que falta, o corrige el conteo.') }}</p>
+                <div class="row" style="flex-wrap:wrap;gap:8px;margin-top:10px">
+                    @foreach ($panel['materiasNegativas'] as $negativo)
+                        <a class="btn soft sm" href="{{ route('produccion.materias', ['filtro' => 'negativo', 'sucursal' => $negativo['sucursal_id']]) }}">{{ count($panel['materiasNegativas']) === 1 ? __('Ver materias primas') : __(':sucursal (:cantidad)', ['sucursal' => $negativo['sucursal'], 'cantidad' => $negativo['productos']]) }} <x-icon name="arrow" size="sm" /></a>
+                    @endforeach
+                </div>
+            </div></div>
+        @endif
+
         @if (($panel['sinPrecio'] ?? 0) > 0)
             {{-- Solo el administrador (define precios): productos activos con precio 0, como los recién agregados de Cyclone. --}}
             <div class="notice" style="margin-bottom:18px" data-test="aviso-sin-precio"><x-icon name="tag" /><div>

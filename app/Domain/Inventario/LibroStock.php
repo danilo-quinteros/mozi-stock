@@ -18,9 +18,15 @@ use LogicException;
 
 /**
  * Único punto que modifica stock_niveles. Cada operación, en una transacción:
- * bloquea los saldos en orden (sucursal, producto), valida que ninguno quede negativo,
+ * bloquea los saldos en orden (sucursal, producto), valida que ninguna salida deje un saldo negativo,
  * toma el correlativo, guarda la cabecera y actualiza saldos e historial en lote.
  * Con la misma clave de idempotencia devuelve la operación ya registrada sin repetirla.
+ *
+ * Stock negativo (decisión del propietario, 29/12/2026): la única excepción es la operación autorizada, que nombra en
+ * `sin_stock` los productos que pueden quedar bajo cero. La venta (ConfirmarVenta) comprueba antes la empresa, el permiso
+ * y la confirmación del vendedor, y los productos que se llevan por lote nunca entran. Producción (ProduccionSinStock)
+ * tiene su propio interruptor y además pide `sin_stock_lotes`: el faltante de un material con lote queda en «Sin lote».
+ * Un ingreso sobre un saldo negativo siempre se acepta, aunque no alcance a cubrirlo: −3 más una compra de 1 queda en −2.
  *
  * Productos sin control de stock (ESPECIFICACION_PRODUCTOS_SIN_STOCK.md § 4.4): prepararLineas() los rechaza,
  * así compras, ajustes y traspasos los rechazan en el servidor sin código propio, y aplicar() lanza una excepción
@@ -140,7 +146,7 @@ final class LibroStock
     }
 
     /**
-     * @param  array{tipo: TipoOperacionInventario, motivo: string|null, sucursal_id: int, sucursal_destino_id: int|null, nota: string|null, clave: string, serie?: string}  $cabecera
+     * @param  array{tipo: TipoOperacionInventario, motivo: string|null, sucursal_id: int, sucursal_destino_id: int|null, nota: string|null, clave: string, serie?: string, sin_stock?: list<int>, sin_stock_lotes?: bool}  $cabecera
      * @param  list<array{sucursal_id: int, producto_id: int, cantidad: string, nombre: string, lote?: array{numero: string, vencimiento: string}, lote_id?: int, replica_de?: int, devolucion?: array{salida: int, previas: list<int>}}>  $cambios  cantidad con signo
      */
     public function registrar(User $actor, array $cabecera, array $cambios): OperacionInventario
@@ -170,7 +176,7 @@ final class LibroStock
     /**
      * Núcleo de una operación de stock. Debe ejecutarse dentro de la transacción del llamador
      * (ajuste, traspaso o venta), después de asegurarNiveles(). Bloquea saldos en orden,
-     * valida que ninguno quede negativo, toma el correlativo y escribe en lote.
+     * valida que ninguna salida deje un saldo negativo, toma el correlativo y escribe en lote.
      *
      * Con $cambios vacío solo guarda la cabecera (venta solo de productos sin control de stock):
      * conserva el correlativo y la clave de idempotencia sin tocar saldos ni historial.
@@ -178,7 +184,7 @@ final class LibroStock
      * Cada cambio de un producto con vencimiento puede indicar `lote` ({numero, vencimiento Y-m-d}, para ingresos) o
      * `lote_id`; sin ellos, LibroLotes reparte la salida según el tipo de operación (§ 7.1).
      *
-     * @param  array{tipo: TipoOperacionInventario, motivo: string|null, sucursal_id: int, sucursal_destino_id: int|null, nota: string|null, clave: string, serie?: string}  $cabecera
+     * @param  array{tipo: TipoOperacionInventario, motivo: string|null, sucursal_id: int, sucursal_destino_id: int|null, nota: string|null, clave: string, serie?: string, sin_stock?: list<int>, sin_stock_lotes?: bool}  $cabecera
      * @param  list<array{sucursal_id: int, producto_id: int, cantidad: string, nombre: string, lote?: array{numero: string, vencimiento: string}, lote_id?: int, replica_de?: int, devolucion?: array{salida: int, previas: list<int>}}>  $cambios
      */
     public function aplicar(User $actor, array $cabecera, array $cambios): OperacionInventario
@@ -208,6 +214,11 @@ final class LibroStock
             $totales[$clave]['cantidad'] = Decimal::sumar($totales[$clave]['cantidad'], $cambio['cantidad']);
         }
 
+        // Productos que esta operación puede dejar bajo cero. Los que se llevan por lote, solo si la operación lo pide
+        // (producción): su faltante queda en «Sin lote». Una venta nunca.
+        $autorizados = array_fill_keys($cabecera['sin_stock'] ?? [], true);
+        $sinStock = array_diff_key($autorizados, $conLote);
+        $sinStockLotes = ($cabecera['sin_stock_lotes'] ?? false) ? array_intersect_key($autorizados, $conLote) : [];
         $previos = [];
         $movimientos = [];
         $faltantes = [];
@@ -225,7 +236,10 @@ final class LibroStock
 
             $posterior = Decimal::sumar($anterior, $total['cantidad']);
 
-            if (Decimal::comparar($posterior, '0') < 0) {
+            // Solo una salida puede dejar faltante: un ingreso sobre un saldo negativo lo acerca a cero. En productos
+            // con lote decide LibroLotes, que sabe de qué lote sale: el total es la suma de sus lotes.
+            if (Decimal::comparar($total['cantidad'], '0') < 0 && Decimal::comparar($posterior, '0') < 0
+                && ! isset($sinStock[$total['producto_id']]) && ! isset($conLote[$total['producto_id']])) {
                 $faltantes[$clave] = [__(':producto: stock disponible :cantidad.', ['producto' => $total['nombre'], 'cantidad' => Decimal::formatear($anterior)])];
             }
 
@@ -240,9 +254,9 @@ final class LibroStock
         }
 
         $cambiosLote = array_values(array_filter($cambios, fn (array $c): bool => isset($conLote[(int) $c['producto_id']])));
-        $planLotes = $cambiosLote === [] ? null : $this->lotes->preparar($empresaId, $cabecera['tipo'], $cambiosLote, $previos);
+        $planLotes = $cambiosLote === [] ? null : $this->lotes->preparar($empresaId, $cabecera['tipo'], $cambiosLote, $previos, $sinStockLotes);
 
-        // En productos con lote, el mensaje de LibroLotes (vendible y vencido) reemplaza al del saldo total.
+        // En productos con lote, los faltantes los informa LibroLotes (vendible y vencido).
         foreach ($planLotes['errores'] ?? [] as $clave => $mensajes) {
             $faltantes[$clave] = $mensajes;
         }

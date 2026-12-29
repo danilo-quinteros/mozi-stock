@@ -10,6 +10,6 @@
     <x-ayuda.paso titulo="Elige el granel y su lote">Los lotes vencidos no se envasan.</x-ayuda.paso>
     <x-ayuda.paso titulo="Escribe las unidades buenas de cada presentación">Deja vacías las que no se envasan. El sistema calcula el granel y los materiales necesarios.</x-ayuda.paso>
     <x-ayuda.paso titulo="Ajusta lo que se usó">Si se usó más (derrames, envases dañados), escribe lo usado: la diferencia es la merma y su costo se reparte entre las presentaciones.</x-ayuda.paso>
-    <x-ayuda.paso titulo="Pulsa «Registrar envasado»">Si no alcanza el stock de algún material, no se registra nada.</x-ayuda.paso>
+    <x-ayuda.paso titulo="Pulsa «Registrar envasado»">Si no alcanza el stock de algún material, no se registra nada. Si tu empresa permite producir sin stock, puedes autorizar que los <b>envases</b> queden en negativo; el granel siempre necesita stock. Si falta el costo del granel o de un envase, se pide ahí mismo.</x-ayuda.paso>
 </x-ayuda.pasos>
 <x-ayuda.captura id="envasado" alt="Formulario de nuevo envasado" />

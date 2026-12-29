@@ -27,6 +27,9 @@ final class ListadoProductos
 {
     public const TIPOS = ['modelos', 'sueltos'];
 
+    /** Filtro de stock: con stock, sin stock (0 o menos) o solo los que quedaron en negativo por vender sin stock. */
+    public const FILTROS_STOCK = ['con_stock', 'sin_stock', 'negativo'];
+
     /**
      * @param  string|null  $tipo  'modelos' (solo variantes), 'sueltos' (sin modelo) o null (todos)
      * @param  string|null  $marca  solo los productos de esa marca (null o vacío = todas)
@@ -137,6 +140,7 @@ final class ListadoProductos
             ->when($marca !== null, fn (Builder $q) => $q->where('productos.marca', $marca))
             ->when($filtroStock === 'con_stock', fn (Builder $q) => $q->where('productos.controla_stock', true)->whereRaw('COALESCE(sn.cantidad, 0) > 0'))
             ->when($filtroStock === 'sin_stock', fn (Builder $q) => $q->where('productos.controla_stock', true)->whereRaw('COALESCE(sn.cantidad, 0) <= 0'))
+            ->when($filtroStock === 'negativo', fn (Builder $q) => $q->where('productos.controla_stock', true)->where('sn.cantidad', '<', 0))
             ->when($tipo === 'modelos', fn (Builder $q) => $q->whereNotNull('productos.modelo_id'))
             ->when($tipo === 'sueltos', fn (Builder $q) => $q->whereNull('productos.modelo_id'))
             // «Sin precio»: precio consumidor en 0 (p. ej. recién agregados del catálogo de Cyclone).
@@ -174,6 +178,17 @@ final class ListadoProductos
         }
 
         return Decimal::comparar($minimo, '0') > 0 && Decimal::comparar($stock, $minimo) <= 0 ? 'bajo' : 'normal';
+    }
+
+    /** Texto de la alerta para tablas y CSV. «Stock negativo» es un «Sin stock» que hay que regularizar. */
+    public static function etiquetaAlerta(string $stock, string $minimo, bool $controlaStock = true): string
+    {
+        return match (self::alerta($stock, $minimo, $controlaStock)) {
+            'sin_control' => __('Sin control'),
+            'sin_stock' => Decimal::comparar($stock, '0') < 0 ? __('Stock negativo') : __('Sin stock'),
+            'bajo' => __('Stock bajo'),
+            default => __('Normal'),
+        };
     }
 
     /**

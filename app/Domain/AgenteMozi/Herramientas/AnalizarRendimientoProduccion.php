@@ -67,13 +67,14 @@ final class AnalizarRendimientoProduccion extends HerramientaProduccion
     public function ejecutar(ContextoAgente $contexto, array $argumentos): array
     {
         $empresaId = $contexto->empresaId;
+        $sucursalId = $contexto->sucursalProduccion;
         $periodo = $this->periodo($contexto, $argumentos, 0);
         $producto = $this->producto($contexto, $argumentos['producto'] ?? null, Producto::CLASE_VENTA, 'un producto fabricado');
         $delProducto = fn (Builder $q) => $q->when($producto !== null, fn (Builder $q) => $q->where('o.producto_id', $producto->id));
 
-        $ordenes = $delProducto(ReporteProduccion::porOrden($empresaId, $periodo))->addSelect(['o.nota', 'o.producto_id'])->get();
-        $porProducto = $delProducto(ReporteProduccion::porProducto($empresaId, $periodo))->get();
-        $materias = $delProducto(ReporteProduccion::materias($empresaId, $periodo))
+        $ordenes = $delProducto(ReporteProduccion::porOrden($empresaId, $periodo, $sucursalId))->addSelect(['o.nota', 'o.producto_id'])->get();
+        $porProducto = $delProducto(ReporteProduccion::porProducto($empresaId, $periodo, $sucursalId))->get();
+        $materias = $delProducto(ReporteProduccion::materias($empresaId, $periodo, $sucursalId))
             ->selectRaw('SUM(i.cantidad_teorica * i.costo_unitario) AS costo_teorico')
             ->selectRaw('SUM(CASE WHEN i.cantidad_real > i.cantidad_teorica THEN (i.cantidad_real - i.cantidad_teorica) * i.costo_unitario ELSE 0 END) AS costo_de_mas')
             ->get();
@@ -147,7 +148,7 @@ final class AnalizarRendimientoProduccion extends HerramientaProduccion
 
         usort($desvios, fn (array $a, array $b) => Decimal::comparar($b['costo_diferencia'], $a['costo_diferencia'], 6));
 
-        $envasado = $this->mermasEnvasado($empresaId, $periodo->limitesUtc(), $producto?->id);
+        $envasado = $this->mermasEnvasado($empresaId, $periodo->limitesUtc(), $producto?->id, $sucursalId);
         $total = count($ordenes);
         $confianza = $total === 0 ? 'insufficient' : 'actual';
         $meta = $this->meta($contexto, 'produccion.reportes', $periodo, $confianza,
@@ -204,11 +205,11 @@ final class AnalizarRendimientoProduccion extends HerramientaProduccion
      * @param  array{0: CarbonImmutable, 1: CarbonImmutable}  $limites
      * @return Collection<int, stdClass>
      */
-    private function mermasEnvasado(int $empresaId, array $limites, ?int $granelId): Collection
+    private function mermasEnvasado(int $empresaId, array $limites, ?int $granelId, ?int $sucursalId): Collection
     {
         $merma = '(mx.usado - mx.necesario)';
 
-        return MaterialesEnvasado::consulta($empresaId, [$limites[0]->format('Y-m-d H:i:s'), $limites[1]->format('Y-m-d H:i:s')])
+        return MaterialesEnvasado::consulta($empresaId, [$limites[0]->format('Y-m-d H:i:s'), $limites[1]->format('Y-m-d H:i:s')], $sucursalId)
             ->join('productos as m', fn (JoinClause $j) => $j->on('m.id', '=', 'mx.producto_id')->where('m.empresa_id', '=', $empresaId))
             ->join('unidades_medida as mu', 'mu.id', '=', 'm.unidad_medida_id')
             ->when($granelId !== null, fn (Builder $q) => $q->join('envasados as e', fn (JoinClause $j) => $j->on('e.id', '=', 'mx.envasado_id')

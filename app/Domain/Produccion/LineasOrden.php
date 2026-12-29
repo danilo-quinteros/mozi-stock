@@ -13,9 +13,10 @@ use stdClass;
 final class LineasOrden
 {
     /**
-     * Líneas de una orden con los datos de su materia prima, en el orden de la receta.
+     * Líneas de una orden con los datos de su materia prima, en el orden de la receta. `costo_unitario` es el que se
+     * guardó al aprobar; `costo_actual`, el promedio de la ficha en este momento.
      *
-     * @return list<array{id: int, producto_id: int, nombre: string, sku: string|null, unidad: string, activo: bool, entera: bool, cantidad_receta: string, cantidad_teorica: string, cantidad_real: string|null, costo_unitario: string|null}>
+     * @return list<array{id: int, producto_id: int, nombre: string, sku: string|null, unidad: string, activo: bool, entera: bool, cantidad_receta: string, cantidad_teorica: string, cantidad_real: string|null, costo_unitario: string|null, costo_actual: string}>
      */
     public static function deOrden(int $empresaId, int $ordenId): array
     {
@@ -28,7 +29,7 @@ final class LineasOrden
             ->orderBy('i.orden')
             ->get([
                 'i.id', 'i.producto_id', 'p.nombre', 'p.contenido', 'p.sku', 'p.activo', 'p.tipo_venta', 'um.admite_decimales', 'um.abreviatura',
-                'i.cantidad_receta', 'i.cantidad_teorica', 'i.cantidad_real', 'i.costo_unitario',
+                'i.cantidad_receta', 'i.cantidad_teorica', 'i.cantidad_real', 'i.costo_unitario', 'p.costo_promedio',
             ])
             ->map(fn (stdClass $fila): array => self::materia($fila) + [
                 'id' => (int) $fila->id,
@@ -36,6 +37,7 @@ final class LineasOrden
                 'cantidad_teorica' => (string) $fila->cantidad_teorica,
                 'cantidad_real' => $fila->cantidad_real === null ? null : (string) $fila->cantidad_real,
                 'costo_unitario' => $fila->costo_unitario === null ? null : (string) $fila->costo_unitario,
+                'costo_actual' => (string) $fila->costo_promedio,
             ])
             ->all());
     }

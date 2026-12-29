@@ -40,7 +40,7 @@
             @endif
         </div>
         <div class="tabs" role="tablist">
-            @foreach (['todas' => 'Todas', 'sugerencia' => 'Sugerencia de compra', 'sobre_maximo' => 'Sobre el máximo'] as $clave => $etiqueta)
+            @foreach (['todas' => 'Todas', 'sugerencia' => 'Sugerencia de compra', 'sobre_maximo' => 'Sobre el máximo', 'negativo' => 'Stock negativo'] as $clave => $etiqueta)
                 <button type="button" role="tab" class="tab {{ $filtroActivo === $clave ? 'active' : '' }}" aria-selected="{{ $filtroActivo === $clave ? 'true' : 'false' }}" wire:click="$set('filtro', '{{ $clave }}')">{{ __($etiqueta) }}</button>
             @endforeach
         </div>
@@ -83,13 +83,16 @@
                                 @php($sugerido = ListadoMateriasPrimas::sugerido($stock, $minimo, $maximo))
                                 <td data-label="{{ __('Comprar') }}"><b>{{ $sugerido === null ? '—' : Decimal::formatear($sugerido).' '.$unidad }}</b></td>
                             @else
-                                <td data-label="{{ __('Costo promedio') }}">{{ Decimal::comparar((string) $materia->costo_promedio, '0', 6) > 0 ? 'Bs '.Decimal::formatear((string) $materia->costo_promedio, 2, 6) : '—' }}</td>
+                                <td data-label="{{ __('Costo promedio') }}">{{ Decimal::comparar((string) $materia->costo_promedio, '0', 6) > 0 ? 'Bs '.Decimal::formatear((string) $materia->costo_promedio, 2, 6) : ($materia->sin_costo ? __('Gratis') : '—') }}</td>
                             @endif
                             <td data-label="{{ __('Estado') }}">
                                 @if (! $materia->activo)
                                     <span class="badge">{{ __('Inactiva') }}</span>
                                 @else
                                     @switch($aviso)
+                                        @case('negativo')<span class="badge danger">{{ __('Stock negativo') }}</span>
+                                            @if ($corrigeStock)@include('livewire.catalogo.partials.corregir-stock-boton', ['producto' => $materia])@endif
+                                            @break
                                         @case('sin_stock')<span class="badge danger">{{ __('Sin stock') }}</span>@break
                                         @case('bajo')<span class="badge warn">{{ __('Bajo el mínimo') }}</span>@break
                                         @case('sobre')<span class="badge info">{{ __('Sobre el máximo') }}</span>@break
@@ -122,6 +125,8 @@
         @endif
     </section>
     <p class="subtle" style="margin-top:14px">{{ __('El costo promedio se recalcula con cada ingreso de materia prima (compra). La sugerencia de compra propone llegar al máximo o, si no tiene, al mínimo.') }}</p>
+
+    @include('livewire.catalogo.partials.corregir-stock')
 
     <x-aviso :mensaje="$aviso" :numero="$avisoNumero" />
 </div>

@@ -6,6 +6,7 @@ use App\Domain\Inventario\DatosLote;
 use App\Domain\Produccion\Actions\EmitirOrden;
 use App\Domain\Produccion\Consultas\DisponibilidadMaterias;
 use App\Domain\Produccion\LineasOrden;
+use App\Domain\Produccion\ProduccionSinStock;
 use App\Enums\EstadoOrdenProduccion;
 use App\Models\OrdenProduccion;
 use App\Models\Producto;
@@ -52,6 +53,7 @@ class OrdenFormulario extends Component
         $this->clave = (string) Str::uuid();
 
         if ($orden !== null && $orden->exists) {
+            $this->authorize('update', $orden);
             abort_unless($orden->estado === EstadoOrdenProduccion::Emitida, 404);
             $this->ordenId = $orden->id;
             $this->producto_id = (string) $orden->producto_id;
@@ -84,7 +86,7 @@ class OrdenFormulario extends Component
             $orden = $accion->emitir($this->actor(), $datos + ['producto_id' => $this->producto_id, 'clave' => $this->clave]);
             session()->flash('aviso', __('Orden :codigo emitida. Apruébala cuando vayas a producir: recién entonces se descuentan las materias primas.', ['codigo' => $orden->codigo()]));
         } else {
-            $orden = $accion->editar($this->actor(), OrdenProduccion::query()->findOrFail($this->ordenId), $datos);
+            $orden = $accion->editar($this->actor(), $this->orden($this->ordenId), $datos);
             session()->flash('aviso', __('Orden :codigo guardada.', ['codigo' => $orden->codigo()]));
         }
 
@@ -93,12 +95,14 @@ class OrdenFormulario extends Component
 
     public function render(): View
     {
-        $orden = $this->ordenId === null ? null : OrdenProduccion::query()->with('producto.unidad:id,abreviatura')->findOrFail($this->ordenId);
+        $orden = $this->ordenId === null ? null : $this->orden($this->ordenId)->load('producto.unidad:id,abreviatura');
 
         return view('livewire.produccion.orden-formulario', [
             'orden' => $orden,
             'productos' => $orden === null ? $this->producibles() : collect(),
-            'sucursales' => Sucursal::query()->where('activa', true)->orderBy('nombre')->get(['id', 'nombre']),
+            'sucursales' => Sucursal::query()->where('activa', true)
+                ->when(! $this->actor()->veTodasLasSucursales(), fn ($q) => $q->whereKey($this->actor()->sucursal_id))
+                ->orderBy('nombre')->get(['id', 'nombre']),
             'vista' => $this->vistaPrevia($orden),
         ])->title($orden === null ? __('Nueva orden de producción') : __('Editar orden :codigo', ['codigo' => $orden->codigo()]));
     }
@@ -127,7 +131,7 @@ class OrdenFormulario extends Component
      * Materias primas necesarias para la cantidad escrita y faltantes en la sucursal. Al emitir usa la receta vigente;
      * al editar, la copia que guardó la orden (M2). Una cantidad inválida no muestra cantidades.
      *
-     * @return array{producto: Producto|null, receta: Receta|null, lineas: list<array{producto_id: int, nombre: string, unidad: string, cantidad_receta: string, necesaria: string|null, disponible: string|null, falta: string|null}>, base: string|null}
+     * @return array{producto: Producto|null, receta: Receta|null, lineas: list<array{producto_id: int, nombre: string, unidad: string, cantidad_receta: string, necesaria: string|null, disponible: string|null, falta: string|null}>, base: string|null, permite_negativo: bool}
      */
     private function vistaPrevia(?OrdenProduccion $orden): array
     {
@@ -146,18 +150,23 @@ class OrdenFormulario extends Component
             $lineas = LineasOrden::deReceta($empresaId, $receta->id);
             $base = (string) $receta->cantidad_base;
         } else {
-            return ['producto' => $producto, 'receta' => null, 'lineas' => [], 'base' => null];
+            return ['producto' => $producto, 'receta' => null, 'lineas' => [], 'base' => null, 'permite_negativo' => false];
         }
 
         $cantidad = Decimal::normalizar($this->cantidad, Decimal::ESCALA_CANTIDAD);
         $teoricas = $cantidad !== null && Decimal::comparar($cantidad, '0') > 0 ? LineasOrden::escalar($lineas, $cantidad, $base) : [];
-        $sucursalId = $this->sucursal_id !== null && ctype_digit($this->sucursal_id) ? (int) $this->sucursal_id : null;
+        $sucursalId = match (true) {
+            ! $this->actor()->veTodasLasSucursales() => $this->actor()->sucursal_id,
+            $this->sucursal_id !== null && ctype_digit($this->sucursal_id) => (int) $this->sucursal_id,
+            default => null,
+        };
         $faltantes = $teoricas === [] || $sucursalId === null ? [] : app(DisponibilidadMaterias::class)->faltantes($empresaId, $sucursalId, $teoricas);
 
         return [
             'producto' => $producto,
             'receta' => $receta,
             'base' => $base,
+            'permite_negativo' => $faltantes !== [] && app(ProduccionSinStock::class)->permitida($this->actor()),
             'lineas' => array_map(fn (array $l): array => [
                 'producto_id' => $l['producto_id'], 'nombre' => $l['nombre'], 'unidad' => $l['unidad'], 'cantidad_receta' => $l['cantidad_receta'],
                 'necesaria' => $teoricas[$l['producto_id']] ?? null,
@@ -165,6 +174,15 @@ class OrdenFormulario extends Component
                 'falta' => $faltantes[$l['producto_id']]['falta'] ?? null,
             ], $lineas),
         ];
+    }
+
+    /** La orden en edición, solo si está en su alcance de sucursales (OrdenProduccionPolicy): se revisa en cada petición. */
+    private function orden(int $id): OrdenProduccion
+    {
+        $orden = OrdenProduccion::query()->findOrFail($id);
+        $this->authorize('update', $orden);
+
+        return $orden;
     }
 
     private function actor(): User

@@ -17,7 +17,7 @@ use Livewire\WithPagination;
 /**
  * Producción → Reportes (ESPECIFICACION_PRODUCCION.md § 12, etapa P4): producción del período por producto, rendimiento
  * y costo de cada orden, y consumo de materias primas, todo sobre las órdenes finalizadas en el rango. Cada pestaña
- * exporta CSV con la misma consulta y filtros. Solo el administrador con la capacidad (ruta + gate usar-produccion).
+ * exporta CSV con la misma consulta y filtros. Permiso Producción (ruta + gate usar-produccion).
  */
 #[Title('Reportes de producción')]
 class Reportes extends Component

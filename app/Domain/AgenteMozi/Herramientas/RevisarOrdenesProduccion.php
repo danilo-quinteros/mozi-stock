@@ -77,7 +77,7 @@ final class RevisarOrdenesProduccion extends HerramientaProduccion
         }
 
         $abiertas = [EstadoOrdenProduccion::Emitida->value, EstadoOrdenProduccion::Aprobada->value];
-        $ordenes = DB::table('ordenes_produccion as o')
+        $ordenes = $this->enSucursal(DB::table('ordenes_produccion as o'), $contexto, 'o.sucursal_id')
             ->join('productos as p', fn (JoinClause $j) => $j->on('p.id', '=', 'o.producto_id')->on('p.empresa_id', '=', 'o.empresa_id'))
             ->join('unidades_medida as u', 'u.id', '=', 'p.unidad_medida_id')
             ->join('sucursales as s', fn (JoinClause $j) => $j->on('s.id', '=', 'o.sucursal_id')->on('s.empresa_id', '=', 'o.empresa_id'))

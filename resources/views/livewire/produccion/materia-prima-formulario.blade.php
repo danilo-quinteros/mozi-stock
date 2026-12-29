@@ -50,17 +50,26 @@
                         <input id="stock_maximo" class="input" type="text" inputmode="decimal" wire:model="stock_maximo" placeholder="{{ __('Sin máximo') }}">
                     </x-campo>
                     <x-campo etiqueta="Costo unitario inicial (Bs)" campo="costo_inicial">
-                        <input id="costo_inicial" class="input" type="text" inputmode="decimal" wire:model="costo_inicial" @disabled($conCompras) placeholder="0,00" data-test="materia-costo-inicial">
+                        <input id="costo_inicial" class="input" type="text" inputmode="decimal" wire:model="costo_inicial" @disabled($costoBloqueado || $sin_costo) placeholder="0,00" data-test="materia-costo-inicial">
                     </x-campo>
                 </div>
                 <p class="subtle" style="margin:6px 0 14px">
-                    @if ($conCompras)
+                    @if ($costoBloqueado)
                         {{ __('Ya tiene compras: el costo promedio lo calcula el sistema con cada ingreso.') }}
                     @else
                         {{ __('Solo para el stock que cargues sin compra (ajuste o inventario inicial). Desde la primera compra, el costo promedio lo calcula el sistema.') }}
                     @endif
                 </p>
                 <div class="producto-opciones">
+                    @unless ($costoBloqueado)
+                        <label class="producto-opcion {{ $sin_costo ? 'is-activo' : '' }}">
+                            <input type="checkbox" class="toggle" wire:model.live="sin_costo" data-test="materia-sin-costo">
+                            <span>
+                                <b>{{ __('No tiene costo (es gratis)') }}</b>
+                                <small>{{ __('Por ejemplo, el agua. Si no lo marcas y el costo queda en 0, se pide antes de producir.') }}</small>
+                            </span>
+                        </label>
+                    @endunless
                     @if ($conLotes)
                         <label class="producto-opcion {{ $controla_vencimiento ? 'is-activo' : '' }}">
                             <input type="checkbox" class="toggle" wire:model.live="controla_vencimiento" data-test="materia-controla-vencimiento">

@@ -94,7 +94,7 @@ final class EstimarCapacidadProduccion extends HerramientaProduccion
             ->limit(self::MAX_RECETAS)
             ->get(['r.id', 'r.producto_id', 'r.cantidad_base', 'r.activa', 'r.version', 'p.activo', 'p.tipo_venta', 'u.admite_decimales', 'u.nombre as unidad',
                 DB::raw(Producto::sqlNombreCompleto('p', 'u').' AS nombre')]);
-        $sucursales = DB::table('sucursales')->where('empresa_id', $empresaId)->where('activa', true)
+        $sucursales = $this->enSucursal(DB::table('sucursales')->where('empresa_id', $empresaId)->where('activa', true), $contexto, 'id')
             ->when($sucursal !== null, fn (Builder $q) => $q->where('id', $sucursal->id))
             ->orderBy('nombre')->get(['id', 'nombre']);
         $lineas = DB::table('receta_items as i')

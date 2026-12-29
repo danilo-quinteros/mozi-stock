@@ -161,7 +161,7 @@
                                 $agregado = $enVenta['modelos'][$producto->id] ?? null;
                             @endphp
                             <button type="button" @class(['pos-product', 'en-venta' => $agregado !== null]) wire:key="pos-modelo-{{ $producto->id }}" wire:click="abrirSelector({{ $producto->id }})"
-                                @disabled($alerta === 'sin_stock') aria-label="{{ __('Elegir combinación de :producto', ['producto' => $producto->nombre]) }}{{ $agregado === null ? '' : '. '.__('Agregado: :cantidad', ['cantidad' => Decimal::formatear($agregado)]) }}" data-test="pos-modelo-{{ $producto->id }}">
+                                @disabled($alerta === 'sin_stock' && ! $sinStockPermitido($producto)) aria-label="{{ __('Elegir combinación de :producto', ['producto' => $producto->nombre]) }}{{ $agregado === null ? '' : '. '.__('Agregado: :cantidad', ['cantidad' => Decimal::formatear($agregado)]) }}" data-test="pos-modelo-{{ $producto->id }}">
                                 <span class="pos-stock {{ $alerta }}"><i></i> {{ match ($alerta) {
                                     'sin_stock' => __('Sin stock'),
                                     'sin_control' => __('Sin control'),
@@ -192,7 +192,7 @@
                             $agregado = $enVenta['productos'][$producto->id] ?? null;
                         @endphp
                         <button type="button" @class(['pos-product', 'en-venta' => $agregado !== null]) wire:key="pos-producto-{{ $producto->id }}" wire:click="agregarProducto({{ $producto->id }})"
-                            @disabled($alerta === 'sin_stock') aria-label="{{ __('Agregar :producto', ['producto' => $producto->nombre]) }}{{ $agregado === null ? '' : '. '.__('Agregado: :cantidad', ['cantidad' => Decimal::formatear($agregado)]) }}">
+                            @disabled($alerta === 'sin_stock' && ! $sinStockPermitido($producto)) aria-label="{{ __('Agregar :producto', ['producto' => $producto->nombre]) }}{{ $agregado === null ? '' : '. '.__('Agregado: :cantidad', ['cantidad' => Decimal::formatear($agregado)]) }}">
                             <span class="pos-stock {{ $alerta }}"><i></i> {{ match ($alerta) {
                                 'sin_stock' => __('Sin stock'),
                                 'sin_control' => $producto->es_servicio ? __('Servicio') : __('Sin control'),
@@ -512,6 +512,17 @@
             <div class="modal-actions" style="flex-wrap:wrap">
                 <button type="button" class="btn ghost" wire:click="$set('productosPrecioCero', [])">{{ __('Revisar la venta') }}</button>
                 <button type="button" class="btn primary" wire:click="confirmar(true)" wire:loading.attr="disabled" wire:target="confirmar">{{ __('Vender igual') }}</button>
+            </div>
+        </x-modal>
+    @endif
+
+    @if ($productosSinStock !== [])
+        {{-- Venta sin stock registrado: un solo aviso por venta, con todos los productos que quedarían en negativo. --}}
+        <x-modal titulo="Vender sin stock" cerrar="cerrarAvisoSinStock">
+            @include('livewire.ventas.partials.sin-stock', ['faltantes' => $productosSinStock])
+            <div class="modal-actions" style="flex-wrap:wrap">
+                <button type="button" class="btn ghost" wire:click="cerrarAvisoSinStock">{{ __('Cancelar') }}</button>
+                <button type="button" class="btn primary" wire:click="confirmar(true, true)" wire:loading.attr="disabled" wire:target="confirmar">{{ __('Sí, vender') }}</button>
             </div>
         </x-modal>
     @endif

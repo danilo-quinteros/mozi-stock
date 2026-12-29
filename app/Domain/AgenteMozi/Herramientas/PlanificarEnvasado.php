@@ -87,7 +87,7 @@ final class PlanificarEnvasado extends HerramientaProduccion
                 'g.controla_vencimiento', 'gu.nombre as unidad_granel', DB::raw(Producto::sqlNombreCompleto('p', 'u').' AS nombre'),
                 DB::raw(Producto::sqlNombreCompleto('g', 'gu').' AS granel')]);
         $envases = $this->envases($empresaId, array_values($presentaciones->pluck('id')->map(fn ($id): int => (int) $id)->all()));
-        $sucursales = DB::table('sucursales')->where('empresa_id', $empresaId)->where('activa', true)
+        $sucursales = $this->enSucursal(DB::table('sucursales')->where('empresa_id', $empresaId)->where('activa', true), $contexto, 'id')
             ->when($sucursal !== null, fn (Builder $q) => $q->where('id', $sucursal->id))
             ->orderBy('nombre')->get(['id', 'nombre']);
         $sucursalIds = array_values($sucursales->pluck('id')->map(fn ($id): int => (int) $id)->all());

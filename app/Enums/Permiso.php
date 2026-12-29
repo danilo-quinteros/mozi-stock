@@ -12,6 +12,7 @@ enum Permiso: string
     // Pedidos y ventas
     case VentasVer = 'ventas.ver';
     case VentasVender = 'ventas.vender';
+    case VentasSinStock = 'ventas.sin_stock';
     case VentasAsignarVendedor = 'ventas.asignar_vendedor';
     case VentasDevolver = 'ventas.devolver';
     case DespachosAutorizar = 'despachos.autorizar';
@@ -54,6 +55,7 @@ enum Permiso: string
         return match ($this) {
             self::VentasVer => __('Ver pedidos y ventas'),
             self::VentasVender => __('Crear pedidos y vender'),
+            self::VentasSinStock => __('Vender sin stock'),
             self::VentasAsignarVendedor => __('Elegir el vendedor del pedido'),
             self::VentasDevolver => __('Registrar devoluciones'),
             self::DespachosAutorizar => __('Autorizar despachos'),
@@ -86,6 +88,7 @@ enum Permiso: string
         return match ($this) {
             self::VentasVer => __('Lista y detalle de pedidos y ventas, marcar Entregado y panel de cocina.'),
             self::VentasVender => __('Crear y editar pedidos pendientes, confirmar ventas, POS y condiciones de crédito.'),
+            self::VentasSinStock => __('Confirmar ventas aunque el stock registrado no alcance, si la empresa lo permite en Mi empresa. No incluye productos con lote y vencimiento.'),
             self::VentasAsignarVendedor => __('Asignar el pedido a otro usuario que venda en esa sucursal.'),
             self::VentasDevolver => __('Devoluciones de ventas.'),
             self::DespachosAutorizar => __('Marcar Despachado y «Despachar y entregar».'),
@@ -117,7 +120,7 @@ enum Permiso: string
     public function grupo(): string
     {
         return match ($this) {
-            self::VentasVer, self::VentasVender, self::VentasAsignarVendedor, self::VentasDevolver,
+            self::VentasVer, self::VentasVender, self::VentasSinStock, self::VentasAsignarVendedor, self::VentasDevolver,
             self::DespachosAutorizar, self::EntregasCorregir => __('Pedidos y ventas'),
             self::CreditosVer, self::CreditosCobrar, self::CreditosCrear, self::CobrosAnular => __('Créditos y cobros'),
             self::CajaOperar, self::CajaSupervisar => __('Caja'),
@@ -138,7 +141,7 @@ enum Permiso: string
     {
         return match ($this) {
             self::VentasVender, self::VentasDevolver, self::DespachosAutorizar, self::EntregasCorregir => [self::VentasVer],
-            self::VentasAsignarVendedor => [self::VentasVender],
+            self::VentasSinStock, self::VentasAsignarVendedor => [self::VentasVender],
             self::CreditosCobrar, self::CreditosCrear, self::CobrosAnular => [self::CreditosVer],
             self::InventarioAjustar, self::InventarioTraspasar => [self::InventarioHistorial],
             self::ClientesDesactivar => [self::ClientesGestionar],
@@ -258,7 +261,8 @@ enum Permiso: string
 
     /**
      * Rol por defecto «Encargado de sucursal» (§ 5): todo dentro de su sucursal, sin productos, precios,
-     * proveedores, cuentas por pagar, cuentas por cobrar manuales ni producción.
+     * proveedores, cuentas por pagar, cuentas por cobrar manuales ni producción. «Vender sin stock» tampoco: la
+     * empresa decide a quién se lo da.
      *
      * @return list<self>
      */

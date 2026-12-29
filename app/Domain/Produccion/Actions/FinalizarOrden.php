@@ -9,6 +9,7 @@ use App\Domain\Inventario\LibroStock;
 use App\Domain\Produccion\CostoPromedio;
 use App\Domain\Produccion\Escalado;
 use App\Domain\Produccion\LineasOrden;
+use App\Domain\Produccion\ProduccionSinStock;
 use App\Enums\EstadoOrdenProduccion;
 use App\Enums\TipoOperacionInventario;
 use App\Models\OrdenProduccion;
@@ -26,7 +27,7 @@ use Illuminate\Validation\ValidationException;
  *
  * 1. Corrige el consumo con el real de cada línea (PR8): lo que se usó de menos vuelve a los lotes de los que salió
  *    (como una devolución de la operación de consumo); lo que se usó de más se descuenta por FEFO entre vigentes y, si
- *    no alcanza, se rechaza todo.
+ *    no alcanza, se rechaza todo, salvo que se autorice dejarlo en negativo (ProduccionSinStock).
  * 2. Ingresa lo obtenido al producto, en el lote OP-0015 con el vencimiento escrito al finalizar cuando el producto
  *    controla vencimiento.
  * 3. Costo de la orden = Σ consumo real × costo guardado al aprobar; costo unitario = costo ÷ obtenido; el producto
@@ -44,15 +45,17 @@ final class FinalizarOrden
         private readonly LibroStock $stock,
         private readonly LibroLotes $lotes,
         private readonly CostoPromedio $costos,
+        private readonly ProduccionSinStock $sinStock,
         private readonly Auditor $auditor,
     ) {}
 
     /**
-     * @param  array{cantidad_obtenida: mixed, consumos: mixed, vencimiento?: mixed}  $datos  consumos: producto_id => cantidad real
+     * @param  array{cantidad_obtenida: mixed, consumos: mixed, vencimiento?: mixed, sin_stock?: mixed}  $datos  consumos: producto_id => cantidad
+     *                                                                                                           real; sin_stock: materias primas autorizadas a quedar en negativo
      */
     public function ejecutar(User $actor, OrdenProduccion $orden, array $datos): OrdenProduccion
     {
-        Gate::forUser($actor)->authorize('usar-produccion');
+        Gate::forUser($actor)->authorize('update', $orden);
 
         $empresaId = (int) $actor->empresa_id;
         $producto = Producto::query()->with('unidad:id,abreviatura,admite_decimales')->findOrFail($orden->producto_id);
@@ -68,8 +71,10 @@ final class FinalizarOrden
             ['sucursal_id' => $orden->sucursal_id, 'producto_id' => $producto->id, 'cantidad' => $obtenida, 'nombre' => $nombre] + ($lote === null ? [] : ['lote' => $lote]),
         ]);
 
-        return DB::transaction(function () use ($actor, $empresaId, $orden, $producto, $obtenida, $reales, $lote, $nombre): OrdenProduccion {
+        return DB::transaction(function () use ($actor, $empresaId, $orden, $datos, $producto, $obtenida, $reales, $lote, $nombre): OrdenProduccion {
             $bloqueada = OrdenProduccion::query()->whereKey($orden->id)->lockForUpdate()->firstOrFail();
+            // Otra vez con la orden bloqueada: mientras tanto pudo pasar a otra sucursal.
+            Gate::forUser($actor)->authorize('update', $bloqueada);
 
             if ($bloqueada->estado === EstadoOrdenProduccion::Finalizada) {
                 return $bloqueada;
@@ -107,6 +112,7 @@ final class FinalizarOrden
             $cambios[] = ['sucursal_id' => $bloqueada->sucursal_id, 'producto_id' => $producto->id, 'cantidad' => $obtenida, 'nombre' => $nombre]
                 + ($lote === null ? [] : ['lote' => $lote]);
 
+            $sinStock = $this->sinStock->autorizados($actor, $datos['sin_stock'] ?? null, array_column($lineas, 'producto_id'));
             $operacion = $this->stock->aplicar($actor, [
                 'tipo' => TipoOperacionInventario::Produccion,
                 'motivo' => 'cierre',
@@ -114,6 +120,8 @@ final class FinalizarOrden
                 'sucursal_destino_id' => null,
                 'nota' => AprobarOrden::nota($bloqueada),
                 'clave' => (string) Str::uuid(),
+                'sin_stock' => $sinStock,
+                'sin_stock_lotes' => true,
             ], $cambios);
 
             $costoTotal = Decimal::redondear($costoTotal, 6);
@@ -139,7 +147,7 @@ final class FinalizarOrden
                 'cantidad_obtenida' => $obtenida, 'lote' => $lote, 'costo_total' => $costoTotal, 'costo_unitario' => $costoUnitario,
                 'costo_promedio' => $promedio[$producto->id] ?? null,
                 'items' => array_map(fn (array $l): array => ['producto_id' => $l['producto_id'], 'teorica' => $l['cantidad_teorica'], 'real' => $reales[$l['producto_id']]], $lineas),
-            ]);
+            ] + (($negativos = $this->sinStock->negativos($operacion, $sinStock)) === [] ? [] : ['sin_stock' => $negativos]));
 
             return $bloqueada;
         }, attempts: 3);

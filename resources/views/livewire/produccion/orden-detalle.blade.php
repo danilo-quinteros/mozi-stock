@@ -82,7 +82,12 @@
                 @endif
             </div>
             @if ($faltantes !== [])
-                <div class="notice mini-note caja-alerta" style="margin-bottom:14px" data-test="aviso-faltantes"><x-icon name="status-alert" /><div>{{ __('No alcanza el stock de algunas materias primas en :sucursal. La orden no se podrá aprobar hasta que haya stock.', ['sucursal' => $orden->sucursal->nombre]) }}</div></div>
+                <div class="notice mini-note caja-alerta" style="margin-bottom:14px" data-test="aviso-faltantes"><x-icon name="status-alert" /><div>{{ $permiteNegativo
+                    ? __('No alcanza el stock de algunas materias primas en :sucursal. Al aprobar podrás autorizar que queden en negativo.', ['sucursal' => $orden->sucursal->nombre])
+                    : __('No alcanza el stock de algunas materias primas en :sucursal. La orden no se podrá aprobar hasta que haya stock.', ['sucursal' => $orden->sucursal->nombre]) }}</div></div>
+            @endif
+            @if ($sinCosto !== [])
+                <div class="notice mini-note caja-alerta" style="margin-bottom:14px" data-test="aviso-sin-costo"><x-icon name="status-alert" /><div>{{ __('Hay materias primas sin costo. Se pide al aprobar, para que el costo de lo producido sea real.') }}</div></div>
             @endif
             <div class="table-wrap">
                 <table>
@@ -97,9 +102,11 @@
                         @foreach ($lineas as $linea)
                             @php($falta = $faltantes[$linea['producto_id']] ?? null)
                             <tr wire:key="linea-{{ $linea['id'] }}">
-                                <td data-label="{{ __('Materia prima') }}"><b>{{ $linea['nombre'] }}</b>@if ($linea['sku'])<small style="display:block;color:var(--faint);margin-top:4px">{{ $linea['sku'] }}</small>@endif</td>
+                                <td data-label="{{ __('Materia prima') }}"><b>{{ $linea['nombre'] }}</b>@if ($linea['sku'])<small style="display:block;color:var(--faint);margin-top:4px">{{ $linea['sku'] }}</small>@endif
+                                    @if (array_key_exists($linea['producto_id'], $sinCosto))<small class="danger-text" style="display:block;margin-top:3px" data-test="sin-costo-{{ $linea['producto_id'] }}">{{ __('Sin costo') }}</small>@endif
+                                </td>
                                 <td data-label="{{ __('Teórico') }}">{{ Decimal::formatear($linea['cantidad_teorica']) }} {{ $linea['unidad'] }}
-                                    @if ($falta)<small class="danger-text" style="display:block;margin-top:3px">{{ __('Disponible :disponible · faltan :falta', ['disponible' => Decimal::formatear($falta['disponible']), 'falta' => Decimal::formatear($falta['falta'])]) }}</small>@endif
+                                    @if ($falta)@include('livewire.produccion.partials.faltante', ['falta' => $falta, 'negativo' => $permiteNegativo])@endif
                                 </td>
                                 @if ($estado === EstadoOrdenProduccion::Finalizada)
                                     <td data-label="{{ __('Real') }}">{{ Decimal::formatear((string) $linea['cantidad_real']) }} {{ $linea['unidad'] }}</td>
@@ -125,24 +132,38 @@
     @if ($aprobando && $estado === EstadoOrdenProduccion::Emitida)
         <x-modal titulo="Aprobar orden" :descripcion="__('Se descontará del almacén de :sucursal:', ['sucursal' => $orden->sucursal->nombre])" cerrar="$set('aprobando', false)">
             <form wire:submit="aprobar">
-                @if ($errors->any())
+                {{-- Los errores de costo salen junto a su campo. --}}
+                @php($generales = collect($errors->getMessages())->reject(fn ($m, $campo) => str_starts_with($campo, 'costos.'))->flatten())
+                @if ($generales->isNotEmpty())
                     <div class="notice caja-alerta" style="margin-bottom:14px" role="alert" data-test="errores-aprobar" data-error-validacion><x-icon name="status-alert" /><div>
-                        @foreach ($errors->all() as $mensaje)<p>{{ $mensaje }}</p>@endforeach
+                        @foreach ($generales as $mensaje)<p>{{ $mensaje }}</p>@endforeach
                     </div></div>
                 @endif
-                <div class="table-wrap" style="margin-bottom:14px">
-                    <table>
-                        <tbody>
-                            @foreach ($lineas as $linea)
-                                <tr wire:key="aprobar-{{ $linea['id'] }}"><td>{{ $linea['nombre'] }}</td><td style="text-align:right"><b>{{ Decimal::formatear($linea['cantidad_teorica']) }} {{ $linea['unidad'] }}</b></td></tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-                <div class="notice mini-note"><x-icon name="info" /><div>{{ __('Si no alcanza el stock, no se descuenta nada. Las materias primas con lote se toman del que vence primero, sin usar lotes vencidos.') }}</div></div>
+                <ul class="materiales-aprobar">
+                    @foreach ($lineas as $linea)
+                        @php($falta = $faltantes[$linea['producto_id']] ?? null)
+                        <li wire:key="aprobar-{{ $linea['id'] }}">
+                            <div><b>{{ $linea['nombre'] }}</b>@if ($falta)@include('livewire.produccion.partials.faltante', ['falta' => $falta, 'negativo' => $permiteNegativo])@endif</div>
+                            <div><b>{{ Decimal::formatear($linea['cantidad_teorica']) }} {{ $linea['unidad'] }}</b>
+                                @unless (array_key_exists($linea['producto_id'], $sinCosto))
+                                    <small class="subtle">{{ Decimal::comparar($linea['costo_actual'], '0', 6) > 0 ? __('Bs :costo / :unidad', ['costo' => Decimal::formatear($linea['costo_actual'], 2, 4), 'unidad' => $linea['unidad']]) : __('Gratis') }}</small>
+                                @endunless
+                            </div>
+                            @if (array_key_exists($linea['producto_id'], $sinCosto))
+                                @include('livewire.produccion.partials.costo-pendiente', ['id' => $linea['producto_id'], 'nombre' => $linea['nombre'], 'unidad' => $linea['unidad'], 'propuesto' => $sinCosto[$linea['producto_id']]])
+                            @endif
+                        </li>
+                    @endforeach
+                </ul>
+                @if ($permiteNegativo)
+                    @include('livewire.produccion.partials.autorizar-sin-stock')
+                @else
+                    <div class="notice mini-note"><x-icon name="info" /><div>{{ __('Si no alcanza el stock, no se descuenta nada. Las materias primas con lote se toman del que vence primero, sin usar lotes vencidos.') }}</div></div>
+                @endif
+                @unless ($costosCompletos)<p class="subtle" style="margin-top:12px" role="status">{{ __('Completa el costo de cada materia prima para aprobar.') }}</p>@endunless
                 <div class="modal-actions">
                     <button type="button" class="btn ghost" wire:click="$set('aprobando', false)">{{ __('Cancelar') }}</button>
-                    <button class="btn primary" type="submit" wire:loading.attr="disabled" wire:target="aprobar" data-test="confirmar-aprobar"><x-icon name="check" /> {{ __('Aprobar y descontar') }}</button>
+                    <button class="btn primary" type="submit" wire:loading.attr="disabled" wire:target="aprobar" @disabled(! $costosCompletos || ($permiteNegativo && ! $autorizoSinStock)) data-test="confirmar-aprobar"><x-icon name="check" /> {{ __('Aprobar y descontar') }}</button>
                 </div>
             </form>
         </x-modal>

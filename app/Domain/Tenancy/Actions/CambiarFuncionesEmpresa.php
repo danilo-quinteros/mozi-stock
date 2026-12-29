@@ -274,7 +274,7 @@ final class CambiarFuncionesEmpresa
         $marcados = array_values(DB::table('productos')->where('empresa_id', $empresaId)->where('controla_vencimiento', true)->orderBy('id')
             ->pluck('id')->map(fn ($id): int => (int) $id)->all());
 
-        return $marcados === [] ? [] : ['regularizado' => $this->control->iniciar($actor, $empresaId, $marcados, __('Se activó «Lotes y vencimientos»: el stock de los productos marcados pasa al lote de regularización.'))];
+        return $marcados === [] ? [] : ['regularizado' => $this->control->iniciar($actor, $empresaId, $marcados, __('Se activó «Lotes y vencimientos»: el stock de los productos marcados pasa al lote de regularización.'), 'capacidades')];
     }
 
     /**

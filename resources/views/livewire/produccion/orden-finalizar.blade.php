@@ -80,6 +80,7 @@
                                         <span class="success-text">{{ __('Vuelven :cantidad', ['cantidad' => Decimal::formatear($diferencia)]) }}</span>
                                     @else
                                         <span class="danger-text">{{ __('Se descuentan :cantidad más', ['cantidad' => Decimal::formatear(ltrim($diferencia, '-'))]) }}</span>
+                                        @if ($falta = $faltantes[$linea['producto_id']] ?? null)@include('livewire.produccion.partials.faltante', ['falta' => $falta, 'negativo' => $permiteNegativo])@endif
                                     @endif
                                 </td>
                             </tr>
@@ -89,9 +90,13 @@
             </div>
         </section>
 
+        @if ($permiteNegativo)
+            @include('livewire.produccion.partials.autorizar-sin-stock')
+        @endif
+
         <div class="row" style="justify-content:flex-end;gap:10px">
             <a class="btn ghost" href="{{ route('produccion.ordenes.ver', $orden) }}">{{ __('Cancelar') }}</a>
-            <button class="btn primary" type="submit" wire:loading.attr="disabled" wire:target="finalizar" data-test="confirmar-finalizar"><x-icon name="check" /> {{ __('Finalizar e ingresar al stock') }}</button>
+            <button class="btn primary" type="submit" wire:loading.attr="disabled" wire:target="finalizar" @disabled($permiteNegativo && ! $autorizoSinStock) data-test="confirmar-finalizar"><x-icon name="check" /> {{ __('Finalizar e ingresar al stock') }}</button>
         </div>
     </form>
 </div>

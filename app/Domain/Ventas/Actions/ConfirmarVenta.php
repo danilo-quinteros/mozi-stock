@@ -14,10 +14,12 @@ use App\Domain\Tenancy\ResolverSucursal;
 use App\Domain\Ventas\CalculadoraPedido;
 use App\Domain\Ventas\RegistradorCobros;
 use App\Domain\Ventas\ValidadorPago;
+use App\Domain\Ventas\VentaSinStock;
 use App\Enums\Capacidad;
 use App\Enums\EstadoEntrega;
 use App\Enums\EstadoPedido;
 use App\Enums\TipoOperacionInventario;
+use App\Models\OperacionInventario;
 use App\Models\Pedido;
 use App\Models\Producto;
 use App\Models\User;
@@ -56,6 +58,11 @@ use RuntimeException;
  * consulta con bloqueo compartido y sus líneas no van a LibroStock (sin movimiento ni validación de saldo).
  * La venta conserva siempre su operación de inventario: número V, operacion_inventario_id e idempotencia;
  * sin líneas con stock, la operación queda como cabecera con total_lineas = 0.
+ *
+ * Venta sin stock registrado (decisión del propietario, 29/12/2026): si quien confirma aceptó el aviso, manda los
+ * productos que aceptó dejar en negativo ($sinStockAceptado). Solo valen con el interruptor de la empresa y el permiso
+ * «Vender sin stock» (VentaSinStock), nunca para productos que se llevan por lote, y lo que quedó bajo cero se audita
+ * con la venta. Cualquier otro faltante la rechaza como siempre. Cobro, caja y factura no cambian.
  */
 final class ConfirmarVenta
 {
@@ -68,6 +75,7 @@ final class ConfirmarVenta
         private readonly RegistrarFacturaVenta $facturas,
         private readonly CapacidadesEmpresa $capacidades,
         private readonly HistorialEntrega $historial,
+        private readonly VentaSinStock $sinStock,
     ) {}
 
     /**
@@ -75,6 +83,7 @@ final class ConfirmarVenta
      * @param  DatosFactura|null  $factura  datos fiscales confirmados por el vendedor; null: modo automático con datos propuestos, o sin factura en modo manual
      * @param  bool  $entregado  casilla «Entregado» al vender; solo cuenta con la capacidad «despachos» o «cocina»
      * @param  string|null  $nombreMesa  «Nombre o mesa» (hasta 40 caracteres); solo se guarda con la capacidad «cocina»
+     * @param  list<int>  $sinStockAceptado  productos que quien confirma aceptó dejar en negativo en el aviso
      */
     public function ejecutar(
         User $actor,
@@ -85,6 +94,7 @@ final class ConfirmarVenta
         ?int $turnoId = null,
         bool $entregado = false,
         ?string $nombreMesa = null,
+        array $sinStockAceptado = [],
     ): Venta {
         Gate::forUser($actor)->authorize('view', $pedido);
 
@@ -109,7 +119,7 @@ final class ConfirmarVenta
         ));
 
         try {
-            return DB::transaction(fn (): Venta => $this->confirmar($actor, $pedido->id, $pago, $factura, $cajaId, $turnoId, $entregado, $nombreMesa), attempts: 3);
+            return DB::transaction(fn (): Venta => $this->confirmar($actor, $pedido->id, $pago, $factura, $cajaId, $turnoId, $entregado, $nombreMesa, $sinStockAceptado), attempts: 3);
         } catch (UniqueConstraintViolationException $e) {
             return $this->ventaDe($pedido) ?? throw $e;
         }
@@ -117,6 +127,7 @@ final class ConfirmarVenta
 
     /**
      * @param  array{metodo: string|null, en_cuotas: bool, cuota_inicial: string|null, efectivo: string|null, electronico: string|null, clave: string, vencimiento?: string|null, externo?: bool, turno_id?: int|null}  $pago
+     * @param  list<int>  $sinStockAceptado
      */
     private function confirmar(
         User $actor,
@@ -127,6 +138,7 @@ final class ConfirmarVenta
         ?int $turnoId = null,
         bool $entregado = false,
         ?string $nombreMesa = null,
+        array $sinStockAceptado = [],
     ): Venta {
         $pedido = Pedido::query()->whereKey($pedidoId)->lockForUpdate()->firstOrFail();
 
@@ -203,6 +215,7 @@ final class ConfirmarVenta
             ];
         }
 
+        $sinStock = $sinStockAceptado !== [] && $this->sinStock->permitida($actor) ? $sinStockAceptado : [];
         $operacion = $this->libro->aplicar($actor, [
             'tipo' => TipoOperacionInventario::Venta,
             'motivo' => null,
@@ -210,6 +223,7 @@ final class ConfirmarVenta
             'sucursal_destino_id' => null,
             'nota' => 'Pedido '.$pedido->codigo(),
             'clave' => $pago['clave'],
+            'sin_stock' => $sinStock,
         ], $cambios);
 
         $venta = new Venta;
@@ -285,9 +299,29 @@ final class ConfirmarVenta
             'pedido' => $pedido->codigo(), 'total' => $venta->total, 'cobrado_inicial' => $venta->cobrado_inicial,
             'saldo_pendiente' => $venta->saldo_pendiente, 'metodo' => $cobro['metodo']?->value, 'vencimiento' => $vencimiento,
         ] + ($flujo !== null ? ['estado_entrega' => $venta->estado_entrega->value] : [])
-          + ($venta->nombre_mesa !== null ? ['nombre_mesa' => $venta->nombre_mesa] : []));
+          + ($venta->nombre_mesa !== null ? ['nombre_mesa' => $venta->nombre_mesa] : [])
+          + ($sinStock !== [] && ($negativos = $this->negativos($operacion, $cambios)) !== [] ? ['sin_stock' => $negativos] : []));
 
         return $venta;
+    }
+
+    /**
+     * Productos que esta venta dejó bajo cero, para la auditoría: quién la confirmó y con qué saldo quedaron.
+     *
+     * @param  list<array{producto_id: int, nombre: string}>  $cambios
+     * @return list<array{producto_id: int, producto: string, saldo: string}>
+     */
+    private function negativos(OperacionInventario $operacion, array $cambios): array
+    {
+        $nombres = array_column($cambios, 'nombre', 'producto_id');
+
+        return array_values(DB::table('movimientos_stock')
+            ->where('empresa_id', $operacion->empresa_id)->where('operacion_id', $operacion->id)
+            ->where('saldo_posterior', '<', 0)->orderBy('producto_id')
+            ->get(['producto_id', 'saldo_posterior'])
+            ->map(fn (object $m): array => [
+                'producto_id' => (int) $m->producto_id, 'producto' => $nombres[(int) $m->producto_id] ?? '', 'saldo' => (string) $m->saldo_posterior,
+            ])->all());
     }
 
     /**
