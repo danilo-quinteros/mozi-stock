@@ -295,9 +295,9 @@ test('a credit sale takes an optional due date and both exports list sales and m
 
     $porCliente = CuentasPorCobrar::porCliente($this->empresa->id)->sole();
     expect((int) $porCliente->cuentas)->toBe(2)->and((string) $porCliente->saldo)->toBe('155.00');
-    expect($this->get(route('reportes.exportar', ['pestana' => 'creditos', 'agrupar' => 'cliente']))->assertOk()->streamedContent())
+    expect($this->get(route('reportes.exportar', ['pestana' => 'creditos', 'saldos' => 'clientes']))->assertOk()->streamedContent())
         ->toContain('Carlos Mendoza')->toContain('155.00')->not->toContain($venta->codigo());
-    Livewire::test(ReportesPanel::class)->set('pestana', 'creditos')->set('agrupar', 'cliente')
+    Livewire::test(ReportesPanel::class)->set('pestana', 'creditos')->set('saldos', 'clientes')
         ->assertSee('Carlos Mendoza')->assertSee('Bs 155,00')->assertDontSee($cuenta->codigo());
 });
 

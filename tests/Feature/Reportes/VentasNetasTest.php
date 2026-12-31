@@ -86,9 +86,9 @@ test('the sales tab shows the net sale and lists the returns of the period with 
 
     Livewire::test(Panel::class)
         ->set('pestana', 'ventas')->set('desde', '2026-10-20')->set('hasta', '2026-10-20')
-        ->assertSee('Devoluciones del período')->assertSee('Venta neta')->assertSee('Bs −20,00')
+        ->assertSee('Devoluciones')->assertSee('Venta neta')->assertSee('Bs −20,00')->assertSee('Antes Bs 200,00')->assertDontSee('Bajó')
         ->assertSee('Sin ventas confirmadas en el período.')
-        ->set('vista', 'devoluciones')
+        ->set('vista', 'devoluciones')->assertSee('Devoluciones del período')
         ->assertSee('DEV-00001')->assertSee('V-00001')->assertSee('Vendida el 19/10/2026')->assertSee('Producto defectuoso')
         ->set('desde', '2026-10-19')->set('hasta', '2026-10-19')
         ->assertDontSee('DEV-00001')->assertSee('Sin devoluciones en el período.');
@@ -137,7 +137,7 @@ test('returns follow the branch filter and never show another company', function
         ->assertSee('Bs 20,00')->assertDontSee('Bs 35,00')->assertDontSee('Empresa B');
 });
 
-test('«Reportes por categoría» shows Ventas first and opens on it, also in the CSV without a tab', function () {
+test('the report topics show Ventas first and opens on it, also in the CSV without a tab', function () {
     Livewire::test(Panel::class)
         ->assertSet('pestana', 'ventas')
         ->assertSeeHtmlInOrder(["\$set('pestana', 'ventas')", "\$set('pestana', 'cobros')", "\$set('pestana', 'inventario')", "\$set('pestana', 'creditos')"])

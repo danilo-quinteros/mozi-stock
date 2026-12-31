@@ -152,7 +152,7 @@ test('the chosen range filters the figures: a sale of last month is out of «Est
     momentoRango('2026-11-18 10:00');
     confirmarVenta($this->admin, crearPedido($this->admin, $this->matriz, [['producto_id' => $producto->id, 'cantidad' => '1']]), ['metodo' => 'efectivo']);
 
-    $pantalla = Livewire::test(Panel::class)->assertSee('Bs 20,00');
+    $pantalla = Livewire::test(Panel::class)->set('pestana', 'cobros')->assertSee('Bs 20,00');
     expect($pantalla->viewData('cobros')['total'])->toBe('20.00');
 
     $pantalla->call('elegirRango', 'mes_pasado');

@@ -134,9 +134,9 @@ test('T23 report CSV exports match the screen filters and totals', function () {
         ->and($arqueo)->toContain(';20.00;0.00;20.00')->toContain(';100.00;0.00;100.00')->not->toContain(';30.00');
 
     Livewire::test(Panel::class)->set('desde', '2026-10-19')->set('hasta', '2026-10-20')
-        ->assertSee('Bs 180,00')     // cobros reales del período: 50 + 100 + 30
-        ->assertSee('Bs 300,00')     // valor vendido, métrica separada
-        ->assertSee('Bs 120,00');    // pendiente por cobrar a hoy
+        ->assertSee('Bs 300,00')     // valor vendido, en Ventas
+        ->set('pestana', 'cobros')->assertSee('Bs 180,00')->assertDontSee('Bs 300,00')   // cobros reales: 50 + 100 + 30
+        ->set('pestana', 'creditos')->assertSee('Bs 120,00');    // pendiente por cobrar a hoy
 });
 
 test('report tabs for inventory and credits work and other companies stay invisible', function () {

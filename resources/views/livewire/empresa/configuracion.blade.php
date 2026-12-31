@@ -27,7 +27,7 @@
             @can('cambiarFunciones', $empresa)
                 <livewire:empresa.funciones-negocio />
                 <section class="card card-pad" data-test="ventas-sin-stock">
-                    <div class="card-head"><div class="heading"><span class="heading-icon"><x-icon name="cart" /></span>{{ __('Ventas') }}</div></div>
+                    <div class="card-head"><div class="heading"><span class="heading-icon"><x-icon name="cart" /></span>{{ __('Ventas sin stock') }}</div></div>
                     <div class="list-line">
                         <div class="grow"><b id="vender-sin-stock">{{ __('Permitir vender sin stock registrado') }}</b>
                             <p class="subtle" style="margin:5px 0 0">{{ __('Para cuando el producto está en la tienda pero todavía no se registró. Antes de cobrar se pide confirmar y el stock queda en negativo hasta que registres la compra o corrijas el conteo.') }}</p>

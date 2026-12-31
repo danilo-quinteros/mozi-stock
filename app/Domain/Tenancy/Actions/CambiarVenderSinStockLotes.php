@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Casilla «También los productos con lote y vencimiento» de Configuración → Ventas (decisión del propietario,
+ * Casilla «También los productos con lote y vencimiento» de Configuración → Ventas sin stock (decisión del propietario,
  * 31/12/2026). Va aparte y apagada: con ella no se sabe de qué lote salió lo vendido, y una farmacia puede necesitarlo.
  * Depende de «Permitir vender sin stock registrado»: no se enciende sin él, y al apagarlo CambiarVenderSinStock la apaga.
  */

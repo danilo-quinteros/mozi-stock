@@ -2,20 +2,26 @@
 
 namespace App\Livewire\Reportes;
 
+use App\Domain\Caja\Consultas\ReporteCaja;
 use App\Domain\Creditos\Consultas\CuentasPorCobrar;
+use App\Domain\CuentasPagar\Consultas\CuentasPorPagar;
+use App\Domain\Inventario\Consultas\ReporteVencimientos;
 use App\Domain\Reportes\Consultas\Cobros;
 use App\Domain\Reportes\Consultas\InventarioSucursales;
 use App\Domain\Reportes\Consultas\VentasPeriodo;
 use App\Domain\Reportes\Periodo;
 use App\Enums\Capacidad;
+use App\Enums\Permiso;
 use App\Livewire\Concerns\UsaSucursalActiva;
 use App\Models\Producto;
 use App\Models\Sucursal;
 use App\Models\User;
+use App\Support\Decimal;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cookie;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
@@ -26,7 +32,9 @@ use Livewire\WithPagination;
 /**
  * Reportes mínimos (§ 3.11): cobros por fecha real, ventas confirmadas (valor vendido como
  * dato comercial separado, menos las devoluciones del período = venta neta), inventario por
- * sucursal y créditos. Cada pestaña exporta CSV con su misma consulta y filtros.
+ * sucursal y créditos. Cada pestaña tiene sus propias cifras, y tocar una tarjeta muestra la lista
+ * de donde sale su número. El CSV usa la misma consulta y los mismos filtros. El rango de fechas
+ * solo vale en Ventas y Cobros: inventario y créditos son a hoy.
  *
  * Rango de fechas: preajustes («Este mes hasta hoy» por defecto) o un rango personalizado. La elección se guarda en
  * una cookie del navegador (un año) y se recupera al volver; el preajuste se recalcula cada día.
@@ -66,15 +74,19 @@ class Panel extends Component
     #[Url(as: 'q', except: '')]
     public string $buscar = '';
 
-    /** Créditos: por documento o saldos por cliente (§ 10 de cuentas por cobrar). */
-    #[Url(except: 'documento')]
-    public string $agrupar = 'documento';
+    /** Créditos: clave de CuentasPorCobrar::SALDOS (todos, vencidos, los que vencen en 7 días o saldos por cliente). */
+    #[Url(except: 'todos')]
+    public string $saldos = 'todos';
+
+    /** Cobros: clave de Cobros::MEDIOS. */
+    #[Url(except: 'todos')]
+    public string $medio = 'todos';
 
     /** Ventas: las ventas del período o las devoluciones registradas en él. */
     #[Url(except: 'ventas')]
     public string $vista = 'ventas';
 
-    /** Inventario: todas las existencias o «Reponer pronto» (lo que está en o bajo su mínimo, primero lo más urgente). */
+    /** Inventario: clave de InventarioSucursales::VISTAS (todo, reponer pronto o agotados). */
     #[Url(as: 'ver', except: 'todo')]
     public string $existencias = 'todo';
 
@@ -88,25 +100,18 @@ class Panel extends Component
         $this->aplicarSucursalActiva();
         $this->cargarRango();
 
-        if (! in_array($this->pestana, self::PESTANAS, true)) {
-            $this->pestana = 'ventas';
-        }
+        $this->validarFiltros();
+    }
 
-        if ($this->agrupar !== 'cliente') {
-            $this->agrupar = 'documento';
-        }
-
-        if ($this->vista !== 'devoluciones') {
-            $this->vista = 'ventas';
-        }
-
-        if ($this->existencias !== 'reponer') {
-            $this->existencias = 'todo';
-        }
-
-        if (! array_key_exists($this->tipo, InventarioSucursales::TIPOS)) {
-            $this->tipo = 'productos';
-        }
+    /** Un valor inventado desde el navegador vuelve al primero: la vista solo sabe pintar los conocidos. */
+    private function validarFiltros(): void
+    {
+        $this->pestana = in_array($this->pestana, self::PESTANAS, true) ? $this->pestana : 'ventas';
+        $this->vista = $this->vista === 'devoluciones' ? 'devoluciones' : 'ventas';
+        $this->medio = in_array($this->medio, Cobros::MEDIOS, true) ? $this->medio : 'todos';
+        $this->existencias = in_array($this->existencias, InventarioSucursales::VISTAS, true) ? $this->existencias : 'todo';
+        $this->tipo = array_key_exists($this->tipo, InventarioSucursales::TIPOS) ? $this->tipo : 'productos';
+        $this->saldos = in_array($this->saldos, CuentasPorCobrar::SALDOS, true) ? $this->saldos : 'todos';
     }
 
     public function updated(string $propiedad): void
@@ -117,9 +122,11 @@ class Panel extends Component
             $this->guardarRango();
         }
 
-        // Una pestaña inventada desde el navegador vuelve a Ventas: la vista solo sabe pintar las cuatro.
-        if ($propiedad === 'pestana' && ! in_array($this->pestana, self::PESTANAS, true)) {
-            $this->pestana = 'ventas';
+        $this->validarFiltros();
+
+        // Lo buscado en una pestaña (un producto) no sirve en otra (un cliente): sin esto se abriría vacía.
+        if ($propiedad === 'pestana') {
+            $this->buscar = '';
         }
 
         if (! str_starts_with($propiedad, 'personal')) {
@@ -178,20 +185,6 @@ class Panel extends Component
         $empresaId = (int) $actor->empresa_id;
         $periodo = Periodo::rango($this->desde, $this->hasta);
         $sucursalId = $this->sucursalFiltro();
-        $conMaterias = (bool) $actor->empresa?->tieneCapacidad(Capacidad::Produccion);
-        $clase = InventarioSucursales::clase($this->tipo, $conMaterias);
-        $reponer = $this->existencias === 'reponer';
-
-        $filas = match ($this->pestana) {
-            'ventas' => $this->vista === 'devoluciones'
-                ? VentasPeriodo::devoluciones($empresaId, $periodo, $sucursalId, $this->buscar)->paginate(25)
-                : VentasPeriodo::consulta($empresaId, $periodo, $sucursalId, $this->buscar)->paginate(25),
-            'inventario' => InventarioSucursales::consulta($empresaId, $sucursalId, $this->buscar, $reponer, $clase)->paginate(25),
-            'creditos' => $this->agrupar === 'cliente'
-                ? CuentasPorCobrar::porCliente($empresaId, $sucursalId, $this->buscar)->paginate(25)
-                : CuentasPorCobrar::consulta($empresaId, 'abiertas', $sucursalId, $this->buscar)->paginate(25),
-            default => Cobros::detalle($empresaId, $periodo, $sucursalId, '', $this->buscar, soloCobros: true)->paginate(25),
-        };
 
         $preajustes = [];
 
@@ -199,27 +192,118 @@ class Panel extends Component
             $preajustes[$clave] = ['etiqueta' => __($etiqueta), 'texto' => self::textoRango(Periodo::preajuste($clave) ?? $periodo)];
         }
 
-        return view('livewire.reportes.panel', [
+        // Cada pestaña calcula solo sus cifras y su lista.
+        $datos = match ($this->pestana) {
+            'cobros' => $this->datosCobros($actor, $empresaId, $periodo, $sucursalId),
+            'inventario' => $this->datosInventario($actor, $empresaId, $sucursalId),
+            'creditos' => $this->datosCreditos($actor, $empresaId, $sucursalId),
+            default => $this->datosVentas($actor, $empresaId, $periodo, $sucursalId),
+        };
+
+        return view('livewire.reportes.panel', $datos + [
             'periodo' => $periodo,
             'preajustes' => $preajustes,
             'etiquetaRango' => $preajustes[$this->rango]['etiqueta'] ?? __('Personalizado'),
             'textoRango' => self::textoRango($periodo),
             'hoy' => Periodo::hoy()->desde->format('Y-m-d'),
-            'cobros' => Cobros::resumen($empresaId, $periodo, $sucursalId)['cobrado'],
-            'ventas' => VentasPeriodo::totales($empresaId, $periodo, $sucursalId),
-            'pendientes' => VentasPeriodo::pendientes($empresaId, $sucursalId),
-            'filas' => $filas,
+            'sucursales' => Sucursal::query()->orderBy('nombre')->get(['id', 'nombre']),
+            'conSucursal' => $sucursalId === null,
+            'filtrosCsv' => array_filter(['pestana' => $this->pestana, 'desde' => $periodo->desde->format('Y-m-d'),
+                'hasta' => $periodo->hasta->format('Y-m-d'), 'sucursal' => $this->sucursal, 'q' => trim($this->buscar)] + $datos['filtrosVista']),
+        ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function datosVentas(User $actor, int $empresaId, Periodo $periodo, ?int $sucursalId): array
+    {
+        $anterior = $periodo->anterior($this->rango);
+        $ventas = VentasPeriodo::totales($empresaId, $periodo, $sucursalId);
+
+        return [
+            'ventas' => $ventas,
+            'variacion' => $this->variacion($ventas['venta_neta'], VentasPeriodo::totales($empresaId, $anterior, $sucursalId)['venta_neta'], $anterior),
+            'cotizaciones' => VentasPeriodo::pendientes($empresaId, $sucursalId)['cotizaciones'],
+            'verPedidos' => $actor->tienePermiso(Permiso::VentasVer),
+            'filas' => ($this->vista === 'devoluciones'
+                ? VentasPeriodo::devoluciones($empresaId, $periodo, $sucursalId, $this->buscar)
+                : VentasPeriodo::consulta($empresaId, $periodo, $sucursalId, $this->buscar))->paginate(25),
+            'filtrosVista' => ['vista' => $this->vista === 'devoluciones' ? 'devoluciones' : null],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function datosCobros(User $actor, int $empresaId, Periodo $periodo, ?int $sucursalId): array
+    {
+        $anterior = $periodo->anterior($this->rango);
+        $cobros = Cobros::resumen($empresaId, $periodo, $sucursalId)['cobrado'];
+
+        return [
+            'cobros' => $cobros,
+            'variacion' => $this->variacion($cobros['total'], Cobros::resumen($empresaId, $anterior, $sucursalId)['cobrado']['total'], $anterior),
+            'deCreditos' => Cobros::deCreditos($empresaId, $periodo, $sucursalId),
+            // Solo quien supervisa cajas ve si los cierres del período no cuadraron.
+            'cierres' => $actor->tienePermiso(Permiso::CajaSupervisar) ? ReporteCaja::diferencias($empresaId, $periodo, $sucursalId, null) : null,
+            'filas' => Cobros::reporte($empresaId, $periodo, $sucursalId, $this->medio, $this->buscar)->paginate(25),
+            'filtrosVista' => ['medio' => $this->medio !== 'todos' ? $this->medio : null],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function datosInventario(User $actor, int $empresaId, ?int $sucursalId): array
+    {
+        $conMaterias = (bool) $actor->empresa?->tieneCapacidad(Capacidad::Produccion);
+        $clase = InventarioSucursales::clase($this->tipo, $conMaterias);
+
+        return [
             'conMaterias' => $conMaterias,
             'clase' => $clase,
-            'reponer' => $reponer,
-            'sucursales' => Sucursal::query()->orderBy('nombre')->get(['id', 'nombre']),
-            'filtrosCsv' => array_filter(['pestana' => $this->pestana, 'desde' => $periodo->desde->format('Y-m-d'),
-                'hasta' => $periodo->hasta->format('Y-m-d'), 'sucursal' => $this->sucursal, 'q' => trim($this->buscar),
-                'ver' => $this->pestana === 'inventario' && $reponer ? 'reponer' : null,
-                'tipo' => $this->pestana === 'inventario' && $clase !== Producto::CLASE_VENTA ? $this->tipo : null,
-                'agrupar' => $this->pestana === 'creditos' && $this->agrupar === 'cliente' ? 'cliente' : null,
-                'vista' => $this->pestana === 'ventas' && $this->vista === 'devoluciones' ? 'devoluciones' : null]),
-        ]);
+            'inventario' => InventarioSucursales::resumen($empresaId, $sucursalId, $clase),
+            'lotes' => Gate::forUser($actor)->allows('analizar-lotes') ? ReporteVencimientos::resumen($empresaId, $sucursalId) : null,
+            'filas' => InventarioSucursales::consulta($empresaId, $sucursalId, $this->buscar, $this->existencias, $clase)->paginate(25),
+            'filtrosVista' => ['ver' => $this->existencias !== 'todo' ? $this->existencias : null,
+                'tipo' => $clase !== Producto::CLASE_VENTA ? $this->tipo : null],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function datosCreditos(User $actor, int $empresaId, ?int $sucursalId): array
+    {
+        return [
+            'creditos' => CuentasPorCobrar::resumen($empresaId, $sucursalId),
+            'vencenSemana' => CuentasPorCobrar::reporte($empresaId, 'semana', $sucursalId)->count(),
+            // La otra cara: lo que la empresa debe y ya venció, solo para quien gestiona cuentas por pagar.
+            'deudaVencida' => $actor->tienePermiso(Permiso::CuentasPagarGestionar) ? CuentasPorPagar::resumen($empresaId, $sucursalId)['vencido'] : '0.00',
+            'filas' => CuentasPorCobrar::reporte($empresaId, $this->saldos, $sucursalId, $this->buscar)->paginate(25),
+            'filtrosVista' => ['saldos' => $this->saldos !== 'todos' ? $this->saldos : null],
+        ];
+    }
+
+    /**
+     * Comparación con el período anterior. Sin porcentaje si alguno de los dos es negativo, si antes no hubo nada o si es «Hoy»:
+     * un día a medias contra uno completo siempre parecería una caída.
+     *
+     * @return array{signo: int, porcentaje: string|null, antes: string, periodo: string}
+     */
+    private function variacion(string $actual, string $antes, Periodo $anterior): array
+    {
+        $signo = Decimal::comparar($actual, $antes, Decimal::ESCALA_DINERO);
+        $diferencia = $signo < 0 ? Decimal::restar($antes, $actual, Decimal::ESCALA_DINERO) : Decimal::restar($actual, $antes, Decimal::ESCALA_DINERO);
+        $comparable = $this->rango !== 'hoy' && Decimal::comparar($antes, '0', Decimal::ESCALA_DINERO) > 0 && Decimal::comparar($actual, '0', Decimal::ESCALA_DINERO) >= 0;
+
+        return [
+            'signo' => $signo,
+            'porcentaje' => $comparable ? Decimal::redondear(Decimal::dividir(Decimal::multiplicar($diferencia, '100', 2), $antes, 4), 0) : null,
+            'antes' => $antes,
+            'periodo' => self::textoRango($anterior),
+        ];
     }
 
     /**

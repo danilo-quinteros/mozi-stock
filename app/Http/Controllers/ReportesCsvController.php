@@ -141,7 +141,7 @@ class ReportesCsvController extends Controller
         $sufijo = $periodo->desde->format('Y-m-d').'_'.$periodo->hasta->format('Y-m-d');
 
         $pestana = (string) $request->query('pestana', 'ventas');
-        $reponer = $request->query('ver') === 'reponer';
+        $ver = in_array($request->query('ver'), InventarioSucursales::VISTAS, true) ? (string) $request->query('ver') : 'todo';
         $clase = InventarioSucursales::clase((string) $request->query('tipo', 'productos'), (bool) $actor->empresa?->tieneCapacidad(Capacidad::Produccion));
 
         return match (true) {
@@ -165,38 +165,41 @@ class ReportesCsvController extends Controller
                     }
                 }),
             // Con productos y materias primas juntos, una columna más dice qué es cada fila, como en la pantalla.
-            $pestana === 'inventario' => Csv::descargar($reponer ? 'reponer-pronto.csv' : 'inventario.csv',
-                [__('Producto'), 'SKU', __('Sucursal'), __('Existencias'), __('Unidad'), __('Mínimo'), __('Estado'), ...($clase === null ? [__('Tipo')] : [])],
-                function () use ($empresaId, $sucursalId, $buscar, $reponer, $clase): iterable {
-                    foreach (InventarioSucursales::consulta($empresaId, $sucursalId, $buscar, $reponer, $clase)->cursor() as $f) {
+            $pestana === 'inventario' => Csv::descargar(match ($ver) {
+                'reponer' => 'reponer-pronto.csv', 'agotados' => 'sin-stock.csv', default => 'inventario.csv'
+            },
+                [__('Producto'), 'SKU', __('Sucursal'), __('Existencias'), __('Unidad'), __('Mínimo'), ...($ver === 'todo' ? [] : [__('Faltan')]), __('Estado'), ...($clase === null ? [__('Tipo')] : [])],
+                function () use ($empresaId, $sucursalId, $buscar, $ver, $clase): iterable {
+                    foreach (InventarioSucursales::consulta($empresaId, $sucursalId, $buscar, $ver, $clase)->cursor() as $f) {
                         yield [$f->nombre, $f->sku, $f->sucursal, (string) $f->stock, $f->abreviatura, (string) $f->minimo,
+                            ...($ver === 'todo' ? [] : [Decimal::comparar((string) $f->minimo, (string) $f->stock) > 0 ? Decimal::restar((string) $f->minimo, (string) $f->stock) : '0']),
                             ListadoProductos::etiquetaAlerta((string) $f->stock, (string) $f->minimo),
                             ...($clase === null ? [$f->clase === Producto::CLASE_MATERIA_PRIMA ? __('Materia prima') : __('Producto')] : [])];
                     }
                 }),
-            $pestana === 'creditos' => $request->query('agrupar') === 'cliente'
+            $pestana === 'creditos' => $request->query('saldos') === 'clientes'
                 ? Csv::descargar('saldos-por-cliente.csv', [__('Cliente'), __('Documento'), __('Cuentas'), __('Importe'), __('Cobrado'), __('Vencido'), __('Saldo')],
                     function () use ($empresaId, $sucursalId, $buscar): iterable {
-                        foreach (CuentasPorCobrar::porCliente($empresaId, $sucursalId, $buscar)->cursor() as $f) {
+                        foreach (CuentasPorCobrar::reporte($empresaId, 'clientes', $sucursalId, $buscar)->cursor() as $f) {
                             yield [$f->cliente ?? __('Sin cliente'), $f->documento_cliente ?? '', (string) $f->cuentas, Decimal::redondear((string) $f->importe),
                                 Decimal::redondear((string) $f->cobrado), Decimal::redondear((string) $f->vencido), Decimal::redondear((string) $f->saldo)];
                         }
                     })
                 : Csv::descargar('saldos-por-cobrar.csv', [__('Documento'), __('Fecha'), __('Vencimiento'), __('Cliente'), __('Sucursal'), __('Importe'), __('Cobrado'), __('Saldo')],
-                    function () use ($empresaId, $sucursalId, $buscar): iterable {
-                        foreach (CuentasPorCobrar::consulta($empresaId, 'abiertas', $sucursalId, $buscar)->lazy(500) as $f) {
+                    function () use ($empresaId, $sucursalId, $buscar, $request): iterable {
+                        foreach (CuentasPorCobrar::reporte($empresaId, (string) $request->query('saldos', 'todos'), $sucursalId, $buscar)->lazy(500) as $f) {
                             yield [$this->codigo($f->tipo === 'venta' ? 'V' : 'CXC', $f->numero), Carbon::parse($f->fecha)->format('d/m/Y'),
                                 $f->vencimiento ? Carbon::parse($f->vencimiento)->format('d/m/Y') : '', $f->cliente ?? '', $f->sucursal,
                                 Decimal::redondear((string) $f->importe), Decimal::redondear((string) $f->cobrado), Decimal::redondear((string) $f->saldo)];
                         }
                     }),
-            default => $this->cobros($actor, $periodo, $sucursalId, '', $buscar, "cobros-{$sufijo}.csv"),
+            default => $this->cobros($actor, $periodo, $sucursalId, (string) $request->query('medio', 'todos'), $buscar, "cobros-{$sufijo}.csv"),
         };
     }
 
-    private function cobros(User $actor, Periodo $periodo, ?int $sucursalId, string $metodo, string $buscar, string $nombre): StreamedResponse
+    private function cobros(User $actor, Periodo $periodo, ?int $sucursalId, string $medio, string $buscar, string $nombre): StreamedResponse
     {
-        $filas = Cobros::detalle((int) $actor->empresa_id, $periodo, $sucursalId, $metodo, $buscar, soloCobros: true)->cursor();
+        $filas = Cobros::reporte((int) $actor->empresa_id, $periodo, $sucursalId, $medio, $buscar)->cursor();
 
         return Csv::descargar($nombre, [__('Fecha de cobro'), __('Concepto'), __('Venta'), __('Cliente'), __('Sucursal que recibió'), __('Recibió'), __('Vendedor'), __('Efectivo'), __('Electrónico'), __('Cobrado')],
             function () use ($filas): iterable {

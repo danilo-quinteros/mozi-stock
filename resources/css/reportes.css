@@ -1,12 +1,53 @@
-/* Reportes generales: resumen «vendido − devoluciones = venta neta» de la pestaña Ventas. Solo tokens del design system. */
-.ventas-neto{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;margin-top:14px;padding:14px 18px;border:1px solid var(--border);background:var(--panel-soft);border-radius:14px}
-.ventas-neto > div{display:grid;gap:4px;min-width:0}
-.ventas-neto > div > span{font-size:11px;color:var(--muted);font-weight:640}
-.ventas-neto > div > b{font-size:19px;font-weight:820;letter-spacing:-.03em;color:var(--text-strong);font-variant-numeric:tabular-nums}
-.ventas-neto > div > small{font-size:10.5px;color:var(--faint)}
-.ventas-neto-op{font-size:18px;font-weight:700;color:var(--faint)}
-.ventas-neto-total > b{color:var(--brand-bright)!important}
-@media(max-width:760px){.ventas-neto{grid-template-columns:1fr;gap:10px}.ventas-neto-op{display:none}}
+/* Reportes generales: temas arriba, filtros, tarjetas propias de cada tema (tocar una muestra su lista) y la lista.
+   Solo tokens del design system. */
+.reporte-temas{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:16px;padding:6px;background:var(--panel);border:1px solid var(--border);border-radius:16px}
+.reporte-tema{display:flex;align-items:center;justify-content:center;gap:9px;min-height:46px;padding:8px 10px;border:1px solid transparent;border-radius:11px;background:transparent;color:var(--muted);font:inherit;font-size:13.5px;font-weight:720;cursor:pointer;transition:background .2s,color .2s,border-color .2s}
+.reporte-tema:hover{background:var(--panel-soft);color:var(--text)}
+.reporte-tema.active{background:var(--accent-soft);border-color:var(--accent-border);color:var(--brand-bright)}
+.reporte-tema:focus-visible,.reporte-tarjeta:focus-visible,.reporte-opciones button:focus-visible{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px var(--focus)}
+.reporte-filtros{padding:16px 18px}
+.rango-fijo,.rango-fijo:hover{cursor:default;border-color:var(--border);background:transparent}
+
+.reporte-tarjetas{margin:18px 0}
+.reporte-tarjeta{display:flex;flex-direction:column;justify-content:flex-start;width:100%;color:var(--text);font:inherit;text-align:left}
+.reporte-tarjeta .stat-value{display:block}
+.reporte-tarjeta .stat-foot{flex-wrap:wrap}
+.reporte-tarjeta .row .ico{color:var(--faint)}
+.reporte-tarjeta.activa{border-color:var(--brand);background:var(--accent-soft)}
+.reporte-tarjeta.activa .row .ico{color:var(--brand-bright)}
+.reporte-variacion{display:flex;flex-wrap:wrap;gap:3px 8px;font-variant-numeric:tabular-nums}
+.reporte-variacion b{font-weight:760}
+.reporte-variacion .sube{color:var(--green)}
+.reporte-variacion .baja{color:var(--red)}
+
+.reporte-aviso{align-items:center;margin-bottom:18px}
+.reporte-aviso > div{flex:1;min-width:0}
+.reporte-lista .card-head{align-items:flex-start}
+.reporte-lista .card-head h2{margin:0}
+.reporte-lista .card-head p{margin:7px 0 0}
+.reporte-lista .cargando{opacity:.55}
+.reporte-opciones{display:flex;gap:4px;padding:4px;background:var(--panel-soft);border:1px solid var(--border);border-radius:11px}
+.reporte-opciones button{border:1px solid transparent;background:transparent;color:var(--muted);border-radius:8px;padding:8px 12px;font:inherit;font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer}
+.reporte-opciones button:hover{color:var(--text)}
+.reporte-opciones button.active{background:var(--accent-soft);border-color:var(--accent-border);color:var(--brand-bright)}
+.reporte-barra{display:block;width:min(150px,100%);height:5px;margin-top:7px}
+
+@media(max-width:760px){
+    .reporte-tema{flex-direction:column;gap:5px;min-height:58px;padding:8px 2px;font-size:11.5px}
+    .reporte-filtros{padding:14px}
+    .grid.four.reporte-tarjetas{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .reporte-tarjeta{padding:14px}
+    .reporte-tarjeta .stat-value{font-size:19px;margin:9px 0 8px}
+    .reporte-tarjeta.principal,.reporte-tarjetas:has(.principal) > :last-child{grid-column:1 / -1}
+    .reporte-tarjeta.principal .stat-value{font-size:26px}
+    .reporte-aviso{flex-wrap:wrap}
+    .reporte-opciones{width:100%}
+    .reporte-opciones button{flex:1;padding:9px 4px}
+    /* El stock se lee entero en el celular, sin desplazar la tabla: el mínimo ya lo cuentan la barra y «Faltan». */
+    .reporte-tabla-stock{min-width:0}
+    .reporte-tabla-stock .solo-ancho{display:none}
+    .reporte-tabla-stock td:last-child{white-space:nowrap}
+}
 
 /* Selector «Rango de fechas» de Reportes: botón con el rango actual y un panel con pestañas Preajustes / Personalizado.
    Mismos tokens que los campos (.input), las pestañas (.tab) y los chips del panel «Agregar productos». */

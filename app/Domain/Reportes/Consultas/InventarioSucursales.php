@@ -12,11 +12,15 @@ use Illuminate\Support\Facades\DB;
  * Un producto sin movimientos en una sucursal figura con 0. Los productos sin control de
  * stock no figuran: no tienen stock que informar (ESPECIFICACION_PRODUCTOS_SIN_STOCK.md § 3).
  *
- * «Reponer pronto» ($reponer) deja lo que está en o bajo su mínimo, primero lo más urgente, y solo en las sucursales que
- * manejan el producto (SQL_LO_MANEJA): sin eso, cada sucursal vería «Sin stock» en todo lo que nunca vendió.
+ * «Reponer pronto» deja lo que está en o bajo su mínimo, primero lo más urgente, y «Sin stock» lo que se agotó, tenga o no
+ * mínimo. Ambas miran solo las sucursales que manejan el producto (SQL_LO_MANEJA): sin eso, cada sucursal vería «Sin stock»
+ * en todo lo que nunca vendió.
  */
 final class InventarioSucursales
 {
+    /** Tarjetas de la pestaña Inventario de Reportes. */
+    public const VISTAS = ['todo', 'reponer', 'agotados'];
+
     /** Filtro «Tipo» del reporte => clase de producto (null: ambas). */
     public const TIPOS = ['productos' => Producto::CLASE_VENTA, 'materias' => Producto::CLASE_MATERIA_PRIMA, 'ambos' => null];
 
@@ -33,10 +37,31 @@ final class InventarioSucursales
     private const SQL_LO_MANEJA = '(sn.cantidad <> 0 OR sn.stock_minimo IS NOT NULL OR EXISTS (SELECT 1 FROM movimientos_stock ms '
         .'WHERE ms.empresa_id = sn.empresa_id AND ms.sucursal_id = sn.sucursal_id AND ms.producto_id = sn.producto_id))';
 
+    private const SQL_REPONER = '(COALESCE(sn.stock_minimo, p.stock_minimo) > 0 AND sn.cantidad <= COALESCE(sn.stock_minimo, p.stock_minimo) AND '.self::SQL_LO_MANEJA.')';
+
+    private const SQL_AGOTADO = '(sn.cantidad <= 0 AND '.self::SQL_LO_MANEJA.')';
+
     /**
+     * Cuántas filas tiene cada vista, en una consulta: el número de la tarjeta es el de su lista.
+     *
+     * @return array{todo: int, reponer: int, agotados: int}
+     */
+    public static function resumen(int $empresaId, ?int $sucursalId = null, ?string $clase = Producto::CLASE_VENTA): array
+    {
+        $fila = self::consulta($empresaId, $sucursalId, clase: $clase)->reorder()->select([
+            DB::raw('COUNT(*) AS todo'),
+            DB::raw('COALESCE(SUM(CASE WHEN '.self::SQL_REPONER.' THEN 1 ELSE 0 END), 0) AS reponer'),
+            DB::raw('COALESCE(SUM(CASE WHEN '.self::SQL_AGOTADO.' THEN 1 ELSE 0 END), 0) AS agotados'),
+        ])->first();
+
+        return ['todo' => (int) ($fila->todo ?? 0), 'reponer' => (int) ($fila->reponer ?? 0), 'agotados' => (int) ($fila->agotados ?? 0)];
+    }
+
+    /**
+     * @param  string  $vista  clave de VISTAS
      * @param  string|null  $clase  Producto::CLASE_VENTA, CLASE_MATERIA_PRIMA o null (ambas)
      */
-    public static function consulta(int $empresaId, ?int $sucursalId = null, string $buscar = '', bool $reponer = false, ?string $clase = Producto::CLASE_VENTA): Builder
+    public static function consulta(int $empresaId, ?int $sucursalId = null, string $buscar = '', string $vista = 'todo', ?string $clase = Producto::CLASE_VENTA): Builder
     {
         $termino = trim($buscar);
 
@@ -52,16 +77,15 @@ final class InventarioSucursales
             ->when($clase !== null, fn (Builder $q) => $q->where('p.clase', $clase))
             ->when($sucursalId !== null, fn (Builder $q) => $q->where('s.id', $sucursalId))
             ->when($termino !== '', fn (Builder $q) => Producto::filtrarPorTexto($q, $termino, 'p', 'u'))
-            ->when($reponer, fn (Builder $q) => $q
-                ->whereRaw('COALESCE(sn.stock_minimo, p.stock_minimo) > 0')
-                ->whereRaw('sn.cantidad <= COALESCE(sn.stock_minimo, p.stock_minimo)')
-                ->whereRaw(self::SQL_LO_MANEJA)
+            ->when($vista === 'agotados', fn (Builder $q) => $q->whereRaw(self::SQL_AGOTADO))
+            ->when($vista === 'reponer', fn (Builder $q) => $q
+                ->whereRaw(self::SQL_REPONER)
                 ->orderByRaw('sn.cantidad / COALESCE(sn.stock_minimo, p.stock_minimo)'))
             ->orderBy('p.nombre')
             ->orderBy('s.nombre')
             ->select(['p.id', 'p.clase',
                 DB::raw("CASE WHEN p.contenido IS NOT NULL THEN CONCAT(p.nombre, ' ', TRIM(TRAILING '.' FROM TRIM(TRAILING '0' FROM p.contenido)), ' ', u.abreviatura) ELSE p.nombre END AS nombre"),
-                'p.sku', DB::raw(Producto::sqlAbreviaturaStock('p', 'u').' AS abreviatura'), 's.nombre as sucursal',
+                'p.sku', DB::raw(Producto::sqlAbreviaturaStock('p', 'u').' AS abreviatura'), 's.id as sucursal_id', 's.nombre as sucursal',
                 DB::raw('COALESCE(sn.cantidad, 0) AS stock'),
                 DB::raw('COALESCE(sn.stock_minimo, p.stock_minimo) AS minimo')]);
     }

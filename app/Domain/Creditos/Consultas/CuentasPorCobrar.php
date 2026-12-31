@@ -22,6 +22,9 @@ final class CuentasPorCobrar
 {
     public const ESTADOS = ['todas', 'pendientes', 'parciales', 'vencidas', 'pagadas', 'anuladas'];
 
+    /** Tarjetas de la pestaña Créditos de Reportes. */
+    public const SALDOS = ['todos', 'vencidos', 'semana', 'clientes'];
+
     public static function consulta(int $empresaId, string $estado = 'todas', ?int $sucursalId = null, string $buscar = '',
         ?string $vencimientoDesde = null, ?string $vencimientoHasta = null, ?int $clienteId = null): Builder
     {
@@ -52,6 +55,20 @@ final class CuentasPorCobrar
             ->orderBy('vencimiento')
             ->orderByDesc('fecha')
             ->orderByDesc('id');
+    }
+
+    /**
+     * Lista de la pestaña Créditos de Reportes y de su CSV. $saldos: clave de SALDOS; cualquier otra lista todo lo abierto.
+     * «semana» son los documentos con saldo cuyo próximo vencimiento cae entre hoy y los próximos 7 días.
+     */
+    public static function reporte(int $empresaId, string $saldos, ?int $sucursalId = null, string $buscar = ''): Builder
+    {
+        return match ($saldos) {
+            'clientes' => self::porCliente($empresaId, $sucursalId, $buscar),
+            'vencidos' => self::consulta($empresaId, 'vencidas', $sucursalId, $buscar),
+            'semana' => self::consulta($empresaId, 'abiertas', $sucursalId, $buscar, self::hoy(), Carbon::parse(self::hoy())->addDays(7)->format('Y-m-d')),
+            default => self::consulta($empresaId, 'abiertas', $sucursalId, $buscar),
+        };
     }
 
     /**

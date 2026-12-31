@@ -171,7 +171,7 @@ final class PanelInicio
      */
     public static function reponer(int $empresaId, ?int $sucursalId, string $clase = Producto::CLASE_VENTA, int $limite = 5): array
     {
-        $consulta = InventarioSucursales::consulta($empresaId, $sucursalId, reponer: true, clase: $clase);
+        $consulta = InventarioSucursales::consulta($empresaId, $sucursalId, vista: 'reponer', clase: $clase);
 
         return ['total' => $consulta->clone()->count(), 'filas' => $consulta->limit($limite)->get()];
     }

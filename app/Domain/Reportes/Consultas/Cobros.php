@@ -8,6 +8,7 @@ use App\Support\CollationConexion;
 use App\Support\Decimal;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\Query\Expression;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -23,6 +24,9 @@ final class Cobros
      * la serie de cobros.
      */
     public const NO_COBROS = ['anulacion_compra', 'anulacion_egreso', 'anulacion_pago_cxp'];
+
+    /** Tarjetas de la pestaña Cobros de Reportes. */
+    public const MEDIOS = ['todos', 'efectivo', 'electronico', 'creditos'];
 
     /**
      * Totales del período: ingresos y egresos por medio, y neto. `cobrado` es la parte de los ingresos que son cobros
@@ -63,6 +67,28 @@ final class Cobros
             'neto_electronico' => Decimal::restar($electronico, $egresosElectronico, Decimal::ESCALA_DINERO),
             'neto' => Decimal::restar($total, $egresos, Decimal::ESCALA_DINERO),
         ];
+    }
+
+    /**
+     * Parte de los cobros que son abonos de créditos y cuentas por cobrar, cada uno una sola vez y en su día; no incluye
+     * cuotas iniciales ni ventas al contado. Es la suma de las filas de reporte('creditos').
+     */
+    public static function deCreditos(int $empresaId, Periodo $periodo, ?int $sucursalId = null): string
+    {
+        return Decimal::redondear((string) self::base($empresaId, $periodo, $sucursalId, alias: 'm')
+            ->leftJoin('pagos_venta as p', fn (JoinClause $j) => $j->on('p.id', '=', 'm.origen_id')->where('m.origen_tipo', 'pago_venta'))
+            ->where('m.sentido', 'ingreso')
+            ->where(fn (Builder $q) => $q->where('m.origen_tipo', 'cobro')->orWhere('p.tipo', 'abono'))
+            ->sum('m.monto'));
+    }
+
+    /**
+     * Lista de la pestaña Cobros de Reportes y de su CSV. $medio: clave de MEDIOS; cualquier otra lista todos.
+     */
+    public static function reporte(int $empresaId, Periodo $periodo, ?int $sucursalId, string $medio, string $buscar = ''): Builder
+    {
+        return self::detalle($empresaId, $periodo, $sucursalId, in_array($medio, ['efectivo', 'electronico'], true) ? $medio : '', $buscar, soloCobros: true)
+            ->when($medio === 'creditos', fn (Builder $q) => $q->where('tipo', 'abono'));
     }
 
     /**

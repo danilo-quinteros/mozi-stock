@@ -31,7 +31,7 @@ h1{letter-spacing:-.035em}
 
 /* Cifras destacadas (KPI, totales) */
 .stat-value,.callout-number,.lienzo-kpi .valor,.total-number,.invoice-total,.quote-total,
-.caja-monto,.caja-monto-hero,.inicio-monto,.ventas-neto-total,.cocina-panel-total{
+.caja-monto,.caja-monto-hero,.inicio-monto,.cocina-panel-total{
     font-family:var(--font-display);
     font-variant-numeric:tabular-nums;
 }

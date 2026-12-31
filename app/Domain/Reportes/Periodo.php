@@ -82,6 +82,28 @@ final class Periodo
         };
     }
 
+    /**
+     * El tramo anterior con el que se compara: los mismos días del mes, trimestre, año o semana previos; el período
+     * calendario previo completo para los «pasados», y los días inmediatamente anteriores para un día o un rango propio.
+     * $rango es la clave del preajuste con el que se eligió este período, o «personalizado».
+     */
+    public function anterior(string $rango = 'personalizado'): self
+    {
+        [$desde, $hasta] = [$this->desde, $this->hasta];
+        $dias = (int) $desde->diffInDays($hasta) + 1;
+
+        return match ($rango) {
+            'mes' => new self($desde->subMonthNoOverflow(), $hasta->subMonthNoOverflow()),
+            'mes_pasado' => new self($desde->subMonthNoOverflow(), $desde->subDay()),
+            'trimestre' => new self($desde->subMonthsNoOverflow(3), $hasta->subMonthsNoOverflow(3)),
+            'trimestre_pasado' => new self($desde->subMonthsNoOverflow(3), $desde->subDay()),
+            'anio' => new self($desde->subYearNoOverflow(), $hasta->subYearNoOverflow()),
+            'anio_pasado' => new self($desde->subYearNoOverflow(), $desde->subDay()),
+            'semana', 'semana_pasada' => new self($desde->subWeek(), $hasta->subWeek()),
+            default => new self($desde->subDays($dias), $desde->subDay()),
+        };
+    }
+
     public static function dia(?string $fecha): self
     {
         return self::rango($fecha, $fecha);
