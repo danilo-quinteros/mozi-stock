@@ -3,6 +3,7 @@
 namespace App\Livewire\Empresa;
 
 use App\Domain\Identidad\Actions\GuardarRol;
+use App\Domain\Identidad\PermisosUsuario;
 use App\Enums\Permiso;
 use App\Livewire\Concerns\EligePermisos;
 use App\Models\Rol;
@@ -99,6 +100,7 @@ class RolFormulario extends Component
         return view('livewire.empresa.rol-formulario', [
             'grupos' => self::gruposVisibles($empresaId),
             'ocultos' => self::ocultosPorCapacidad($empresaId),
+            'sinStock' => app(PermisosUsuario::class)->vendeSinStock($empresaId),
             'requeridos' => self::requeridosPor(self::conSusRequeridos($this->permisos)),
         ])->title($this->rolId === null ? __('Nuevo rol') : __('Editar rol'));
     }

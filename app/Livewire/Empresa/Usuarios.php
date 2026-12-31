@@ -5,6 +5,7 @@ namespace App\Livewire\Empresa;
 use App\Domain\Identidad\Actions\EliminarRol;
 use App\Domain\Identidad\Actions\GuardarRol;
 use App\Domain\Suscripciones\CupoSuscripcion;
+use App\Enums\Permiso;
 use App\Enums\TipoCuenta;
 use App\Livewire\Concerns\MuestraAvisos;
 use App\Models\Rol;
@@ -80,12 +81,14 @@ class Usuarios extends Component
 
         $roles = Rol::query()
             ->where('empresa_id', $empresaId)
-            ->withCount(['usuarios', 'permisos'])
+            // «Vender sin stock» ya no se asigna: lo que quedó guardado de antes no cuenta.
+            ->withCount(['usuarios', 'permisos' => fn ($q) => $q->where('permiso', '<>', Permiso::VentasSinStock->value)])
             ->orderBy('nombre')
             ->get();
         $usuarios = $this->pestana !== 'usuarios' ? null : User::query()
             ->where('empresa_id', $empresaId)
-            ->with(['sucursal:id,nombre', 'caja:id,nombre', 'rol:id,nombre', 'permisosExtra:user_id,permiso'])
+            ->with(['sucursal:id,nombre', 'caja:id,nombre', 'rol:id,nombre',
+                'permisosExtra' => fn ($q) => $q->select(['user_id', 'permiso'])->where('permiso', '<>', Permiso::VentasSinStock->value)])
             ->buscar(trim($this->buscar))
             ->orderByDesc('activo')
             ->orderBy('name')

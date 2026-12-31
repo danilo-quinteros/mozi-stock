@@ -23,6 +23,7 @@
     </table>
 </div>
 <p>Con <x-ayuda.ui>Nuevo rol</x-ayuda.ui> creas uno a tu medida marcando sus permisos. Los permisos que otro necesita se marcan solos.</p>
+<p><b>Vender sin stock</b> no se marca a mano: lo tienen todos los usuarios mientras <x-ayuda.ui>Ventas sin stock</x-ayuda.ui> esté activa en Configuración. Ver <x-ayuda.enlace tema="mi-empresa">Mi empresa</x-ayuda.enlace>.</p>
 <x-ayuda.captura id="rol-formulario" alt="Formulario de rol con sus permisos" />
 <x-ayuda.nota tipo="info" titulo="Lo exclusivo del administrador">Usuarios y roles, datos de la empresa, sucursales y cajas, suscripción y facturación electrónica no se pueden asignar a un rol.</x-ayuda.nota>
 

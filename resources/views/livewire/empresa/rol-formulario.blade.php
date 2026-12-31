@@ -25,7 +25,7 @@
         @error('permisos')<p class="auth-error" role="alert">{{ $message }}</p>@enderror
         @error('permisos.*')<p class="auth-error" role="alert">{{ $message }}</p>@enderror
 
-        @include('livewire.empresa.partials.casillas-permisos', ['modelo' => 'permisos', 'marcados' => $permisos, 'delRol' => [], 'requeridos' => $requeridos, 'grupos' => $grupos, 'ocultos' => $ocultos])
+        @include('livewire.empresa.partials.casillas-permisos', ['modelo' => 'permisos', 'marcados' => $permisos, 'sinStock' => $sinStock, 'delRol' => [], 'requeridos' => $requeridos, 'grupos' => $grupos, 'ocultos' => $ocultos])
 
         <div class="notice" style="margin-top:16px"><x-icon name="shield" /><div><b>{{ __('Lo exclusivo del Administrador') }}</b><p>{{ __('Usuarios y roles, datos de la empresa, sucursales y cajas, suscripción, facturación electrónica y migración de datos no se pueden asignar a un rol.') }}</p></div></div>
         <div class="modal-actions" style="margin-top:16px">

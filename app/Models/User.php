@@ -145,6 +145,7 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
     /**
      * Administradores y usuarios con el permiso por su rol o por un extra (§ 6.1), en una sola consulta. Sirve para
      * listas de asignación (p. ej. el vendedor del pedido); no mira capacidades: quien llama decide si aplica.
+     * No sirve para «Vender sin stock»: lo da la empresa a todos (PermisosUsuario).
      *
      * @param  Builder<User>  $query
      */

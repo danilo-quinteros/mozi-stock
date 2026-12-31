@@ -4,6 +4,7 @@ use App\Domain\Caja\Actions\AbrirTurnoCaja;
 use App\Domain\Catalogo\Actions\GuardarModelo;
 use App\Domain\Catalogo\Actions\GuardarProducto;
 use App\Domain\Compras\Actions\RegistrarCompra;
+use App\Domain\Identidad\Actions\GuardarRol;
 use App\Domain\Inventario\Actions\CorregirStockNegativo;
 use App\Domain\Inventario\Actions\RegistrarAjuste;
 use App\Domain\Inventario\Actions\RegistrarTraspaso;
@@ -13,11 +14,15 @@ use App\Domain\Tenancy\Actions\CambiarVenderSinStock;
 use App\Domain\Ventas\Actions\ConfirmarVenta;
 use App\Domain\Ventas\Actions\RegistrarDevolucion;
 use App\Domain\Ventas\Actions\VenderEnPos;
+use App\Domain\Ventas\VentaSinStock;
 use App\Enums\Capacidad;
 use App\Enums\Permiso;
 use App\Enums\Rubro;
 use App\Livewire\Catalogo\Productos;
 use App\Livewire\Empresa\Configuracion;
+use App\Livewire\Empresa\RolFormulario;
+use App\Livewire\Empresa\UsuarioFormulario;
+use App\Livewire\Empresa\Usuarios;
 use App\Livewire\Pedidos\Editor;
 use App\Livewire\Ventas\Pos;
 use App\Models\Auditoria;
@@ -31,6 +36,7 @@ use App\Models\PagoVenta;
 use App\Models\Pedido;
 use App\Models\Producto;
 use App\Models\Proveedor;
+use App\Models\Rol;
 use App\Models\Sucursal;
 use App\Models\Talla;
 use App\Models\User;
@@ -43,8 +49,8 @@ use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 
 /*
- * Venta sin stock registrado (decisión del propietario, 29/12/2026): hace falta el interruptor de la empresa, el permiso
- * «Vender sin stock» y confirmar el aviso. La Coca-Cola (Bs 12) no tiene stock; el Aceite (Bs 20) tiene 5 en Casa Matriz.
+ * Venta sin stock registrado (decisión del propietario, 29/12/2026): hace falta el interruptor de la empresa, que vale
+ * para todos los que venden (31/12/2026), y confirmar el aviso. La Coca-Cola (Bs 12) no tiene stock; el Aceite (Bs 20) tiene 5 en Casa Matriz.
  */
 
 beforeEach(function () {
@@ -105,11 +111,9 @@ function vssErrores(callable $operacion): string
     return '';
 }
 
-function vssVendedor(bool $conPermiso): User
+function vssVendedor(): User
 {
-    $vendedor = User::factory()->vendedor(test()->sucursal)->create(['caja_id' => test()->sucursal->cajaPrincipal()->id]);
-
-    return $conPermiso ? darExtras($vendedor, Permiso::VentasSinStock) : $vendedor;
+    return User::factory()->vendedor(test()->sucursal)->create(['caja_id' => test()->sucursal->cajaPrincipal()->id]);
 }
 
 test('off by default: nobody sells without stock, not even an administrator who accepts it', function () {
@@ -167,29 +171,88 @@ test('repeating the same request returns the same sale and does not discount twi
         ->and(PagoVenta::query()->count())->toBe(1);
 });
 
-test('a seller needs the permission; without it the sale stays blocked as before', function () {
-    vssPermitir($this->empresa);
-    $sin = vssVendedor(false);
-    $con = vssVendedor(true);
+test('with the switch on every user who sells can do it, whether they existed before or are created later', function () {
+    $antes = vssVendedor();
+    expect($antes->tienePermiso(Permiso::VentasSinStock))->toBeFalse();
+    $this->actingAs($antes);
+    expect(vssErrores(fn () => vssPos($antes, $this->sucursal, [$this->coca->id => '1'], [$this->coca->id])))->toContain('stock disponible 0');
 
-    $this->actingAs($sin);
-    expect(vssErrores(fn () => vssPos($sin, $this->sucursal, [$this->coca->id => '1'], [$this->coca->id])))->toContain('stock disponible 0');
-    Livewire::test(Pos::class)->call('agregarProducto', $this->coca->id)->assertSet('lineas', []);
+    $this->actingAs($this->admin);
+    app(CambiarVenderSinStock::class)->ejecutar($this->admin, $this->empresa, true);
+    Livewire::test(UsuarioFormulario::class)->set('name', 'Nueva Vendedora')->set('email', 'nueva@prueba.test')
+        ->set('sucursal_id', (string) $this->sucursal->id)->set('caja_id', (string) $this->sucursal->cajaPrincipal()->id)
+        ->set('password', 'clave-de-prueba-1')->set('password_confirmation', 'clave-de-prueba-1')
+        ->call('guardar')->assertHasNoErrors();
+    $nueva = User::query()->where('email', 'nueva@prueba.test')->sole();
 
-    $this->actingAs($con);
-    vssPos($con, $this->sucursal, [$this->coca->id => '1'], [$this->coca->id]);
-    expect(stockDe($this->sucursal, $this->coca))->toBe('-1.000');
+    foreach ([$antes, $nueva] as $n => $vendedor) {
+        expect($vendedor->tienePermiso(Permiso::VentasSinStock))->toBeTrue();
+        $this->actingAs($vendedor);
+        vssPos($vendedor, $this->sucursal, [$this->coca->id => '1'], [$this->coca->id]);
+        expect(stockDe($this->sucursal, $this->coca))->toBe('-'.($n + 1).'.000');
+    }
 
-    // Apagar el interruptor corta también a quien tiene el permiso.
-    vssPermitir($this->empresa, false);
-    expect(vssErrores(fn () => vssPos($con, $this->sucursal, [$this->coca->id => '1'], [$this->coca->id])))->toContain('stock disponible −1');
+    // Apagarlo se lo quita a todos, también a quien lo tuviera guardado de antes.
+    DB::table('usuario_permisos')->insert(['user_id' => $nueva->id, 'permiso' => 'ventas.sin_stock', 'created_at' => now()]);
+    $this->actingAs($this->admin);
+    app(CambiarVenderSinStock::class)->ejecutar($this->admin, $this->empresa, false);
+    $this->actingAs($nueva);
+    expect($antes->tienePermiso(Permiso::VentasSinStock))->toBeFalse()->and($nueva->tienePermiso(Permiso::VentasSinStock))->toBeFalse()
+        ->and(vssErrores(fn () => vssPos($nueva, $this->sucursal, [$this->coca->id => '1'], [$this->coca->id])))->toContain('stock disponible −2');
 });
 
-test('the permission requires selling, belongs to its group and no default role has it', function () {
-    expect(Permiso::VentasSinStock->requiere())->toBe([Permiso::VentasVender])
-        ->and(Permiso::VentasSinStock->grupo())->toBe(Permiso::VentasVender->grupo())
-        ->and(Permiso::deVendedor())->not->toContain(Permiso::VentasSinStock)
-        ->and(Permiso::deEncargado())->not->toContain(Permiso::VentasSinStock);
+test('the switch does not let anybody sell who could not, nor reaches another company', function () {
+    vssPermitir($this->empresa);
+    $rol = app(GuardarRol::class)->crear($this->admin, ['nombre' => 'Almacén', 'permisos' => ['inventario.historial']]);
+    $almacen = User::factory()->conRol($rol, $this->sucursal)->create();
+    expect($almacen->tienePermiso(Permiso::VentasSinStock))->toBeTrue()
+        ->and($almacen->tienePermiso(Permiso::VentasVender))->toBeFalse()
+        ->and(app(VentaSinStock::class)->permitida($almacen))->toBeFalse();
+    $this->actingAs($almacen);
+    expect(fn () => vssPos($almacen, $this->sucursal, [$this->coca->id => '1'], [$this->coca->id]))->toThrow(AuthorizationException::class);
+    $this->get(route('pos'))->assertForbidden();
+
+    [, $adminOtra] = empresaConAdministrador(['nombre' => 'Otra']);
+    $this->actingAs($adminOtra);
+    $vendedorOtra = User::factory()->vendedor(Sucursal::factory()->create(['empresa_id' => $adminOtra->empresa_id]))->create();
+    expect($vendedorOtra->tienePermiso(Permiso::VentasSinStock))->toBeFalse()
+        ->and(app(VentaSinStock::class)->permitida($adminOtra))->toBeFalse();
+});
+
+test('role and user forms show the permission following the switch, and it is never saved by hand', function () {
+    $vendedor = vssVendedor();
+    $rol = Rol::query()->findOrFail($vendedor->rol_id);
+    $casilla = '/<input type="checkbox"\s+(checked\s+)?disabled\s+data-permiso="ventas\.sin_stock">/';
+    $marcada = function (string $html) use ($casilla): bool {
+        expect(preg_match($casilla, $html, $partes))->toBe(1);
+
+        return trim($partes[1] ?? '') === 'checked';
+    };
+    $formularios = fn (): array => [Livewire::test(RolFormulario::class), Livewire::test(RolFormulario::class, ['rol' => $rol]),
+        Livewire::test(UsuarioFormulario::class), Livewire::test(UsuarioFormulario::class, ['usuario' => $vendedor])];
+
+    foreach ($formularios() as $formulario) {
+        expect($marcada($formulario->html()))->toBeFalse();
+        $formulario->assertSee('Se marca solo, para todos, al activar «Ventas sin stock» en Configuración.');
+    }
+
+    vssPermitir($this->empresa);
+
+    foreach ($formularios() as $formulario) {
+        expect($marcada($formulario->html()))->toBeTrue();
+        $formulario->assertSee('Lo tienen todos porque «Ventas sin stock» está activa en Configuración.');
+    }
+
+    // Una petición manipulada no lo guarda, ni como rol ni como extra.
+    app(GuardarRol::class)->crear($this->admin, ['nombre' => 'Manipulado', 'permisos' => ['ventas.vender', 'ventas.sin_stock']]);
+    Livewire::test(UsuarioFormulario::class, ['usuario' => $vendedor])->set('permisos_extra', ['ventas.sin_stock'])
+        ->assertSet('permisos_extra', [])->call('guardar')->assertHasNoErrors();
+    expect(DB::table('rol_permisos')->where('permiso', 'ventas.sin_stock')->exists())->toBeFalse()
+        ->and(DB::table('usuario_permisos')->where('permiso', 'ventas.sin_stock')->exists())->toBeFalse();
+
+    // Lo guardado antes de este cambio no figura como extra en la lista.
+    DB::table('usuario_permisos')->insert(['user_id' => $vendedor->id, 'permiso' => 'ventas.sin_stock', 'created_at' => now()]);
+    Livewire::test(Usuarios::class)->assertSee($vendedor->name)->assertDontSeeHtml('data-test="extras-'.$vendedor->id.'"');
 });
 
 test('the POS shows one notice for the whole sale and sells after accepting it', function () {
@@ -271,7 +334,7 @@ test('an order shows the notice inside its confirmation', function () {
     expect(stockDe($this->sucursal, $this->coca))->toBe('-3.000')->and(Venta::query()->count())->toBe(1);
 });
 
-test('an order without permission or switch is rejected as before', function () {
+test('an order without the switch is rejected as before', function () {
     $pedido = crearPedido($this->admin, $this->sucursal, [['producto_id' => $this->coca->id, 'cantidad' => '2']], ['pago_metodo' => 'electronico']);
 
     Livewire::test(Editor::class, ['pedido' => $pedido])->call('revisar')
@@ -390,7 +453,7 @@ test('only who registers adjustments corrects the count and sees the notice on I
     $this->get(route('dashboard'))->assertOk()->assertSee('1 producto con stock negativo')
         ->assertSee('stock=negativo', false);
 
-    $vendedor = vssVendedor(true);
+    $vendedor = vssVendedor();
     $this->actingAs($vendedor);
     $this->get(route('dashboard'))->assertOk()->assertDontSee('con stock negativo');
     Livewire::test(Productos::class)->call('corregirStock', $this->coca->id, $this->sucursal->id)->assertForbidden();
@@ -424,7 +487,7 @@ test('the administrator changes the switch in Configuración and it is audited o
     expect($this->empresa->fresh()->vender_sin_stock)->toBeTrue()
         ->and(Auditoria::query()->where('accion', 'empresa.vender_sin_stock')->sole()->despues)->toBe(['vender_sin_stock' => true]);
 
-    $vendedor = vssVendedor(true);
+    $vendedor = vssVendedor();
     $this->actingAs($vendedor);
     expect(fn () => app(CambiarVenderSinStock::class)->ejecutar($vendedor, $this->empresa, false))->toThrow(AuthorizationException::class);
 });

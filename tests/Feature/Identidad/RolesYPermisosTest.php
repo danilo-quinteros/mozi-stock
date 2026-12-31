@@ -165,8 +165,8 @@ test('§11.6 una clave de permiso inventada se rechaza en roles y extras', funct
 test('§11.7 un usuario con los 29 permisos no gestiona usuarios, roles ni extras, ni entra como otro', function () {
     $rolTodo = rolDePrueba($this->admin, 'Todo', Permiso::cases());
     $poderoso = User::factory()->conRol($rolTodo, $this->matriz)->create();
-    // Sin las 4 que dependen de funciones apagadas: 25 efectivos.
-    expect(app(PermisosUsuario::class)->efectivos($poderoso))->toHaveCount(25);
+    // Sin las 4 que dependen de funciones apagadas ni «Vender sin stock», que solo da la empresa: 24 efectivos.
+    expect(app(PermisosUsuario::class)->efectivos($poderoso))->toHaveCount(24);
 
     $this->actingAs($poderoso);
     $this->get(route('usuarios.index'))->assertForbidden();

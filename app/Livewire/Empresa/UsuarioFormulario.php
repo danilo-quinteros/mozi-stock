@@ -3,6 +3,7 @@
 namespace App\Livewire\Empresa;
 
 use App\Domain\Identidad\Actions\GuardarUsuarioEmpresa;
+use App\Domain\Identidad\PermisosUsuario;
 use App\Enums\Permiso;
 use App\Enums\TipoCuenta;
 use App\Livewire\Concerns\EligePermisos;
@@ -200,6 +201,7 @@ class UsuarioFormulario extends Component
             'requeridos' => $esUsuario ? self::requeridosPor([...$this->permisosDelRol(), ...self::conSusRequeridos($this->permisos_extra)]) : [],
             'grupos' => $esUsuario ? self::gruposVisibles($empresaId) : [],
             'ocultos' => $esUsuario ? self::ocultosPorCapacidad($empresaId) : [],
+            'sinStock' => $esUsuario && app(PermisosUsuario::class)->vendeSinStock($empresaId),
         ])->title($this->editandoId === null ? __('Nuevo usuario') : __('Editar usuario'));
     }
 

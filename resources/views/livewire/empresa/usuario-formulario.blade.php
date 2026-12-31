@@ -95,7 +95,7 @@
                         <summary>{{ __('Permisos extra') }} <small>{{ $permisos_extra === [] ? __('Solo suman a los de su rol') : trans_choice('{1} 1 extra|[2,*] :n extra', count($permisos_extra), ['n' => count($permisos_extra)]) }}</small></summary>
                         @error('permisos_extra')<p class="auth-error" role="alert">{{ $message }}</p>@enderror
                         @error('permisos_extra.*')<p class="auth-error" role="alert">{{ $message }}</p>@enderror
-                        @include('livewire.empresa.partials.casillas-permisos', ['modelo' => 'permisos_extra', 'marcados' => $permisos_extra, 'delRol' => $delRol, 'requeridos' => $requeridos, 'grupos' => $grupos, 'ocultos' => $ocultos])
+                        @include('livewire.empresa.partials.casillas-permisos', ['modelo' => 'permisos_extra', 'marcados' => $permisos_extra, 'sinStock' => $sinStock, 'delRol' => $delRol, 'requeridos' => $requeridos, 'grupos' => $grupos, 'ocultos' => $ocultos])
                     </details>
                 @else
                     <p class="subtle" style="margin:12px 0 0">{{ __('El administrador tiene todos los permisos y gestiona usuarios, roles, sucursales y la suscripción.') }}</p>

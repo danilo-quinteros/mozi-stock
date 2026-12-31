@@ -12,7 +12,6 @@ use App\Domain\Tenancy\Actions\CambiarVenderSinStockLotes;
 use App\Domain\Ventas\Actions\RegistrarDevolucion;
 use App\Domain\Ventas\Actions\VenderEnPos;
 use App\Enums\Capacidad;
-use App\Enums\Permiso;
 use App\Enums\Rubro;
 use App\Livewire\Catalogo\ProductoFormulario;
 use App\Livewire\Catalogo\Productos;
@@ -249,17 +248,15 @@ test('if units expire while the notice is open, it asks again showing them', fun
     expect(vslLotes())->toBe(['P-1' => '2.000', 'sin lote' => '-3.000']);
 });
 
-test('it needs the acceptance and the permission, and repeating the request sells once', function () {
+test('it needs the acceptance, any seller can do it, and repeating the request sells once', function () {
     vslPermitir();
     expect(vslErrores(fn () => vslVender('1', [])))->toContain('Perfume: stock disponible 0.')
         ->and(vslErrores(fn () => vslVender('1', [$this->escoba->id])))->toContain('Perfume: stock disponible 0.');
 
     $vendedor = User::factory()->vendedor($this->sucursal)->create(['caja_id' => $this->sucursal->cajaPrincipal()->id]);
     $this->actingAs($vendedor);
-    expect(vslErrores(fn () => vslVender('1', actor: $vendedor)))->toContain('Perfume: stock disponible 0.')->and(Venta::query()->count())->toBe(0);
+    expect(vslErrores(fn () => vslVender('1', [], actor: $vendedor)))->toContain('Perfume: stock disponible 0.')->and(Venta::query()->count())->toBe(0);
 
-    $vendedor = darExtras($vendedor, Permiso::VentasSinStock);
-    $this->actingAs($vendedor);
     [$clave, $clavePago] = [(string) Str::uuid(), (string) Str::uuid()];
     $venta = vslVender('1', actor: $vendedor, clave: $clave, clavePago: $clavePago);
     expect(vslVender('1', actor: $vendedor, clave: $clave, clavePago: $clavePago)->id)->toBe($venta->id)

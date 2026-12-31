@@ -92,7 +92,7 @@ enum Permiso: string
         return match ($this) {
             self::VentasVer => __('Lista y detalle de pedidos y ventas, marcar Entregado y panel de cocina.'),
             self::VentasVender => __('Crear y editar pedidos pendientes, confirmar ventas, POS y condiciones de crédito.'),
-            self::VentasSinStock => __('Confirmar ventas aunque el stock registrado no alcance, si la empresa lo permite en Mi empresa. No incluye productos con lote y vencimiento.'),
+            self::VentasSinStock => __('Confirmar ventas aunque el stock registrado no alcance.'),
             self::VentasAsignarVendedor => __('Asignar el pedido a otro usuario que venda en esa sucursal.'),
             self::VentasDevolver => __('Devoluciones de ventas.'),
             self::DespachosAutorizar => __('Marcar Despachado y «Despachar y entregar».'),
@@ -174,7 +174,8 @@ enum Permiso: string
     }
 
     /**
-     * El conjunto con todos sus requeridos (cierre transitivo), sin repetir y en el orden del catálogo.
+     * El conjunto con todos sus requeridos (cierre transitivo), sin repetir y en el orden del catálogo. Sin «Vender sin
+     * stock»: no se asigna a un rol ni a un usuario, lo da el interruptor de la empresa a todos (PermisosUsuario).
      *
      * @param  iterable<self>  $permisos
      * @return list<self>
@@ -195,7 +196,7 @@ enum Permiso: string
             array_push($pendientes, ...$permiso->requiere());
         }
 
-        return array_values(array_filter(self::cases(), fn (self $p): bool => isset($claves[$p->value])));
+        return array_values(array_filter(self::cases(), fn (self $p): bool => isset($claves[$p->value]) && $p !== self::VentasSinStock));
     }
 
     /**
@@ -269,8 +270,8 @@ enum Permiso: string
 
     /**
      * Rol por defecto «Encargado de sucursal» (§ 5): todo dentro de su sucursal, sin productos, precios,
-     * proveedores, cuentas por pagar, cuentas por cobrar manuales ni producción. «Vender sin stock» y «Corregir y anular»
-     * (compras o egresos) tampoco: la empresa decide a quién se los da.
+     * proveedores, cuentas por pagar, cuentas por cobrar manuales ni producción. «Corregir y anular» (compras o egresos)
+     * tampoco: la empresa decide a quién se los da.
      *
      * @return list<self>
      */

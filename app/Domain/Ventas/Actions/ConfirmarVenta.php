@@ -61,8 +61,8 @@ use RuntimeException;
  * sin líneas con stock, la operación queda como cabecera con total_lineas = 0.
  *
  * Venta sin stock registrado (decisión del propietario, 29/12/2026): si quien confirma aceptó el aviso, manda los
- * productos que aceptó dejar en negativo ($sinStockAceptado). Solo valen con el interruptor de la empresa y el permiso
- * «Vender sin stock» (VentaSinStock), y lo que quedó bajo cero se audita con la venta. Los que se llevan por lote necesitan
+ * productos que aceptó dejar en negativo ($sinStockAceptado). Solo valen con el interruptor de la empresa
+ * (VentaSinStock), y lo que quedó bajo cero se audita con la venta. Los que se llevan por lote necesitan
  * además la casilla de la empresa (31/12/2026): su faltante queda «Sin lote» y la auditoría anota si había vencidas.
  * Cualquier otro faltante la rechaza como siempre. Cobro, caja y factura no cambian.
  */

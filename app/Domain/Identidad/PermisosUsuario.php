@@ -13,6 +13,8 @@ use Illuminate\Support\Facades\DB;
  *
  * - Administrador: todos los del catálogo cuya capacidad esté activa.
  * - Usuario: permisos de su rol ∪ extras ∪ requeridos, sin los de capacidades apagadas.
+ * - «Vender sin stock» no se asigna: lo tienen todos los usuarios de la empresa, actuales y nuevos, mientras su
+ *   interruptor «Ventas sin stock» esté encendido (decisión del propietario, 31/12/2026).
  * - Superadmin o cuenta sin empresa: ninguno.
  *
  * Se leen con UNA consulta por usuario y petición (UNION de rol_permisos y usuario_permisos) y se guardan
@@ -32,7 +34,11 @@ final class PermisosUsuario
             return false;
         }
 
-        return $usuario->esAdministrador() || isset($this->asignados($usuario)[$permiso->value]);
+        return match (true) {
+            $usuario->esAdministrador() => true,
+            $permiso === Permiso::VentasSinStock => $this->vendeSinStock((int) $usuario->empresa_id),
+            default => isset($this->asignados($usuario)[$permiso->value]),
+        };
     }
 
     /**
@@ -41,6 +47,12 @@ final class PermisosUsuario
     public function efectivos(User $usuario): array
     {
         return array_values(array_filter(Permiso::cases(), fn (Permiso $p): bool => $this->tiene($usuario, $p)));
+    }
+
+    /** Interruptor «Permitir vender sin stock registrado» de la empresa, leído de la base cada vez. */
+    public function vendeSinStock(int $empresaId): bool
+    {
+        return (bool) DB::table('empresas')->where('id', $empresaId)->value('vender_sin_stock');
     }
 
     /**

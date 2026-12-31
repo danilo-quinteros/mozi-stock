@@ -31,7 +31,7 @@
                     <div class="list-line">
                         <div class="grow"><b id="vender-sin-stock">{{ __('Permitir vender sin stock registrado') }}</b>
                             <p class="subtle" style="margin:5px 0 0">{{ __('Para cuando el producto está en la tienda pero todavía no se registró. Antes de cobrar se pide confirmar y el stock queda en negativo hasta que registres la compra o corrijas el conteo.') }}</p>
-                            <p class="subtle" style="margin:5px 0 0">{{ __('Solo pueden los administradores y los roles con el permiso «Vender sin stock».') }}</p>
+                            <p class="subtle" style="margin:5px 0 0">{{ __('Al activarla, todos los usuarios quedan con el permiso «Vender sin stock», también los que crees después.') }}</p>
                         </div>
                         <button type="button" class="switch" role="switch" aria-checked="{{ $empresa->vender_sin_stock ? 'true' : 'false' }}" aria-labelledby="vender-sin-stock"
                             wire:click="cambiarVenderSinStock({{ $empresa->vender_sin_stock ? 'false' : 'true' }})" wire:loading.attr="disabled" wire:target="cambiarVenderSinStock"></button>
@@ -56,7 +56,7 @@
                         <div class="list-line">
                             <div class="grow"><b id="producir-sin-stock">{{ __('Permitir producir sin stock registrado') }}</b>
                                 <p class="subtle" style="margin:5px 0 0">{{ __('Para cuando la materia prima está en el almacén pero todavía no se registró. Al aprobar una orden o envasar se pide autorizar y el material queda en negativo hasta que registres la compra o corrijas el conteo.') }}</p>
-                                <p class="subtle" style="margin:5px 0 0">{{ __('Lo autoriza quien tiene el permiso «Producción». El granel que se envasa y los lotes vencidos siguen bloqueados.') }}</p>
+                                <p class="subtle" style="margin:5px 0 0">{{ __('Al activarla, pueden autorizarlo todos los usuarios con el permiso «Producción», sin marcar nada más. El granel que se envasa y los lotes vencidos siguen bloqueados.') }}</p>
                             </div>
                             <button type="button" class="switch" role="switch" aria-checked="{{ $empresa->producir_sin_stock ? 'true' : 'false' }}" aria-labelledby="producir-sin-stock"
                                 wire:click="cambiarProducirSinStock({{ $empresa->producir_sin_stock ? 'false' : 'true' }})" wire:loading.attr="disabled" wire:target="cambiarProducirSinStock"></button>

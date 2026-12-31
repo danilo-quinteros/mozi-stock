@@ -10,7 +10,8 @@ use Illuminate\Support\Facades\Gate;
 
 /**
  * Interruptor «Permitir vender sin stock registrado» de Configuración: el administrador de la empresa o el
- * superadministrador. Apagado (por defecto), nadie vende sin stock aunque su rol tenga el permiso «Vender sin stock».
+ * superadministrador. Encendido, todos los usuarios de la empresa tienen el permiso «Vender sin stock», también los que
+ * se creen después (PermisosUsuario). Apagado (por defecto), nadie vende sin stock.
  * Apagarlo no cambia los saldos que ya quedaron negativos: se regularizan con compras, traspasos o ajustes. Sí apaga la
  * casilla de los productos con lote (CambiarVenderSinStockLotes), para que volver a encenderlo no la active sin querer.
  */

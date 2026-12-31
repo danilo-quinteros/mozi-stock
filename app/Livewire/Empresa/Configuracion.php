@@ -64,7 +64,7 @@ class Configuracion extends Component
         }
 
         $this->avisar($permitir
-            ? __('Ahora se puede vender sin stock registrado. Los administradores ya pueden; al resto dale el permiso «Vender sin stock» en Roles.')
+            ? __('Ahora se puede vender sin stock registrado. Todos tus usuarios ya tienen el permiso «Vender sin stock».')
             : __('Ya no se puede vender sin stock registrado.'));
     }
 

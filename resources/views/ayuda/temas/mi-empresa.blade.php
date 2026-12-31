@@ -26,7 +26,7 @@
 <h2>Vender sin stock registrado</h2>
 <p>En <b>Ventas sin stock</b>, activa <x-ayuda.ui>Permitir vender sin stock registrado</x-ayuda.ui> si a veces el producto está en la tienda antes de que se registre su compra. Está apagado de inicio.</p>
 <ul>
-    <li>Pueden hacerlo los administradores y los roles con el permiso <b>Vender sin stock</b>. Al resto se le sigue bloqueando la venta. Ver <x-ayuda.enlace tema="usuarios-y-roles">Usuarios y roles</x-ayuda.enlace>.</li>
+    <li>Vale para todos: al activarla, cada usuario queda con el permiso <b>Vender sin stock</b>, también los que crees después. No hay que marcarlo en cada rol. Quien no puede vender sigue sin poder hacerlo.</li>
     <li>Cada venta pide confirmar el aviso y queda registrado quién la confirmó.</li>
     <li>El stock queda en negativo hasta que registres la compra o corrijas el conteo.</li>
 </ul>

@@ -3625,8 +3625,6 @@
     "Hay productos con stock negativo: :productos. Regulariza su stock antes de controlar lote y vencimiento.": "Some products have negative stock: :productos. Fix their stock before tracking batches and expiry dates.",
     "y :count más|y :count más": "and :count more|and :count more",
     "Vender sin stock": "Sell without stock",
-    "Confirmar ventas aunque el stock registrado no alcance, si la empresa lo permite en Mi empresa. No incluye productos con lote y vencimiento.": "Confirm sales even when the recorded stock is not enough, if the company allows it in My company. Does not include products with batch and expiry date.",
-    "Ahora se puede vender sin stock registrado. Los administradores ya pueden; al resto dale el permiso «Vender sin stock» en Roles.": "Selling without recorded stock is now allowed. Administrators already can; give everyone else the “Sell without stock” permission in Roles.",
     "Ya no se puede vender sin stock registrado.": "Selling without recorded stock is no longer allowed.",
     ":count producto con stock negativo|:count productos con stock negativo": ":count product with negative stock|:count products with negative stock",
     "Se vendieron sin stock registrado. Registra la compra o el traspaso que falta, o corrige el conteo.": "They were sold without recorded stock. Record the missing purchase or transfer, or correct the count.",
@@ -3637,7 +3635,6 @@
     "Corregir stock": "Correct stock",
     "Permitir vender sin stock registrado": "Allow selling without recorded stock",
     "Para cuando el producto está en la tienda pero todavía no se registró. Antes de cobrar se pide confirmar y el stock queda en negativo hasta que registres la compra o corrijas el conteo.": "For when the product is in the store but hasn't been recorded yet. You're asked to confirm before charging, and the stock stays negative until you record the purchase or correct the count.",
-    "Solo pueden los administradores y los roles con el permiso «Vender sin stock».": "Only administrators and roles with the “Sell without stock” permission can do it.",
     "También los productos con lote y vencimiento": "Also products with lot and expiry date",
     "Lo que falte queda «Sin lote». Si hay unidades vencidas en la sucursal, el sistema avisa pero deja vender: quien vende revisa la fecha del producto.": "Whatever is missing stays as “No lot”. If the branch has expired units, the system warns but allows the sale: the seller checks the date on the product.",
     "No se sabrá de qué lote salieron esas unidades. No la actives si necesitas saberlo, por ejemplo en una farmacia.": "You won't know which lot those units came from. Don't turn it on if you need to know, for example in a pharmacy.",
@@ -3666,7 +3663,6 @@
     "Ver materias primas": "View raw materials",
     "Permitir producir sin stock registrado": "Allow producing without recorded stock",
     "Para cuando la materia prima está en el almacén pero todavía no se registró. Al aprobar una orden o envasar se pide autorizar y el material queda en negativo hasta que registres la compra o corrijas el conteo.": "For when the raw material is in the warehouse but has not been recorded yet. Approving an order or packaging asks for authorization, and the material stays negative until you record the purchase or correct the count.",
-    "Lo autoriza quien tiene el permiso «Producción». El granel que se envasa y los lotes vencidos siguen bloqueados.": "Anyone with the “Production” permission can authorize it. The bulk being packaged and expired lots remain blocked.",
     "Cubre lo que ya había salido sin stock registrado": "Covers what had already left without recorded stock",
     "No alcanza el stock de algunos envases. Para registrar tienes que autorizar que queden en negativo.": "Some containers do not have enough stock. To record it, you must authorize them to go negative.",
     "No alcanza el stock de algunos materiales. Revisa el lote o la sucursal: sin stock suficiente no se registra nada.": "Some materials do not have enough stock. Check the lot or the branch: without enough stock nothing is recorded.",
@@ -3855,5 +3851,12 @@
     "Bajó :n %": "Down :n%",
     "Antes :importe · :periodo": "Before :importe · :periodo",
     "Ventas sin stock": "Sales without stock",
-    "Ambos": "Both"
+    "Ambos": "Both",
+    "Confirmar ventas aunque el stock registrado no alcance.": "Confirm sales even when the recorded stock is not enough.",
+    "Ahora se puede vender sin stock registrado. Todos tus usuarios ya tienen el permiso «Vender sin stock».": "Selling without recorded stock is now allowed. All your users now have the “Sell without stock” permission.",
+    "Al activarla, todos los usuarios quedan con el permiso «Vender sin stock», también los que crees después.": "When you turn it on, every user gets the “Sell without stock” permission, including those you create later.",
+    "Al activarla, pueden autorizarlo todos los usuarios con el permiso «Producción», sin marcar nada más. El granel que se envasa y los lotes vencidos siguen bloqueados.": "When you turn it on, every user with the “Production” permission can authorize it, with nothing else to tick. Bulk being packaged and expired batches stay blocked.",
+    "Todos los usuarios": "All users",
+    "Lo tienen todos porque «Ventas sin stock» está activa en Configuración.": "Everyone has it because “Sales without stock” is on in Settings.",
+    "Se marca solo, para todos, al activar «Ventas sin stock» en Configuración.": "It is ticked automatically, for everyone, when you turn on “Sales without stock” in Settings."
 }

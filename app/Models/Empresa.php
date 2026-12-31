@@ -24,7 +24,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $telefono
  * @property bool $activa
  * @property bool $siat_habilitado
- * @property bool $vender_sin_stock interruptor de Configuración; hace falta además el permiso «Vender sin stock»
+ * @property bool $vender_sin_stock interruptor de Configuración: vale para todos los usuarios que venden
  * @property bool $vender_sin_stock_lotes casilla de Configuración: lo mismo con los productos con lote; depende de la anterior
  * @property bool $producir_sin_stock interruptor de Configuración para producción; lo autoriza quien gestiona producción
  * @property Rubro $rubro
