@@ -12,7 +12,7 @@
 .rol-permiso b .badge { margin-left: 6px; vertical-align: 1px; }
 .rol-permiso small { color: var(--muted); font-size: 11px; line-height: 1.45; }
 .rol-permiso small.rol-requerido { color: var(--brand); }
-.rol-modal .rol-grupos { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); margin-top: 12px; }
+.permisos-extra .rol-grupos { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); margin-top: 12px; }
 .permisos-extra { margin-top: 16px; border: 1px solid var(--border); border-radius: 12px; padding: 0 14px; }
 .permisos-extra > summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0; cursor: pointer; font-weight: 600; list-style: none; }
 .permisos-extra > summary::-webkit-details-marker { display: none; }
@@ -20,4 +20,3 @@
 .permisos-extra[open] > summary::after { transform: rotate(180deg); }
 .permisos-extra[open] { padding-bottom: 14px; }
 .permisos-extra > summary small { color: var(--muted); font-weight: 400; margin-left: auto; }
-.modal.rol-modal { width: min(760px, 100%); }

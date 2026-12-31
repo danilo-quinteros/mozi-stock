@@ -339,7 +339,7 @@ test('reports: sales and collections include the dishes, while inventory, low st
         ->and(collect(PanelInicio::masVendidos($this->empresa->id, null))->pluck('nombre')->all())->toContain('Pique macho')
         ->and(InventarioSucursales::consulta($this->empresa->id)->pluck('nombre')->unique()->values()->all())->toBe(['Gaseosa'])
         ->and(ListadoProductos::contarAlertas($this->empresa->id))->toBe(0)
-        ->and(PanelInicio::stockBajo($this->empresa->id, null))->toBeEmpty();
+        ->and(PanelInicio::reponer($this->empresa->id, null)['total'])->toBe(0);
 
     Livewire::test(Productos::class)
         ->assertSee('Sin control')

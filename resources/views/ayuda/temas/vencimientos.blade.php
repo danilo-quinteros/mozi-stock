@@ -18,6 +18,9 @@
     <x-ayuda.paso titulo="Lo vencido">Se da de baja en Ajustes con <b>Salida → Vencido</b>.</x-ayuda.paso>
 </x-ayuda.pasos>
 
+<h2>Vender sin stock registrado</h2>
+<p>Un producto con lote necesita stock para venderse. Si tu empresa lo permite en <x-ayuda.enlace tema="mi-empresa">Mi empresa</x-ayuda.enlace>, se puede vender igual y lo que falta queda <b>Sin lote</b>, en negativo, hasta que registres la compra o corrijas el conteo. Ver <x-ayuda.enlace tema="ajustes-y-traspasos">Ajustes y traspasos</x-ayuda.enlace>.</p>
+
 <h2>Regularizar el stock sin fecha</h2>
 <p>Al activar el control por lote en un producto que ya tenía stock, ese stock queda como <b>Sin lote (regularización)</b>. Con <x-ayuda.ui>Regularizar</x-ayuda.ui> indicas sus lotes reales después de un conteo. El total no cambia.</p>
 <x-ayuda.nota tipo="info">Vencido significa que la fecha ya pasó: el mismo día del vencimiento todavía se vende.</x-ayuda.nota>

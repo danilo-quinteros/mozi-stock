@@ -61,7 +61,7 @@ class ExportarProductosController extends Controller
                         $sucursal->nombre ?? '',
                         $alerta === 'sin_control' ? __('Sin control') : (string) $producto->stock,
                         $alerta === 'sin_control' ? '' : (string) $producto->minimo,
-                        ListadoProductos::etiquetaAlerta((string) $producto->stock, (string) $producto->minimo, $producto->controla_stock),
+                        ListadoProductos::etiquetaAlerta((string) $producto->stock, (string) $producto->minimo, $producto->controla_stock, $producto->sin_lote),
                         $producto->activo ? __('Activo') : __('Inactivo'),
                     ];
                 }

@@ -6,7 +6,7 @@
             <p class="lead">{{ __('Gestiona clientes e historial de compras.') }}</p>
         </div>
         <div class="page-actions">
-            @can('create', \App\Models\Cliente::class)<button class="btn primary" type="button" wire:click="nuevoCliente"><x-icon name="plus" /> {{ __('Nuevo cliente') }}</button>@endcan
+            @if ($puedeEditar)<a class="btn primary" href="{{ route('clientes.crear') }}"><x-icon name="plus" /> {{ __('Nuevo cliente') }}</a>@endif
         </div>
     </div>
 
@@ -36,7 +36,7 @@
                             <td>{{ $cliente->correo ?? '—' }}</td>
                             <td>{{ $cliente->ventas }} {{ (int) $cliente->ventas === 1 ? 'venta' : 'ventas' }}</td>
                             <td><span class="badge {{ $cliente->activo ? 'success' : 'danger' }}">{{ $cliente->activo ? __('Activo') : __('Inactivo') }}</span></td>
-                            <td><span class="row" style="gap:6px;flex-wrap:nowrap">@if ($puedeEditar)<button class="btn sm ghost" type="button" wire:click="editarCliente({{ $cliente->id }})" title="{{ __('Editar') }}" aria-label="{{ __('Editar :nombre', ['nombre' => $cliente->nombre]) }}"><x-icon name="edit" size="sm" /> {{ __('Editar') }}</button>@endif<a class="btn sm ghost" href="{{ route('clientes.ver', $cliente->id) }}">{{ __('Ver ficha') }} <x-icon name="arrow" size="sm" /></a></span></td>
+                            <td><span class="row" style="gap:6px;flex-wrap:nowrap">@if ($puedeEditar)<a class="btn sm ghost" href="{{ route('clientes.editar', ['cliente' => $cliente->id] + $parametros) }}" aria-label="{{ __('Editar :nombre', ['nombre' => $cliente->nombre]) }}"><x-icon name="edit" size="sm" /> {{ __('Editar') }}</a>@endif<a class="btn sm ghost" href="{{ route('clientes.ver', $cliente->id) }}">{{ __('Ver ficha') }} <x-icon name="arrow" size="sm" /></a></span></td>
                         </tr>
                     @empty
                         <tr><td colspan="6"><div class="empty">{{ trim($buscar) === '' ? __('Aún no registras clientes.') : __('No hay clientes que coincidan con la búsqueda.') }}</div></td></tr>
@@ -54,12 +54,6 @@
             </div>
         @endif
     </section>
-
-    @if ($formCliente)
-        @include('livewire.contactos.partials.formulario-cliente', $editandoId === null
-            ? ['titulo' => 'Nuevo cliente', 'accion' => 'crearCliente']
-            : ['titulo' => 'Editar cliente', 'accion' => 'actualizarCliente'])
-    @endif
 
     <x-aviso :mensaje="$aviso" :numero="$avisoNumero" />
 </div>

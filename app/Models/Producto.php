@@ -58,6 +58,7 @@ use Illuminate\Support\Facades\DB;
  * @property-read string $nombre_completo
  * @property-read string|null $stock Solo en ListadoProductos: stock de la sucursal consultada.
  * @property-read string|null $minimo Solo en ListadoProductos: mínimo efectivo en esa sucursal.
+ * @property-read string|null $sin_lote Solo en ListadoProductos: saldo «Sin lote» bajo cero en esa sucursal; null si no falta nada.
  * @property-read Categoria|null $categoria
  * @property-read UnidadMedida $unidad
  * @property-read Modelo|null $modelo

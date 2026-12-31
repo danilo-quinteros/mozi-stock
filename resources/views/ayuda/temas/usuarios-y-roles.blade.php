@@ -4,7 +4,7 @@
 
 <h2>Crear un usuario</h2>
 <x-ayuda.pasos>
-    <x-ayuda.paso titulo="Pulsa «Nuevo usuario»" />
+    <x-ayuda.paso titulo="Pulsa «Nuevo usuario»">Se abre su página. Al guardar vuelves a la lista.</x-ayuda.paso>
     <x-ayuda.paso titulo="Nombre, correo y contraseña">La contraseña debe tener al menos 12 caracteres, con letras y números. El usuario puede cambiarla después en Mi cuenta.</x-ayuda.paso>
     <x-ayuda.paso titulo="Tipo y rol"><b>Administrador</b> (todos los permisos y todas las sucursales) o <b>Usuario con rol</b>.</x-ayuda.paso>
     <x-ayuda.paso titulo="Sucursal y caja">El vendedor trabaja solo en su sucursal asignada y no puede cambiarla. Elige también la caja donde cobra.</x-ayuda.paso>
@@ -30,4 +30,4 @@
 <p>El administrador puede usar <x-ayuda.ui>Entrar como</x-ayuda.ui> para ver el sistema tal como lo ve un usuario y ayudarlo. Una barra superior lo recuerda, todo lo que haga queda registrado a nombre de ese usuario y <x-ayuda.ui>Volver a mi cuenta</x-ayuda.ui> termina el modo.</p>
 
 <h2>Desactivar un usuario</h2>
-<p>Desmarca <b>Usuario activo</b> en su ficha: ya no podrá entrar, pero su historial se conserva. Un rol con usuarios no se elimina: primero asígnales otro.</p>
+<p>Pulsa <x-ayuda.ui>Editar</x-ayuda.ui> y desmarca <b>Usuario activo</b>: ya no podrá entrar, pero su historial se conserva. Un rol con usuarios no se elimina: primero asígnales otro.</p>

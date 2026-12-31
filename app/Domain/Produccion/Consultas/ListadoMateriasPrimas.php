@@ -3,6 +3,7 @@
 namespace App\Domain\Produccion\Consultas;
 
 use App\Domain\Catalogo\Consultas\ListadoProductos;
+use App\Domain\Inventario\Consultas\StockNegativo;
 use App\Models\Producto;
 use App\Support\Decimal;
 use Illuminate\Database\Eloquent\Builder;
@@ -32,7 +33,7 @@ final class ListadoMateriasPrimas
         return ListadoProductos::consulta($empresaId, $sucursalId, $buscar, clase: Producto::CLASE_MATERIA_PRIMA)
             ->when(in_array($filtro, ['bajo_minimo', 'sugerencia'], true), fn (Builder $q) => $q->where('productos.activo', true)->whereRaw(self::BAJO_MINIMO))
             ->when($filtro === 'sobre_maximo', fn (Builder $q) => $q->where('productos.activo', true)->whereRaw(self::SOBRE_MAXIMO))
-            ->when($filtro === 'negativo', fn (Builder $q) => $q->where('sn.cantidad', '<', 0));
+            ->when($filtro === 'negativo', fn (Builder $q) => $q->whereRaw(StockNegativo::sql('productos')));
     }
 
     /**
@@ -61,11 +62,12 @@ final class ListadoMateriasPrimas
     }
 
     /**
-     * Aviso de una fila: stock negativo, sin stock, bajo el mínimo, sobre el máximo o normal.
+     * Aviso de una fila: stock negativo, sin stock, bajo el mínimo, sobre el máximo o normal. Con lote, también es
+     * negativo si quedan unidades «Sin lote» por regularizar ($sinLote), aunque el total siga positivo por lo vencido.
      */
-    public static function aviso(string $stock, string $minimo, ?string $maximo): string
+    public static function aviso(string $stock, string $minimo, ?string $maximo, ?string $sinLote = null): string
     {
-        if (Decimal::comparar($stock, '0') < 0) {
+        if ($sinLote !== null || Decimal::comparar($stock, '0') < 0) {
             return 'negativo';
         }
 

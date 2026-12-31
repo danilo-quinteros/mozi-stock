@@ -6,6 +6,7 @@ use App\Domain\Ventas\Actions\GuardarCliente;
 use App\Enums\CategoriaCliente;
 use App\Enums\Permiso;
 use App\Livewire\Contactos\ClienteFicha;
+use App\Livewire\Contactos\ClienteFormulario;
 use App\Livewire\Contactos\Clientes;
 use App\Livewire\Contactos\Proveedores;
 use App\Livewire\Pedidos\Editor;
@@ -38,20 +39,21 @@ beforeEach(function () {
 
 test('anyone in the company registers and edits clients; the document is unique per company only', function () {
     $this->actingAs($this->vendedor);
-    Livewire::test(Clientes::class)->call('nuevoCliente')
+    Livewire::test(ClienteFormulario::class)
         ->set('clienteNombre', 'María Rodríguez')->set('clienteDocumento', '7788990')
         ->set('clienteTelefono', '712 33445')->set('clienteCorreo', 'Maria@Email.test')
-        ->call('crearCliente')->assertHasNoErrors()->assertSee('María Rodríguez')->assertSee('maria@email.test');
+        ->call('guardar')->assertHasNoErrors()->assertRedirect(route('clientes.index'));
+    $this->get(route('clientes.index'))->assertOk()->assertSee('Cliente María Rodríguez registrado.')->assertSee('maria@email.test');
 
-    Livewire::test(Clientes::class)->call('nuevoCliente')
+    Livewire::test(ClienteFormulario::class)
         ->set('clienteNombre', 'Otra María')->set('clienteDocumento', '7788990')
-        ->call('crearCliente')->assertHasErrors('clienteDocumento');
-    Livewire::test(Clientes::class)->call('nuevoCliente')
+        ->call('guardar')->assertHasErrors('clienteDocumento');
+    Livewire::test(ClienteFormulario::class)
         ->set('clienteNombre', 'Sin correo válido')->set('clienteCorreo', 'no-es-correo')
-        ->call('crearCliente')->assertHasErrors('clienteCorreo');
+        ->call('guardar')->assertHasErrors('clienteCorreo');
 
     $cliente = Cliente::query()->sole();
-    Livewire::test(ClienteFicha::class, ['cliente' => $cliente])->call('editar')
+    Livewire::test(ClienteFormulario::class, ['cliente' => $cliente])
         ->set('clienteTelefono', '700 00000')->call('guardar')->assertHasNoErrors();
     expect($cliente->refresh()->telefono)->toBe('700 00000');
 
@@ -62,9 +64,9 @@ test('anyone in the company registers and edits clients; the document is unique 
     // T01: otra empresa puede registrar el mismo CI/NIT.
     [$empresaB, $adminB] = empresaConAdministrador();
     $this->actingAs($adminB);
-    Livewire::test(Clientes::class)->call('nuevoCliente')
+    Livewire::test(ClienteFormulario::class)
         ->set('clienteNombre', 'María de B')->set('clienteDocumento', '7788990')
-        ->call('crearCliente')->assertHasNoErrors();
+        ->call('guardar')->assertHasNoErrors();
 });
 
 test('a deactivated client keeps its history and disappears from new orders', function () {
@@ -153,9 +155,9 @@ test('las exportaciones CSV se limitan a 30 por minuto por usuario, sin afectar 
 test('clients and suppliers keep an optional address that the quick forms never erase', function () {
     $mapa = 'https://www.google.com/maps/place/'.str_repeat('x', 250);
 
-    Livewire::test(Clientes::class)->call('nuevoCliente')
+    Livewire::test(ClienteFormulario::class)
         ->set('clienteNombre', 'Lavadero El Gato')->set('clienteDireccion', '  '.$mapa.'  ')
-        ->call('crearCliente')->assertHasNoErrors();
+        ->call('guardar')->assertHasNoErrors();
     $cliente = Cliente::query()->sole();
     expect($cliente->direccion)->toBe($mapa);
     $this->get(route('clientes.ver', $cliente))->assertOk()->assertSee($mapa);
@@ -164,12 +166,12 @@ test('clients and suppliers keep an optional address that the quick forms never 
     app(GuardarCliente::class)->actualizar($this->admin, $cliente, ['nombre' => 'Lavadero El Gato SRL']);
     expect($cliente->refresh()->direccion)->toBe($mapa);
 
-    Livewire::test(ClienteFicha::class, ['cliente' => $cliente])->call('editar')
+    Livewire::test(ClienteFormulario::class, ['cliente' => $cliente])
         ->assertSet('clienteDireccion', $mapa)
         ->set('clienteDireccion', str_repeat('a', 301))->call('guardar')->assertHasErrors('clienteDireccion');
     expect($cliente->refresh()->direccion)->toBe($mapa);
 
-    Livewire::test(ClienteFicha::class, ['cliente' => $cliente])->call('editar')
+    Livewire::test(ClienteFormulario::class, ['cliente' => $cliente])
         ->set('clienteDireccion', '')->call('guardar')->assertHasNoErrors();
     expect($cliente->refresh()->direccion)->toBeNull();
 
@@ -189,73 +191,125 @@ test('clients and suppliers keep an optional address that the quick forms never 
 test('the three client forms register the optional category and location', function () {
     $this->actingAs($this->vendedor);
 
-    foreach ([Clientes::class, Editor::class, Pos::class] as $n => $pantalla) {
-        Livewire::test($pantalla)->call('nuevoCliente')
-            ->assertSeeHtml('data-test="mas-datos-cliente"')
+    // Página propia (a la vista) y alta rápida en Pedidos y POS (plegado).
+    foreach ([ClienteFormulario::class, Editor::class, Pos::class] as $n => $pantalla) {
+        $enPagina = $pantalla === ClienteFormulario::class;
+        $prueba = Livewire::test($pantalla);
+
+        if (! $enPagina) {
+            $prueba->call('nuevoCliente')->assertSeeHtml('data-test="mas-datos-cliente"');
+        }
+
+        $prueba
             ->assertSee(['Socio comercial', 'Distribuidor', 'Mayorista', 'Empresarial / Negocios', 'Consumidor final', 'Ciudad', 'Municipio', 'Zona', 'Dirección'])
             ->set('clienteNombre', 'Cliente '.$n)->set('clienteCategoria', 'distribuidor')
             ->set('clienteCiudad', ' La Paz ')->set('clienteMunicipio', 'El Alto')->set('clienteZona', 'Villa Adela')
             ->set('clienteDireccion', 'Av. Bolivia 123')
-            ->call('crearCliente')->assertHasNoErrors()
+            ->call($enPagina ? 'guardar' : 'crearCliente')->assertHasNoErrors();
+
+        if (! $enPagina) {
             // El siguiente registro empieza vacío.
-            ->call('nuevoCliente')->assertSet('clienteCategoria', '')->assertSet('clienteZona', '');
+            $prueba->call('nuevoCliente')->assertSet('clienteCategoria', '')->assertSet('clienteZona', '');
+        }
 
         $cliente = Cliente::query()->where('nombre', 'Cliente '.$n)->sole();
         expect($cliente->categoria)->toBe(CategoriaCliente::Distribuidor)
-            ->and($cliente->ubicacion())->toBe('La Paz, El Alto, Villa Adela')
+            ->and([$cliente->ciudad, $cliente->municipio, $cliente->zona])->toBe(['La Paz', 'El Alto', 'Villa Adela'])
             ->and($cliente->direccion)->toBe('Av. Bolivia 123')
             ->and($cliente->empresa_id)->toBe($this->empresa->id);
     }
 
-    $this->get(route('clientes.ver', $cliente))->assertOk()->assertSee('Distribuidor · La Paz, El Alto, Villa Adela · Av. Bolivia 123');
+    $this->get(route('clientes.ver', $cliente))->assertOk()->assertSeeInOrder(['Datos del cliente', 'Distribuidor', 'La Paz', 'El Alto', 'Villa Adela', 'Av. Bolivia 123', 'Historial de ventas']);
     Livewire::test(Clientes::class)->assertSee('Distribuidor');
     expect($this->get(route('clientes.exportar'))->streamedContent())->toContain('Distribuidor;"La Paz";"El Alto";"Villa Adela";"Av. Bolivia 123"');
 });
 
 test('the category and location are optional, validated on the server and kept when they are not sent', function () {
-    Livewire::test(Clientes::class)->call('nuevoCliente')->set('clienteNombre', 'Solo nombre')->call('crearCliente')->assertHasNoErrors();
+    Livewire::test(ClienteFormulario::class)->set('clienteNombre', 'Solo nombre')->call('guardar')->assertHasNoErrors();
     $cliente = Cliente::query()->sole();
-    expect($cliente->categoria)->toBeNull()->and($cliente->ubicacion())->toBeNull();
+    expect($cliente->categoria)->toBeNull()->and($cliente->ciudad)->toBeNull();
 
     foreach (['clienteCategoria' => 'inventada', 'clienteCiudad' => str_repeat('a', 101), 'clienteMunicipio' => str_repeat('a', 101), 'clienteZona' => str_repeat('a', 121)] as $campo => $valor) {
-        Livewire::test(ClienteFicha::class, ['cliente' => $cliente])->call('editar')->set($campo, $valor)->call('guardar')->assertHasErrors($campo);
+        Livewire::test(ClienteFormulario::class, ['cliente' => $cliente])->set($campo, $valor)->call('guardar')->assertHasErrors($campo);
     }
     expect($cliente->refresh()->categoria)->toBeNull()->and($cliente->ciudad)->toBeNull();
 
-    Livewire::test(Clientes::class)->call('editarCliente', $cliente->id)
+    Livewire::test(ClienteFormulario::class, ['cliente' => $cliente])
         ->set('clienteCategoria', 'socio_comercial')->set('clienteCiudad', 'Cochabamba')->set('clienteMunicipio', 'Cochabamba')
-        ->call('actualizarCliente')->assertHasNoErrors();
+        ->call('guardar')->assertHasNoErrors();
     app(GuardarCliente::class)->actualizar($this->admin, $cliente->refresh(), ['nombre' => 'Otro nombre']);
     expect($cliente->refresh()->categoria)->toBe(CategoriaCliente::SocioComercial)
-        ->and($cliente->ubicacion())->toBe('Cochabamba');
+        ->and($cliente->municipio)->toBe('Cochabamba');
 
     // Al editar se ven sus datos, y se pueden quitar.
-    Livewire::test(ClienteFicha::class, ['cliente' => $cliente])->call('editar')
+    Livewire::test(ClienteFormulario::class, ['cliente' => $cliente])
         ->assertSet('clienteCategoria', 'socio_comercial')->assertSet('clienteCiudad', 'Cochabamba')
         ->set('clienteCategoria', '')->call('guardar')->assertHasNoErrors();
     expect($cliente->refresh()->categoria)->toBeNull()->and($cliente->ciudad)->toBe('Cochabamba');
 });
 
-test('the directory shows the edit button only to whoever can edit clients', function () {
+test('clients are created and edited on their own page, only by whoever can edit them', function () {
     $cliente = new Cliente(['nombre' => 'Carlos Mendoza']);
     $cliente->save();
-    $boton = 'wire:click="editarCliente('.$cliente->id.')"';
 
     foreach ([$this->admin, $this->vendedor] as $usuario) {
         $this->actingAs($usuario);
-        Livewire::test(Clientes::class)->assertSeeHtml($boton)
-            ->call('editarCliente', $cliente->id)->assertSet('clienteNombre', 'Carlos Mendoza')
-            ->set('clienteTelefono', '700 11122')->call('actualizarCliente')->assertHasNoErrors()->assertSee('700 11122');
+        $this->get(route('clientes.index', ['q' => 'Carlos']))->assertOk()
+            ->assertSee('href="'.route('clientes.crear').'"', false)
+            ->assertSee('href="'.e(route('clientes.editar', ['cliente' => $cliente->id, 'q' => 'Carlos'])).'"', false);
+        $this->get(route('clientes.crear'))->assertOk()->assertSee(['Nuevo cliente', 'Categoría y ubicación']);
+        $this->get(route('clientes.editar', $cliente))->assertOk()->assertSee('Editar cliente');
     }
 
-    // Sin el permiso no hay botón, y pedirlo a mano se rechaza.
+    // Guardar o cancelar vuelve a donde se estaba: el directorio con su búsqueda y página, o la ficha.
+    Livewire::withQueryParams(['q' => 'Carlos', 'page' => '3'])->test(ClienteFormulario::class, ['cliente' => $cliente])
+        ->assertSet('clienteNombre', 'Carlos Mendoza')
+        ->assertSeeHtml('href="'.e(route('clientes.index', ['q' => 'Carlos', 'page' => 3])).'"')
+        ->set('clienteNombre', ' ')->call('guardar')->assertHasErrors('clienteNombre')->assertNoRedirect()
+        ->set('clienteNombre', 'Carlos Mendoza')->set('clienteTelefono', '700 11122')->call('guardar')->assertHasNoErrors()
+        ->assertRedirect(route('clientes.index', ['q' => 'Carlos', 'page' => 3]));
+    Livewire::withQueryParams(['desde' => 'ficha'])->test(ClienteFormulario::class, ['cliente' => $cliente])
+        ->set('clienteTelefono', '700 33344')->call('guardar')->assertRedirect(route('clientes.ver', $cliente));
+    $this->get(route('clientes.ver', $cliente))->assertOk()->assertSee('Datos de Carlos Mendoza actualizados.')->assertSee('700 33344')
+        ->assertSee('href="'.e(route('clientes.editar', ['cliente' => $cliente, 'desde' => 'ficha'])).'"', false);
+
+    // Un segundo envío antes de salir de la página no registra el cliente dos veces.
+    Livewire::withQueryParams([])->test(ClienteFormulario::class)->set('clienteNombre', 'Doble clic')->call('guardar')->call('guardar')->assertHasNoErrors();
+    expect(Cliente::query()->where('nombre', 'Doble clic')->count())->toBe(1);
+
+    // Sin el permiso no hay botones ni páginas.
     DB::table('rol_permisos')->where('rol_id', $this->vendedor->rol_id)->where('permiso', Permiso::ClientesGestionar->value)->delete();
     app(PermisosUsuario::class)->olvidar($this->vendedor->id);
-    Livewire::test(Clientes::class)->assertSee('Carlos Mendoza')->assertDontSeeHtml($boton)
-        ->call('editarCliente', $cliente->id)->assertForbidden();
+    $this->get(route('clientes.index'))->assertOk()->assertSee('Carlos Mendoza')->assertDontSee(route('clientes.crear'))->assertDontSee(route('clientes.editar', $cliente));
+    $this->get(route('clientes.crear'))->assertForbidden();
+    $this->get(route('clientes.editar', $cliente))->assertForbidden();
+    Livewire::test(ClienteFormulario::class, ['cliente' => $cliente])->assertForbidden();
 
-    // Tampoco se edita el cliente de otra empresa.
+    // Tampoco se abre el cliente de otra empresa.
     [, $adminB] = empresaConAdministrador();
-    $this->actingAs($adminB);
-    Livewire::test(Clientes::class)->assertDontSee('Carlos Mendoza')->call('editarCliente', $cliente->id)->assertNotFound();
+    $this->actingAs($adminB)->get(route('clientes.editar', $cliente))->assertNotFound();
+});
+
+test('the client page shows every detail, says what is missing and only links what can be opened', function () {
+    $cliente = app(GuardarCliente::class)->crear($this->admin, [
+        'nombre' => 'Lavandería Burbuja', 'documento' => '1029384756', 'telefono' => '+591 712 33445', 'correo' => 'compras@burbuja.test',
+        'categoria' => 'mayorista', 'ciudad' => 'La Paz', 'municipio' => 'El Alto', 'zona' => 'Villa Adela', 'direccion' => 'https://maps.app.goo.gl/abc?x=1&y=2',
+    ]);
+
+    $this->actingAs($this->vendedor)->get(route('clientes.ver', $cliente))->assertOk()
+        ->assertSeeInOrder(['Datos del cliente', '1029384756', '+591 712 33445', 'compras@burbuja.test', 'Mayorista', 'La Paz', 'El Alto', 'Villa Adela', 'Abrir ubicación'])
+        ->assertSee('Registrado el '.now(config('mozistock.business_timezone'))->format('d/m/Y'))
+        ->assertSee('href="tel:+59171233445"', false)->assertSee('href="mailto:compras@burbuja.test"', false)
+        ->assertSee('href="https://maps.app.goo.gl/abc?x=1&amp;y=2" target="_blank" rel="noopener noreferrer"', false)
+        ->assertDontSee('Sin registrar');
+
+    // Varios números o una dirección que no es un enlace web quedan como texto, sin nada que tocar.
+    app(GuardarCliente::class)->actualizar($this->admin, $cliente, ['nombre' => 'Lavandería Burbuja', 'telefono' => '71233445 / 2-211100', 'direccion' => 'javascript:alert(1)']);
+    $this->get(route('clientes.ver', $cliente))->assertOk()->assertSee('71233445 / 2-211100')->assertSee('javascript:alert(1)')
+        ->assertDontSee('href="tel:', false)->assertDontSee('href="javascript:', false);
+
+    // Un cliente con solo el nombre muestra los ocho datos por completar.
+    $minimo = app(GuardarCliente::class)->crear($this->admin, ['nombre' => 'Solo nombre']);
+    $html = (string) $this->get(route('clientes.ver', $minimo))->assertOk()->getContent();
+    expect(substr_count($html, 'Sin registrar'))->toBe(8);
 });

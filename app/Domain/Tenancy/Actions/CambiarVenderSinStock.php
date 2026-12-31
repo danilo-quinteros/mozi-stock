@@ -11,7 +11,8 @@ use Illuminate\Support\Facades\Gate;
 /**
  * Interruptor «Permitir vender sin stock registrado» de Configuración: el administrador de la empresa o el
  * superadministrador. Apagado (por defecto), nadie vende sin stock aunque su rol tenga el permiso «Vender sin stock».
- * Apagarlo no cambia los saldos que ya quedaron negativos: se regularizan con compras, traspasos o ajustes.
+ * Apagarlo no cambia los saldos que ya quedaron negativos: se regularizan con compras, traspasos o ajustes. Sí apaga la
+ * casilla de los productos con lote (CambiarVenderSinStockLotes), para que volver a encenderlo no la active sin querer.
  */
 final class CambiarVenderSinStock
 {
@@ -31,10 +32,13 @@ final class CambiarVenderSinStock
                 return false;
             }
 
+            $apagaLotes = ! $permitir && $bloqueada->vender_sin_stock_lotes;
             $bloqueada->vender_sin_stock = $permitir;
+            $bloqueada->vender_sin_stock_lotes = $bloqueada->vender_sin_stock_lotes && $permitir;
             $bloqueada->save();
             $this->auditor->registrar('empresa.vender_sin_stock', $bloqueada, $actor, $bloqueada->id,
-                ['vender_sin_stock' => ! $permitir], ['vender_sin_stock' => $permitir]);
+                ['vender_sin_stock' => ! $permitir] + ($apagaLotes ? ['vender_sin_stock_lotes' => true] : []),
+                ['vender_sin_stock' => $permitir] + ($apagaLotes ? ['vender_sin_stock_lotes' => false] : []));
 
             return true;
         });

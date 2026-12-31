@@ -13,6 +13,7 @@ use App\Enums\Rubro;
 use App\Enums\TipoCuenta;
 use App\Livewire\Egresos\Panel as EgresosPanel;
 use App\Livewire\Empresa\RolFormulario;
+use App\Livewire\Empresa\UsuarioFormulario;
 use App\Livewire\Empresa\Usuarios;
 use App\Livewire\Inventario\Movimientos;
 use App\Livewire\Ventas\NuevaDevolucion;
@@ -153,7 +154,7 @@ test('§11.6 una clave de permiso inventada se rechaza en roles y extras', funct
     // Una petición de Livewire manipulada pierde la clave antes de llegar a la acción.
     Livewire::test(RolFormulario::class)->set('nombre', 'Raro')->set('permisos', ['ventas.ver', 'empresa.borrar'])
         ->assertSet('permisos', ['ventas.ver']);
-    Livewire::test(Usuarios::class)->call('editar', $this->vendedor->id)->set('permisos_extra', ['superpoder'])
+    Livewire::test(UsuarioFormulario::class, ['usuario' => $this->vendedor])->set('permisos_extra', ['superpoder'])
         ->assertSet('permisos_extra', [])
         ->call('guardar')->assertHasNoErrors();
 
@@ -298,8 +299,7 @@ test('§11.15 roles, cambios de rol y extras quedan en la auditoría', function 
     $rol = rolDePrueba($this->admin, 'Repartidor', [Permiso::VentasVer]);
     app(GuardarRol::class)->actualizar($this->admin, $rol, ['nombre' => 'Repartidor', 'permisos' => ['ventas.ver', 'creditos.cobrar']]);
 
-    Livewire::test(Usuarios::class)
-        ->call('editar', $this->vendedor->id)
+    Livewire::test(UsuarioFormulario::class, ['usuario' => $this->vendedor])
         ->set('rol_id', (string) $rol->id)
         ->set('permisos_extra', ['caja.operar'])
         ->call('guardar')
@@ -364,8 +364,7 @@ test('formulario de rol: crea y edita con las casillas del catálogo y oculta la
 test('formulario de usuario: permisos extra con «Del rol», requeridos y caja según el rol', function () {
     $supervisor = rolDePrueba($this->admin, 'Supervisor', [Permiso::CajaSupervisar, Permiso::ReportesVer]);
 
-    Livewire::test(Usuarios::class)
-        ->call('editar', $this->vendedor->id)
+    Livewire::test(UsuarioFormulario::class, ['usuario' => $this->vendedor])
         ->assertSee('Del rol')
         // ventas.asignar_vendedor requiere ventas.vender, que ya da el rol: no se repite como extra.
         ->set('permisos_extra', ['ventas.asignar_vendedor', 'ventas.vender'])
@@ -375,8 +374,7 @@ test('formulario de usuario: permisos extra con «Del rol», requeridos y caja s
     expect(DB::table('usuario_permisos')->where('user_id', $this->vendedor->id)->pluck('permiso')->all())->toBe(['ventas.asignar_vendedor']);
 
     // Un rol que no usa su caja deja la caja opcional.
-    Livewire::test(Usuarios::class)
-        ->call('crear')
+    Livewire::test(UsuarioFormulario::class)
         ->set('name', 'Sara Supervisora')->set('email', 'sara@ejemplo.test')
         ->set('rol_id', (string) $supervisor->id)
         ->set('sucursal_id', (string) $this->norte->id)
@@ -388,8 +386,7 @@ test('formulario de usuario: permisos extra con «Del rol», requeridos y caja s
     expect($sara->rol_id)->toBe($supervisor->id)->and($sara->caja_id)->toBeNull()->and($sara->supervisaCajas())->toBeTrue();
 
     // Con «Usar su caja» sin supervisar, la caja es obligatoria.
-    Livewire::test(Usuarios::class)
-        ->call('crear')
+    Livewire::test(UsuarioFormulario::class)
         ->set('name', 'Caja obligatoria')->set('email', 'caja@ejemplo.test')
         ->set('sucursal_id', (string) $this->norte->id)
         ->set('caja_id', null)

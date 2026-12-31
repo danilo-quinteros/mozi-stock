@@ -4,6 +4,9 @@
     <x-modal titulo="Corregir stock" :descripcion="$correccion['producto']->nombre.' · '.$correccion['sucursal']" cerrar="cerrarCorreccion">
         <form wire:submit="guardarCorreccion" novalidate data-test="corregir-stock">
             <p class="modal-info" style="margin-bottom:14px">{{ __('Stock en el sistema: :saldo :unidad · Cuenta lo que hay y escríbelo: el ajuste se calcula solo.', ['saldo' => Decimal::formatear($corregirSaldo), 'unidad' => $correccion['producto']->unidadStock()]) }}</p>
+            @if (Decimal::comparar($correccion['vencidas'], '0') > 0)
+                <p class="modal-info" style="margin-bottom:14px" data-test="corregir-vencidas">{{ __('Hay :vencidas en lotes vencidos y faltan :faltan «Sin lote». Cuenta también las vencidas, o primero dales de baja en Ajustes → Salida → Vencido.', ['vencidas' => Decimal::formatear($correccion['vencidas']), 'faltan' => Decimal::formatear($correccion['faltan'])]) }}</p>
+            @endif
             <div class="fields">
                 <x-campo etiqueta="¿Cuántos hay de verdad?" campo="contado">
                     <input id="contado" class="input" type="text" inputmode="decimal" autocomplete="off" wire:model.live.debounce.300ms="contado" placeholder="0" autofocus>

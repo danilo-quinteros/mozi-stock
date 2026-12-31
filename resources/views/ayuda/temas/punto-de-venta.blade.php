@@ -31,7 +31,8 @@
 <h2 id="vender-sin-stock">Vender sin stock registrado</h2>
 <p>A veces el producto está en la tienda, pero su compra todavía no se registró. Si el administrador lo permite en <x-ayuda.enlace tema="mi-empresa">Mi empresa</x-ayuda.enlace> y tu rol tiene el permiso <b>Vender sin stock</b>, puedes agregarlo igual.</p>
 <p>Al confirmar aparece un solo aviso para toda la venta con lo que hay, lo que vendes y cómo quedará. Revisa que tienes el producto en la mano y pulsa <x-ayuda.ui>Sí, vender</x-ayuda.ui>. El cobro, la caja y la factura funcionan igual; solo el stock queda en negativo.</p>
-<x-ayuda.nota tipo="info">Los productos con lote y vencimiento siempre necesitan stock. Para poner al día un stock negativo, ver <x-ayuda.enlace tema="ajustes-y-traspasos">Ajustes y traspasos</x-ayuda.enlace>.</x-ayuda.nota>
+<p>Los productos con <b>lote y vencimiento</b> necesitan stock, salvo que el administrador active también su opción. Si en la sucursal hay unidades vencidas, el aviso te lo dice: <b>revisa la fecha del producto antes de entregarlo</b>. El sistema no descuenta las vencidas.</p>
+<x-ayuda.nota tipo="info">Para poner al día un stock negativo, ver <x-ayuda.enlace tema="ajustes-y-traspasos">Ajustes y traspasos</x-ayuda.enlace>.</x-ayuda.nota>
 
 <h2>Varias ventas a la vez</h2>
 <p>Si un cliente se demora, abre otra venta sin perder la actual: aparecen como pestañas en <b>Ventas abiertas</b>. Cada una conserva sus productos hasta que la confirmes o la canceles.</p>

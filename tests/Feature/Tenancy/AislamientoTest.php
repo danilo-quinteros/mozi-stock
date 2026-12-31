@@ -2,7 +2,7 @@
 
 use App\Livewire\Empresa\Configuracion;
 use App\Livewire\Empresa\Sucursales;
-use App\Livewire\Empresa\Usuarios;
+use App\Livewire\Empresa\UsuarioFormulario;
 use App\Models\Empresa;
 use App\Models\Sucursal;
 use App\Models\User;
@@ -58,12 +58,12 @@ test('T02 an administrator cannot read, edit or reassign users of another compan
     $this->actingAs($adminA)->get(route('usuarios.index'))->assertOk()
         ->assertDontSee('Vendedor Ajeno')->assertDontSee($adminB->email);
 
-    Livewire::actingAs($adminA)->test(Usuarios::class)->call('editar', $vendedorB->id)->assertNotFound();
-    Livewire::actingAs($adminA)->test(Usuarios::class)->call('editar', $adminB->id)->assertNotFound();
+    $this->get(route('usuarios.editar', $vendedorB))->assertNotFound();
+    Livewire::actingAs($adminA)->test(UsuarioFormulario::class, ['usuario' => $vendedorB])->assertNotFound();
+    Livewire::actingAs($adminA)->test(UsuarioFormulario::class, ['usuario' => $adminB])->assertNotFound();
 
     // Asignar una sucursal de B a un vendedor nuevo de A se rechaza.
-    Livewire::actingAs($adminA)->test(Usuarios::class)
-        ->call('crear')
+    Livewire::actingAs($adminA)->test(UsuarioFormulario::class)
         ->set('name', 'Intento cruzado')->set('email', 'cruzado@example.test')
         ->set('tipo', 'usuario')->set('rol_id', (string) rolPorDefecto($empresaA))->set('sucursal_id', (string) $sucursalB->id)
         ->set('password', 'ClaveSegura12345')->set('password_confirmation', 'ClaveSegura12345')
@@ -72,8 +72,7 @@ test('T02 an administrator cannot read, edit or reassign users of another compan
 
     // Ni un rol de B (ESPECIFICACION_PERMISOS.md § 6.4.3).
     $sucursalA = Sucursal::factory()->create(['empresa_id' => $empresaA->id]);
-    Livewire::actingAs($adminA)->test(Usuarios::class)
-        ->call('crear')
+    Livewire::actingAs($adminA)->test(UsuarioFormulario::class)
         ->set('name', 'Intento cruzado')->set('email', 'cruzado@example.test')
         ->set('tipo', 'usuario')->set('rol_id', (string) $vendedorB->rol_id)->set('sucursal_id', (string) $sucursalA->id)
         ->set('password', 'ClaveSegura12345')->set('password_confirmation', 'ClaveSegura12345')

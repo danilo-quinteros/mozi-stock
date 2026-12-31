@@ -283,7 +283,8 @@ test('an order without permission or switch is rejected as before', function () 
         ->and($pedido->fresh()->estado->value)->toBe('pendiente');
 });
 
-test('products tracked by batch are never sold without stock', function () {
+// Con su propia casilla sí se puede: VenderSinStockLotesTest.
+test('products tracked by batch are not sold without stock with this switch alone', function () {
     app(CambiarFuncionesEmpresa::class)->ejecutar($this->admin, $this->empresa, Rubro::Farmacia, [Capacidad::LotesVencimientos]);
     $jarabe = productoDe($this->empresa, ['nombre' => 'Jarabe', 'precio_consumidor' => '30.00', 'controla_vencimiento' => true]);
     vssPermitir($this->empresa);

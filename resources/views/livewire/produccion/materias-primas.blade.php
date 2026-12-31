@@ -70,13 +70,13 @@
                             $minimo = (string) $materia->minimo;
                             $maximo = $materia->stock_maximo === null ? null : (string) $materia->stock_maximo;
                             // No se llama $aviso: esa es la del componente, y al final se mostraría como aviso flotante.
-                            $alerta = ListadoMateriasPrimas::aviso($stock, $minimo, $maximo);
+                            $alerta = ListadoMateriasPrimas::aviso($stock, $minimo, $maximo, $materia->sin_lote);
                             $unidad = $materia->unidad?->abreviatura;
                         @endphp
                         <tr wire:key="materia-{{ $materia->id }}" @if (! $materia->activo) style="opacity:.6" @endif>
                             <td data-label="{{ __('Código') }}">{{ $materia->sku ?? '—' }}</td>
                             <td data-label="{{ __('Materia prima') }}"><b>{{ $materia->nombre }}</b>@if ($materia->descripcion)<small style="display:block;color:var(--faint);margin-top:4px">{{ \Illuminate\Support\Str::limit($materia->descripcion, 80) }}</small>@endif</td>
-                            <td data-label="{{ __('Stock') }}"><b>{{ Decimal::formatear($stock) }}</b> {{ $unidad }}</td>
+                            <td data-label="{{ __('Stock') }}"><b>{{ Decimal::formatear($stock) }}</b> {{ $unidad }}@if ($materia->sin_lote !== null)<small class="danger-text">{{ __('Sin lote: :cantidad', ['cantidad' => Decimal::formatear($materia->sin_lote)]) }}</small>@endif</td>
                             <td data-label="{{ __('Mínimo') }}">{{ Decimal::comparar($minimo, '0') > 0 ? Decimal::formatear($minimo) : '—' }}</td>
                             <td data-label="{{ __('Máximo') }}">{{ $maximo === null ? '—' : Decimal::formatear($maximo) }}</td>
                             @if ($filtroActivo === 'sugerencia')

@@ -31,11 +31,24 @@
                     <div class="list-line">
                         <div class="grow"><b id="vender-sin-stock">{{ __('Permitir vender sin stock registrado') }}</b>
                             <p class="subtle" style="margin:5px 0 0">{{ __('Para cuando el producto está en la tienda pero todavía no se registró. Antes de cobrar se pide confirmar y el stock queda en negativo hasta que registres la compra o corrijas el conteo.') }}</p>
-                            <p class="subtle" style="margin:5px 0 0">{{ __('Solo pueden los administradores y los roles con el permiso «Vender sin stock». Los productos con lote y vencimiento siguen necesitando stock.') }}</p>
+                            <p class="subtle" style="margin:5px 0 0">{{ __('Solo pueden los administradores y los roles con el permiso «Vender sin stock».') }}</p>
                         </div>
                         <button type="button" class="switch" role="switch" aria-checked="{{ $empresa->vender_sin_stock ? 'true' : 'false' }}" aria-labelledby="vender-sin-stock"
                             wire:click="cambiarVenderSinStock({{ $empresa->vender_sin_stock ? 'false' : 'true' }})" wire:loading.attr="disabled" wire:target="cambiarVenderSinStock"></button>
                     </div>
+                    @if ($empresa->tieneCapacidad(\App\Enums\Capacidad::LotesVencimientos))
+                        {{-- Depende de la anterior: sin ella se muestra apagada y no se puede tocar. --}}
+                        <div class="list-line" data-test="ventas-sin-stock-lotes">
+                            <div class="grow"><b id="vender-sin-stock-lotes">{{ __('También los productos con lote y vencimiento') }}</b>
+                                <p class="subtle" style="margin:5px 0 0">{{ __('Lo que falte queda «Sin lote». Si hay unidades vencidas en la sucursal, el sistema avisa pero deja vender: quien vende revisa la fecha del producto.') }}</p>
+                                <p class="subtle" style="margin:5px 0 0">{{ __('No se sabrá de qué lote salieron esas unidades. No la actives si necesitas saberlo, por ejemplo en una farmacia.') }}</p>
+                                @unless ($empresa->vender_sin_stock)<p class="subtle" style="margin:5px 0 0"><b>{{ __('Primero activa «Permitir vender sin stock registrado».') }}</b></p>@endunless
+                            </div>
+                            <button type="button" class="switch" role="switch" aria-checked="{{ $empresa->vender_sin_stock_lotes ? 'true' : 'false' }}" aria-labelledby="vender-sin-stock-lotes"
+                                @disabled(! $empresa->vender_sin_stock) @if (! $empresa->vender_sin_stock) style="opacity:.45" @endif
+                                wire:click="cambiarVenderSinStockLotes({{ $empresa->vender_sin_stock_lotes ? 'false' : 'true' }})" wire:loading.attr="disabled" wire:target="cambiarVenderSinStock,cambiarVenderSinStockLotes"></button>
+                        </div>
+                    @endif
                 </section>
                 @if ($empresa->tieneCapacidad(\App\Enums\Capacidad::Produccion))
                     <section class="card card-pad" data-test="produccion-sin-stock">

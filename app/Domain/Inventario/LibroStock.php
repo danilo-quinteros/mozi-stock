@@ -24,8 +24,9 @@ use LogicException;
  *
  * Stock negativo (decisión del propietario, 29/12/2026): la única excepción es la operación autorizada, que nombra en
  * `sin_stock` los productos que pueden quedar bajo cero. La venta (ConfirmarVenta) comprueba antes la empresa, el permiso
- * y la confirmación del vendedor, y los productos que se llevan por lote nunca entran. Producción (ProduccionSinStock)
- * tiene su propio interruptor y además pide `sin_stock_lotes`: el faltante de un material con lote queda en «Sin lote».
+ * y la confirmación del vendedor; producción (ProduccionSinStock) tiene su propio interruptor. Los productos que se llevan
+ * por lote solo entran si la operación pide además `sin_stock_lotes` (producción siempre; la venta, si la empresa activó su
+ * casilla): el faltante queda en «Sin lote».
  * Un ingreso sobre un saldo negativo siempre se acepta, aunque no alcance a cubrirlo: −3 más una compra de 1 queda en −2.
  *
  * Productos sin control de stock (ESPECIFICACION_PRODUCTOS_SIN_STOCK.md § 4.4): prepararLineas() los rechaza,
@@ -217,8 +218,8 @@ final class LibroStock
             $totales[$clave]['cantidad'] = Decimal::sumar($totales[$clave]['cantidad'], $cambio['cantidad']);
         }
 
-        // Productos que esta operación puede dejar bajo cero. Los que se llevan por lote, solo si la operación lo pide
-        // (producción): su faltante queda en «Sin lote». Una venta nunca.
+        // Productos que esta operación puede dejar bajo cero. Los que se llevan por lote, solo si la operación lo pide:
+        // su faltante queda en «Sin lote».
         $autorizados = array_fill_keys($cabecera['sin_stock'] ?? [], true);
         $sinStock = array_diff_key($autorizados, $conLote);
         $sinStockLotes = ($cabecera['sin_stock_lotes'] ?? false) ? array_intersect_key($autorizados, $conLote) : [];

@@ -22,6 +22,7 @@
             <div class="stat-value" style="font-size:20px">@include('livewire.inventario.partials.estado-lote', ['lote' => $datos])</div>
             <div class="stat-foot">{{ match (true) {
                 $datos['regularizacion'] && $datos['sin_stock'] => __('Ya no queda stock sin fecha.'),
+                $datos['regularizacion'] && Decimal::comparar($datos['cantidad'], '0') < 0 => __('Salió sin stock registrado: falta registrar la compra o corregir el conteo.'),
                 $datos['regularizacion'] => __('Stock anterior al control por lote'),
                 default => __('Vence el :fecha', ['fecha' => \App\Domain\Inventario\DatosLote::formatear($datos['vencimiento'])]),
             } }}</div>
@@ -70,14 +71,14 @@
                             };
                             $positivo = Decimal::comparar((string) $movimiento->cantidad, '0') > 0;
                             $motivo = TipoOperacionInventario::etiquetaMotivo($movimiento->motivo);
-                            // Una compra solo resta a un lote cuando cubre lo que ya se había usado sin stock registrado.
+                            // Una compra solo resta a un lote cuando cubre lo que ya había salido (venta o producción) sin stock registrado.
                             $cubre = $tipo === TipoOperacionInventario::Compra && ! $positivo && $movimiento->motivo === null;
                         @endphp
                         <tr wire:key="movimiento-lote-{{ $movimiento->id }}">
                             <td data-label="{{ __('Fecha') }}">{{ \Illuminate\Support\Carbon::parse($movimiento->created_at, 'UTC')->timezone(config('mozistock.business_timezone'))->format('d/m/Y H:i') }}</td>
                             <td data-label="{{ __('Documento') }}"><span class="badge info">{{ $tipo->etiqueta() }}</span>
                                 <small style="display:block;margin-top:5px">@if ($enlace)<a class="link" href="{{ $enlace }}">{{ $codigo }}</a>@else{{ $codigo }}@endif{{ $motivo ? ' · '.$motivo : '' }}</small>
-                                @if ($cubre)<small style="display:block;color:var(--faint);margin-top:3px">{{ __('Cubre lo que ya se había usado sin stock registrado') }}</small>@endif
+                                @if ($cubre)<small style="display:block;color:var(--faint);margin-top:3px">{{ __('Cubre lo que ya había salido sin stock registrado') }}</small>@endif
                                 @if ($movimiento->nota && $enlace === null)<small style="display:block;color:var(--faint);margin-top:3px">{{ $movimiento->nota }}</small>@endif</td>
                             <td data-label="{{ __('Cliente o proveedor') }}">{{ $movimiento->cliente ?? $movimiento->proveedor ?? match (true) {
                                 $tipo === TipoOperacionInventario::Traspaso && $movimiento->destino !== null => __('Traspaso a :destino', ['destino' => $movimiento->destino]),

@@ -7,7 +7,7 @@ use App\Domain\Caja\Actions\GuardarCaja;
 use App\Domain\Identidad\Actions\GuardarUsuarioEmpresa;
 use App\Domain\Tenancy\Actions\GuardarSucursal;
 use App\Enums\TipoCuenta;
-use App\Livewire\Empresa\Usuarios;
+use App\Livewire\Empresa\UsuarioFormulario;
 use App\Livewire\Ventas\Pos;
 use App\Models\Caja;
 use App\Models\MovimientoCaja;
@@ -83,8 +83,7 @@ test('in user creation form selecting a branch auto-selects its single cash regi
     $sucursal = Sucursal::factory()->create(['empresa_id' => $empresa->id]);
     $caja = $sucursal->cajaPrincipal();
 
-    Livewire::actingAs($admin)->test(Usuarios::class)
-        ->call('crear')
+    Livewire::actingAs($admin)->test(UsuarioFormulario::class)
         ->set('tipo', 'usuario')
         ->set('sucursal_id', (string) $sucursal->id)
         ->assertSet('caja_id', (string) $caja->id);

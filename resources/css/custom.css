@@ -804,3 +804,12 @@ input[type="checkbox"].toggle:disabled {
 .cyclone-marcados-tabla .input.invalid{border-color:var(--danger,#e5484d)}
 .cyclone-marcados-tabla .auth-error{margin:4px 0 0;font-size:11.5px}
 @media(max-width:640px){.cyclone-marcados-tabla td:first-child{min-width:140px}.cyclone-marcados-tabla .input{min-width:90px}}
+
+/* Ficha de contacto: todos sus datos a la vista (etiqueta arriba, valor abajo). */
+.ficha-datos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px 22px;margin:0}
+.ficha-datos dt{color:var(--faint);font-size:11px;font-weight:650}
+.ficha-datos dd{margin:5px 0 0;color:var(--text-strong);font-size:13.5px;font-weight:650;line-height:1.45;overflow-wrap:anywhere}
+.ficha-datos dd.vacio{color:var(--faint);font-weight:500}
+.ficha-datos .link{font-size:inherit}
+@media(max-width:1000px){.ficha-datos{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.ficha-datos{gap:15px 16px}.ficha-datos .ancho{grid-column:1/-1}}

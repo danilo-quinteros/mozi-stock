@@ -29,6 +29,7 @@
     <li><b>Vino de otra sucursal:</b> registra el traspaso.</li>
     <li><b>No sabes qué pasó:</b> cuenta lo que hay, pulsa <x-ayuda.ui>Corregir</x-ayuda.ui> en Productos y escribe la cantidad. El sistema calcula el ajuste.</li>
 </ul>
+<p>En un producto con <b>lote y vencimiento</b>, lo que se vendió sin registrar aparece como <b>Sin lote</b>. Al registrar la compra se descuenta solo del lote que entra: si faltaban 3 y llegan 20, quedan 17. Si corriges por conteo, el sistema pide el lote y el vencimiento de lo que contaste; con 0 no los pide. Si hay unidades vencidas en el estante, cuéntalas también o dales de baja primero.</p>
 <x-ayuda.nota tipo="consejo">Usa una sola forma. Si corriges el conteo y después registras la misma compra, el stock se suma dos veces.</x-ayuda.nota>
 
 <h2>Nuevo traspaso entre sucursales</h2>

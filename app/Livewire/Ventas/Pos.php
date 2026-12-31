@@ -689,7 +689,7 @@ class Pos extends Component
      */
     public function confirmar(VenderEnPos $accion, bool $precioCeroAceptado = false, bool $sinStockAceptado = false): void
     {
-        $aceptados = $sinStockAceptado ? array_column($this->productosSinStock, 'id') : [];
+        $avisados = $sinStockAceptado ? $this->productosSinStock : [];
         $this->productosPrecioCero = [];
         $this->productosSinStock = [];
         $caja = $this->cajaActual();
@@ -747,7 +747,7 @@ class Pos extends Component
         $datosFactura = $this->datosFactura();
         $faltan = $this->faltantesPorConfirmar($this->sucursal_id === null ? null : (int) $this->sucursal_id);
 
-        if (array_diff(array_column($faltan, 'id'), $aceptados) !== []) {
+        if ($this->faltaAvisar($faltan, $avisados)) {
             $this->productosSinStock = $faltan;
 
             return;
@@ -775,7 +775,7 @@ class Pos extends Component
             'electronico' => $this->pago_electronico,
             'clave' => $this->claveConfirmacion,
             'vencimiento' => $this->pago_en_cuotas ? $this->pago_vencimiento : null,
-        ], $datosFactura, entregado: $this->entregado, nombreMesa: $this->nombreMesa, sinStockAceptado: $aceptados);
+        ], $datosFactura, entregado: $this->entregado, nombreMesa: $this->nombreMesa, sinStockAceptado: array_column($avisados, 'id'));
 
         // Venta lista: su pestaña se cierra y se vuelve a la venta en espera más cercana, o a una nueva vacía con
         // claves nuevas si no queda ninguna.

@@ -86,7 +86,8 @@ final class StockLotes
 
     /**
      * Lotes con stock de un producto en todas las sucursales activas, para la ficha del producto (§ 4): por sucursal y
-     * en el orden de una salida automática.
+     * en el orden de una salida automática. Incluye «Sin lote» bajo cero (vendido o usado sin stock registrado), para que
+     * la suma coincida con el stock de la sucursal.
      *
      * @return list<array{id: int, numero: string|null, vencimiento: string|null, regularizacion: bool, cantidad: string, vencido: bool, sucursal: string}>
      */
@@ -105,7 +106,7 @@ final class StockLotes
             ->where('s.empresa_id', $empresaId)
             ->where('s.activa', true)
             ->where('sl.producto_id', $productoId)
-            ->where('sl.cantidad', '>', 0)
+            ->where('sl.cantidad', '<>', 0)
             ->get(['l.id', 'l.numero', 'l.vencimiento', 'l.es_regularizacion', 'sl.cantidad', 's.nombre as sucursal'])
             ->map(fn (stdClass $fila): array => self::fila($fila, $hoy) + ['sucursal' => (string) $fila->sucursal])
             ->all();

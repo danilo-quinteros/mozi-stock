@@ -9,8 +9,14 @@
                 <span>{{ __('hay :hay · vendes :vendes · quedará en :quedara', [
                     'hay' => Decimal::formatear($falta['hay']), 'vendes' => Decimal::formatear($falta['vendes']), 'quedara' => Decimal::formatear($falta['quedara']),
                 ]) }}</span>
+                @if ($falta['vencidas'] !== null)
+                    <span class="danger-text" data-test="aviso-vencidas-{{ $falta['id'] }}">{{ __('Hay :cantidad en lotes vencidos en esta sucursal. Revisa la fecha del producto antes de entregarlo.', ['cantidad' => Decimal::formatear($falta['vencidas'])]) }}</span>
+                @endif
             </li>
         @endforeach
     </ul>
     <p>{{ __('Confirma que tienes el producto en la mano. El stock queda en negativo hasta que se registre la compra o se corrija el conteo.') }}</p>
+    @if (in_array(true, array_column($faltantes, 'conLote'), true))
+        <p>{{ __('En los productos con lote y vencimiento, lo que falta queda «Sin lote».') }}</p>
+    @endif
 </div></div>

@@ -1,5 +1,4 @@
 @use('App\Support\Decimal')
-@use('App\Domain\Catalogo\Consultas\ListadoProductos')
 <x-layouts::app title="{{ __('Inicio') }}">
     @if ($guiaPendiente)
         {{-- Mientras la guía no termina, el Inicio solo muestra la guía (onboarding.html). --}}
@@ -122,7 +121,7 @@
                     @endif
                 </div></article>
             @endif
-            <article class="card stat"><div class="row between"><span class="stat-label">{{ __('Stock bajo') }}</span><x-icon name="box" /></div><div @class(['stat-value', 'danger-text' => $panel['alertas'] > 0])>{{ $panel['alertas'] }}</div><div class="stat-foot">{{ $esVendedor ? __('Productos en o bajo su mínimo en tu sucursal') : __('Productos en o bajo su mínimo') }}</div></article>
+            <article class="card stat"><div class="row between"><span class="stat-label">{{ __('Stock bajo') }}</span><x-icon name="box" /></div><div @class(['stat-value', 'danger-text' => $panel['reponer']['total'] > 0])>{{ $panel['reponer']['total'] }}</div><div class="stat-foot">{{ $esVendedor ? __('Productos en o bajo su mínimo en tu sucursal') : __('Productos en o bajo su mínimo') }}</div></article>
         </div>
 
         <div class="wide-left inicio-columnas">
@@ -180,21 +179,15 @@
             </div>
 
             <div class="stack">
-                <section class="card card-pad inicio-lista" aria-labelledby="inicio-stock">
-                    <div class="card-head">
-                        <div class="heading" id="inicio-stock"><span class="heading-icon"><x-icon name="box" /></span>{{ __('Reponer pronto') }}</div>
-                        @if ($panel['alertas'] > 0)<a class="link small" href="{{ $esVendedor ? route('productos.index') : route('reportes', ['pestana' => 'inventario', 'alertas' => 1]) }}">{{ __('Ver todo') }} <x-icon name="arrow" size="sm" /></a>@endif
-                    </div>
-                    @forelse ($panel['stockBajo'] as $producto)
-                        @php($alerta = ListadoProductos::alerta((string) $producto->stock, (string) $producto->minimo))
-                        <div class="list-line">
-                            <span class="grow"><b class="inicio-nombre">{{ $producto->nombre }}</b><small>{{ __('Mínimo :minimo', ['minimo' => Decimal::formatear((string) $producto->minimo)]) }}@unless ($esVendedor || $panel['sucursal']) · {{ $producto->sucursal }}@endunless</small></span>
-                            <span class="badge {{ $alerta === 'sin_stock' ? 'danger' : 'warning' }}">{{ $alerta === 'sin_stock' ? __('Sin stock') : __('Quedan :cantidad', ['cantidad' => Decimal::formatear((string) $producto->stock).' '.$producto->abreviatura]) }}</span>
-                        </div>
-                    @empty
-                        <div class="inicio-ok"><x-icon name="check" /><div><b>{{ __('Todo en orden') }}</b><p>{{ __('Ningún producto está en o bajo su stock mínimo.') }}</p></div></div>
-                    @endforelse
-                </section>
+                @php($materias = $panel['reponerMaterias'] ?? null)
+                <x-reponer-pronto id="inicio-stock" data-test="reponer-productos" :filas="$panel['reponer']['filas']" :subtitulo="$materias === null ? null : __('Productos')"
+                    :con-sucursal="! $esVendedor && ! $panel['sucursal']" :vacio="__('Ningún producto está en o bajo su stock mínimo.')"
+                    :enlace="match (true) { $panel['reponer']['total'] === 0 => null, $esVendedor => route('productos.index'), default => route('reportes', ['pestana' => 'inventario', 'ver' => 'reponer']) }" />
+                @if ($materias !== null)
+                    <x-reponer-pronto id="inicio-materias" data-test="reponer-materias" icono="scale" :filas="$materias['filas']" :subtitulo="__('Materias primas')"
+                        :con-sucursal="! $panel['sucursal']" :vacio="__('Ninguna materia prima está en o bajo su stock mínimo.')"
+                        :enlace="$materias['total'] === 0 ? null : route('reportes', ['pestana' => 'inventario', 'ver' => 'reponer', 'tipo' => 'materias'])" />
+                @endif
 
                 <section class="card card-pad" aria-labelledby="inicio-top">
                     <div class="card-head">

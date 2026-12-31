@@ -80,10 +80,10 @@ final class Manual
             self::tema('reportes-de-produccion', 'Producción', 'Reportes de producción', 'Lo producido, el rendimiento, el costo y el consumo teórico contra el real.', 'chart', ['produccion.reportes'], 'reporte produccion rendimiento costo consumo', Capacidad::Produccion),
 
             // Gestión
-            self::tema('clientes', 'Gestión', 'Clientes', 'Directorio de clientes con su ficha, ventas, cobros y saldo.', 'users', ['clientes.index', 'clientes.ver'], 'cliente ci nit ficha historial'),
+            self::tema('clientes', 'Gestión', 'Clientes', 'Directorio de clientes con su ficha, ventas, cobros y saldo.', 'users', ['clientes.index', 'clientes.crear', 'clientes.ver', 'clientes.editar'], 'cliente ci nit ficha historial'),
             self::tema('proveedores', 'Gestión', 'Proveedores', 'Directorio de proveedores y sus compras.', 'building', ['proveedores.index', 'proveedores.ver'], 'proveedor nit compras ficha'),
             self::tema('sucursales-y-cajas', 'Gestión', 'Sucursales y cajas', 'Crea sucursales y cajas, y asigna qué vendedor cobra en cada una.', 'store', ['sucursales.index'], 'sucursal caja compartida individual vendedor asignar'),
-            self::tema('usuarios-y-roles', 'Gestión', 'Usuarios y roles', 'Crea usuarios, asígnales rol, sucursal y caja, y define qué puede hacer cada rol.', 'shield', ['usuarios.index', 'usuarios.roles.crear', 'usuarios.roles.editar'], 'usuario rol permiso vendedor encargado administrador contraseña'),
+            self::tema('usuarios-y-roles', 'Gestión', 'Usuarios y roles', 'Crea usuarios, asígnales rol, sucursal y caja, y define qué puede hacer cada rol.', 'shield', ['usuarios.index', 'usuarios.crear', 'usuarios.editar', 'usuarios.roles.crear', 'usuarios.roles.editar'], 'usuario rol permiso vendedor encargado administrador contraseña'),
 
             // Reportes
             self::tema('caja-y-arqueo', 'Reportes', 'Caja y arqueo', 'Cuánto entró y salió, el efectivo que debe haber en cada caja y los cierres de turno.', 'cash', [], 'caja arqueo cierre turno faltante sobrante movimientos dinero'),
@@ -166,7 +166,7 @@ final class Manual
     /**
      * Pantallas que solo abre el administrador (las protege su policy, no un permiso del rol).
      */
-    private const SOLO_ADMINISTRADOR = ['sucursales.index', 'usuarios.index', 'usuarios.roles.crear', 'configuracion', 'configuracion.tallas-colores', 'suscripcion', 'facturacion'];
+    private const SOLO_ADMINISTRADOR = ['sucursales.index', 'usuarios.index', 'usuarios.crear', 'usuarios.roles.crear', 'configuracion', 'configuracion.tallas-colores', 'suscripcion', 'facturacion'];
 
     /**
      * Enlace «Abrir esta pantalla» del tema: la primera ruta del tema sin parámetros que el usuario puede abrir.

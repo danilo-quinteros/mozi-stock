@@ -12,9 +12,11 @@ use App\Domain\Reportes\Consultas\InventarioSucursales;
 use App\Domain\Reportes\Consultas\Salidas;
 use App\Domain\Reportes\Consultas\VentasPeriodo;
 use App\Domain\Reportes\Periodo;
+use App\Enums\Capacidad;
 use App\Enums\MetodoPago;
 use App\Enums\Permiso;
 use App\Models\CuentaPagar;
+use App\Models\Producto;
 use App\Models\User;
 use App\Models\Venta;
 use App\Support\Csv;
@@ -139,6 +141,8 @@ class ReportesCsvController extends Controller
         $sufijo = $periodo->desde->format('Y-m-d').'_'.$periodo->hasta->format('Y-m-d');
 
         $pestana = (string) $request->query('pestana', 'ventas');
+        $reponer = $request->query('ver') === 'reponer';
+        $clase = InventarioSucursales::clase((string) $request->query('tipo', 'productos'), (bool) $actor->empresa?->tieneCapacidad(Capacidad::Produccion));
 
         return match (true) {
             $pestana === 'ventas' && $request->query('vista') === 'devoluciones' => Csv::descargar("devoluciones-{$sufijo}.csv",
@@ -160,11 +164,14 @@ class ReportesCsvController extends Controller
                             (string) $f->total, (string) $f->devuelto, Decimal::redondear((string) $f->cobrado), (string) $f->saldo_pendiente];
                     }
                 }),
-            $pestana === 'inventario' => Csv::descargar('inventario.csv', [__('Producto'), 'SKU', __('Sucursal'), __('Existencias'), __('Unidad'), __('Mínimo'), __('Estado')],
-                function () use ($empresaId, $sucursalId, $buscar, $request): iterable {
-                    foreach (InventarioSucursales::consulta($empresaId, $sucursalId, $buscar, $request->boolean('alertas'))->cursor() as $f) {
+            // Con productos y materias primas juntos, una columna más dice qué es cada fila, como en la pantalla.
+            $pestana === 'inventario' => Csv::descargar($reponer ? 'reponer-pronto.csv' : 'inventario.csv',
+                [__('Producto'), 'SKU', __('Sucursal'), __('Existencias'), __('Unidad'), __('Mínimo'), __('Estado'), ...($clase === null ? [__('Tipo')] : [])],
+                function () use ($empresaId, $sucursalId, $buscar, $reponer, $clase): iterable {
+                    foreach (InventarioSucursales::consulta($empresaId, $sucursalId, $buscar, $reponer, $clase)->cursor() as $f) {
                         yield [$f->nombre, $f->sku, $f->sucursal, (string) $f->stock, $f->abreviatura, (string) $f->minimo,
-                            ListadoProductos::etiquetaAlerta((string) $f->stock, (string) $f->minimo)];
+                            ListadoProductos::etiquetaAlerta((string) $f->stock, (string) $f->minimo),
+                            ...($clase === null ? [$f->clase === Producto::CLASE_MATERIA_PRIMA ? __('Materia prima') : __('Producto')] : [])];
                     }
                 }),
             $pestana === 'creditos' => $request->query('agrupar') === 'cliente'

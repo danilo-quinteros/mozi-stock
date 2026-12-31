@@ -22,7 +22,7 @@
 <ul>
     <li><x-ayuda.ui>Ventas</x-ayuda.ui>: las ventas del período o sus devoluciones, con el valor vendido, lo devuelto y la venta neta.</li>
     <li><x-ayuda.ui>Cobros</x-ayuda.ui>: cada cobro con su fecha, origen, cliente, sucursal, quién lo recibió y el método.</li>
-    <li><x-ayuda.ui>Inventario</x-ayuda.ui>: existencias a hoy por sucursal y alertas de mínimo (no dependen del rango de fechas).</li>
+    <li><x-ayuda.ui>Inventario</x-ayuda.ui>: existencias a hoy por sucursal (no dependen del rango de fechas). Elige <x-ayuda.ui>Reponer pronto</x-ayuda.ui> para ver solo lo que está en o bajo su mínimo, primero lo más urgente. Si tu empresa usa producción, elige también <x-ayuda.ui>Productos</x-ayuda.ui>, <x-ayuda.ui>Materias primas</x-ayuda.ui> o ambos. El CSV sale con los mismos filtros.</li>
     <li><x-ayuda.ui>Créditos</x-ayuda.ui>: saldos por cobrar a hoy, por documento o agrupados por cliente.</li>
 </ul>
 <x-ayuda.nota tipo="importante" titulo="Vendido ≠ cobrado">Una venta a crédito de Bs 200 con Bs 50 de inicial suma Bs 200 al valor vendido del día, pero solo Bs 50 a los cobros. Cada abono posterior suma a los cobros del día en que se recibe. Ver <x-ayuda.enlace tema="conceptos-clave">Conceptos clave</x-ayuda.enlace>.</x-ayuda.nota>

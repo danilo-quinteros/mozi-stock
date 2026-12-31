@@ -7,7 +7,9 @@ use App\Domain\Reportes\Consultas\Cobros;
 use App\Domain\Reportes\Consultas\InventarioSucursales;
 use App\Domain\Reportes\Consultas\VentasPeriodo;
 use App\Domain\Reportes\Periodo;
+use App\Enums\Capacidad;
 use App\Livewire\Concerns\UsaSucursalActiva;
+use App\Models\Producto;
 use App\Models\Sucursal;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -72,8 +74,13 @@ class Panel extends Component
     #[Url(except: 'ventas')]
     public string $vista = 'ventas';
 
-    #[Url(as: 'alertas', except: false)]
-    public bool $soloAlertas = false;
+    /** Inventario: todas las existencias o «Reponer pronto» (lo que está en o bajo su mínimo, primero lo más urgente). */
+    #[Url(as: 'ver', except: 'todo')]
+    public string $existencias = 'todo';
+
+    /** Inventario: clave de InventarioSucursales::TIPOS. Solo se ofrece con Producción activa. */
+    #[Url(except: 'productos')]
+    public string $tipo = 'productos';
 
     public function mount(): void
     {
@@ -91,6 +98,14 @@ class Panel extends Component
 
         if ($this->vista !== 'devoluciones') {
             $this->vista = 'ventas';
+        }
+
+        if ($this->existencias !== 'reponer') {
+            $this->existencias = 'todo';
+        }
+
+        if (! array_key_exists($this->tipo, InventarioSucursales::TIPOS)) {
+            $this->tipo = 'productos';
         }
     }
 
@@ -163,12 +178,15 @@ class Panel extends Component
         $empresaId = (int) $actor->empresa_id;
         $periodo = Periodo::rango($this->desde, $this->hasta);
         $sucursalId = $this->sucursalFiltro();
+        $conMaterias = (bool) $actor->empresa?->tieneCapacidad(Capacidad::Produccion);
+        $clase = InventarioSucursales::clase($this->tipo, $conMaterias);
+        $reponer = $this->existencias === 'reponer';
 
         $filas = match ($this->pestana) {
             'ventas' => $this->vista === 'devoluciones'
                 ? VentasPeriodo::devoluciones($empresaId, $periodo, $sucursalId, $this->buscar)->paginate(25)
                 : VentasPeriodo::consulta($empresaId, $periodo, $sucursalId, $this->buscar)->paginate(25),
-            'inventario' => InventarioSucursales::consulta($empresaId, $sucursalId, $this->buscar, $this->soloAlertas)->paginate(25),
+            'inventario' => InventarioSucursales::consulta($empresaId, $sucursalId, $this->buscar, $reponer, $clase)->paginate(25),
             'creditos' => $this->agrupar === 'cliente'
                 ? CuentasPorCobrar::porCliente($empresaId, $sucursalId, $this->buscar)->paginate(25)
                 : CuentasPorCobrar::consulta($empresaId, 'abiertas', $sucursalId, $this->buscar)->paginate(25),
@@ -191,10 +209,14 @@ class Panel extends Component
             'ventas' => VentasPeriodo::totales($empresaId, $periodo, $sucursalId),
             'pendientes' => VentasPeriodo::pendientes($empresaId, $sucursalId),
             'filas' => $filas,
+            'conMaterias' => $conMaterias,
+            'clase' => $clase,
+            'reponer' => $reponer,
             'sucursales' => Sucursal::query()->orderBy('nombre')->get(['id', 'nombre']),
             'filtrosCsv' => array_filter(['pestana' => $this->pestana, 'desde' => $periodo->desde->format('Y-m-d'),
                 'hasta' => $periodo->hasta->format('Y-m-d'), 'sucursal' => $this->sucursal, 'q' => trim($this->buscar),
-                'alertas' => $this->pestana === 'inventario' && $this->soloAlertas ? '1' : null,
+                'ver' => $this->pestana === 'inventario' && $reponer ? 'reponer' : null,
+                'tipo' => $this->pestana === 'inventario' && $clase !== Producto::CLASE_VENTA ? $this->tipo : null,
                 'agrupar' => $this->pestana === 'creditos' && $this->agrupar === 'cliente' ? 'cliente' : null,
                 'vista' => $this->pestana === 'ventas' && $this->vista === 'devoluciones' ? 'devoluciones' : null]),
         ]);

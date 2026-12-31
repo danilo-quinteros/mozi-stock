@@ -50,14 +50,6 @@ class Cliente extends Model
         ];
     }
 
-    /** «Ciudad, municipio, zona» con lo que tenga registrado; sin nada, null. */
-    public function ubicacion(): ?string
-    {
-        $partes = array_unique(array_filter([$this->ciudad, $this->municipio, $this->zona], fn (?string $parte): bool => filled($parte)));
-
-        return $partes === [] ? null : implode(', ', $partes);
-    }
-
     /**
      * @return HasMany<Venta, $this>
      */

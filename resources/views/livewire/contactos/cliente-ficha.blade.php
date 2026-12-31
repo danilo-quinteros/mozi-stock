@@ -4,18 +4,17 @@
         <div>
             <div class="eyebrow">{{ __('Ficha de cliente') }}</div>
             <h1>{{ $cliente->nombre }}<span class="accent-text">.</span></h1>
-            <p class="lead">{{ $cliente->documento ? 'CI/NIT '.$cliente->documento : __('Sin CI/NIT') }} · {{ $cliente->telefono ?? __('Sin teléfono') }} · {{ $cliente->correo ?? __('Sin correo') }}</p>
-            @php($masDatos = array_filter([$cliente->categoria?->etiqueta(), $cliente->ubicacion(), $cliente->direccion]))
-            @if ($masDatos !== [])<p class="lead" data-test="mas-datos">{{ implode(' · ', $masDatos) }}</p>@endif
         </div>
         <div class="page-actions">
             <a class="btn ghost" href="{{ route('clientes.index') }}"><x-icon name="arrow-left" /> {{ __('Clientes') }}</a>
-            @can('update', $cliente)<button class="btn soft" type="button" wire:click="editar"><x-icon name="edit" /> {{ __('Editar') }}</button>@endcan
+            @can('update', $cliente)<a class="btn soft" href="{{ route('clientes.editar', ['cliente' => $cliente, 'desde' => 'ficha']) }}"><x-icon name="edit" /> {{ __('Editar') }}</a>@endcan
             @if ($cambiaEstado)
                 <button class="btn ghost" type="button" wire:click="$set('confirmandoEstado', true)">{{ $cliente->activo ? __('Desactivar') : __('Activar') }}</button>
             @endif
         </div>
     </div>
+
+    @include('livewire.contactos.partials.datos-cliente')
 
     <div class="grid four" style="margin-bottom:18px">
         <article class="card stat"><span class="stat-label">{{ __('Valor vendido') }}</span><div class="stat-value">{{ Decimal::bs($totales['vendido']) }}</div><div class="stat-foot">{{ __('Actividad comercial, no ingreso') }}</div></article>
@@ -57,10 +56,6 @@
             </div>
         @endif
     </section>
-
-    @if ($formCliente)
-        @include('livewire.contactos.partials.formulario-cliente', ['titulo' => 'Editar cliente', 'accion' => 'guardar'])
-    @endif
 
     @if ($confirmandoEstado)
         <x-modal :titulo="($cliente->activo ? 'Desactivar ' : 'Activar ').$cliente->nombre" cerrar="cerrar"

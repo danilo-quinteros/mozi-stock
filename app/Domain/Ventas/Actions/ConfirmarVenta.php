@@ -8,6 +8,7 @@ use App\Domain\Creditos\Actions\RegistrarCuentaCobrar;
 use App\Domain\Despachos\HistorialEntrega;
 use App\Domain\Facturacion\Actions\RegistrarFacturaVenta;
 use App\Domain\Facturacion\DatosFactura;
+use App\Domain\Inventario\Consultas\StockLotes;
 use App\Domain\Inventario\LibroStock;
 use App\Domain\Tenancy\CapacidadesEmpresa;
 use App\Domain\Tenancy\ResolverSucursal;
@@ -61,8 +62,9 @@ use RuntimeException;
  *
  * Venta sin stock registrado (decisión del propietario, 29/12/2026): si quien confirma aceptó el aviso, manda los
  * productos que aceptó dejar en negativo ($sinStockAceptado). Solo valen con el interruptor de la empresa y el permiso
- * «Vender sin stock» (VentaSinStock), nunca para productos que se llevan por lote, y lo que quedó bajo cero se audita
- * con la venta. Cualquier otro faltante la rechaza como siempre. Cobro, caja y factura no cambian.
+ * «Vender sin stock» (VentaSinStock), y lo que quedó bajo cero se audita con la venta. Los que se llevan por lote necesitan
+ * además la casilla de la empresa (31/12/2026): su faltante queda «Sin lote» y la auditoría anota si había vencidas.
+ * Cualquier otro faltante la rechaza como siempre. Cobro, caja y factura no cambian.
  */
 final class ConfirmarVenta
 {
@@ -76,6 +78,7 @@ final class ConfirmarVenta
         private readonly CapacidadesEmpresa $capacidades,
         private readonly HistorialEntrega $historial,
         private readonly VentaSinStock $sinStock,
+        private readonly StockLotes $stockLotes,
     ) {}
 
     /**
@@ -224,6 +227,7 @@ final class ConfirmarVenta
             'nota' => 'Pedido '.$pedido->codigo(),
             'clave' => $pago['clave'],
             'sin_stock' => $sinStock,
+            'sin_stock_lotes' => $sinStock !== [] && $this->sinStock->permitidaConLotes($actor),
         ], $cambios);
 
         $venta = new Venta;
@@ -306,22 +310,31 @@ final class ConfirmarVenta
     }
 
     /**
-     * Productos que esta venta dejó bajo cero, para la auditoría: quién la confirmó y con qué saldo quedaron.
+     * Productos que esta venta dejó bajo cero, para la auditoría: quién la confirmó y con qué saldo quedaron. En un
+     * producto con lote cuenta el saldo «Sin lote», aunque el total siga positivo por unidades vencidas, y se anotan
+     * las vencidas que había en la sucursal (el aviso las mostró).
      *
      * @param  list<array{producto_id: int, nombre: string}>  $cambios
-     * @return list<array{producto_id: int, producto: string, saldo: string}>
+     * @return list<array{producto_id: int, producto: string, saldo: string, vencidas?: string}>
      */
     private function negativos(OperacionInventario $operacion, array $cambios): array
     {
         $nombres = array_column($cambios, 'nombre', 'producto_id');
+        $saldos = [];
 
-        return array_values(DB::table('movimientos_stock')
-            ->where('empresa_id', $operacion->empresa_id)->where('operacion_id', $operacion->id)
-            ->where('saldo_posterior', '<', 0)->orderBy('producto_id')
-            ->get(['producto_id', 'saldo_posterior'])
-            ->map(fn (object $m): array => [
-                'producto_id' => (int) $m->producto_id, 'producto' => $nombres[(int) $m->producto_id] ?? '', 'saldo' => (string) $m->saldo_posterior,
-            ])->all());
+        foreach (['movimientos_stock_lotes', 'movimientos_stock'] as $tabla) {
+            $saldos += DB::table($tabla)
+                ->where('empresa_id', $operacion->empresa_id)->where('operacion_id', $operacion->id)
+                ->where('cantidad', '<', 0)->where('saldo_posterior', '<', 0)
+                ->pluck('saldo_posterior', 'producto_id')->map(fn (mixed $saldo): string => (string) $saldo)->all();
+        }
+
+        ksort($saldos);
+        $vencidas = $saldos === [] ? [] : $this->stockLotes->vencidas((int) $operacion->empresa_id, (int) $operacion->sucursal_id, array_keys($saldos));
+
+        return array_map(fn (int $id, string $saldo): array => [
+            'producto_id' => $id, 'producto' => (string) ($nombres[$id] ?? ''), 'saldo' => $saldo,
+        ] + (isset($vencidas[$id]) ? ['vencidas' => $vencidas[$id]] : []), array_keys($saldos), array_values($saldos));
     }
 
     /**

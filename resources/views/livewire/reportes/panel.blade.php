@@ -109,7 +109,13 @@
                 <div class="ventas-neto-total"><span>{{ __('Venta neta') }}</span><b>{{ Decimal::bs($ventas['venta_neta']) }}</b><small>{{ __('Actividad comercial, no es ingreso') }}</small></div>
             </div>
         @elseif ($pestana === 'inventario')
-            <div class="notice"><x-icon name="info" /><div><b>{{ __('Stock actual por sucursal') }}</b><p>{{ __('Existencias a hoy (no dependen del rango de fechas). Las alertas usan el mínimo de cada sucursal o el general del producto.') }}</p></div></div>
+            <div class="notice"><x-icon name="info" /><div>
+                @if ($reponer)
+                    <b>{{ __('Reponer pronto') }}</b><p>{{ __('Lo que está hoy en o bajo su mínimo, primero lo más urgente. Cada sucursal muestra solo lo que maneja: lo que nunca tuvo no aparece.') }}</p>
+                @else
+                    <b>{{ __('Stock actual por sucursal') }}</b><p>{{ __('Existencias a hoy (no dependen del rango de fechas). Las alertas usan el mínimo de cada sucursal o el general del producto.') }}</p>
+                @endif
+            </div></div>
         @else
             <div class="notice"><x-icon name="info" /><div><b>{{ __('Saldos por cobrar a hoy') }}</b><p>{{ __('Los abonos cuentan como cobros en el día en que se recibieron, no en la fecha de la venta.') }}</p></div></div>
         @endif
@@ -126,7 +132,17 @@
                     <option value="devoluciones">{{ __('Devoluciones del período') }}</option>
                 </select>
             @elseif ($pestana === 'inventario')
-                <label class="row" style="font-size:12px"><input type="checkbox" wire:model.live="soloAlertas"> {{ __('Solo en o bajo el mínimo') }}</label>
+                <select class="select" wire:model.live="existencias" aria-label="{{ __('Ver todo el inventario o lo que hay que reponer') }}" style="max-width:190px">
+                    <option value="todo">{{ __('Todo el inventario') }}</option>
+                    <option value="reponer">{{ __('Reponer pronto') }}</option>
+                </select>
+                @if ($conMaterias)
+                    <select class="select" wire:model.live="tipo" aria-label="{{ __('Productos o materias primas') }}" style="max-width:240px" data-test="reporte-tipo">
+                        <option value="productos">{{ __('Productos') }}</option>
+                        <option value="materias">{{ __('Materias primas') }}</option>
+                        <option value="ambos">{{ __('Productos y materias primas') }}</option>
+                    </select>
+                @endif
             @elseif ($pestana === 'creditos')
                 <select class="select" wire:model.live="agrupar" aria-label="{{ __('Agrupar saldos') }}" style="max-width:200px">
                     <option value="documento">{{ __('Por documento') }}</option>
@@ -197,14 +213,14 @@
                         @forelse ($filas as $fila)
                             @php($alerta = ListadoProductos::alerta((string) $fila->stock, (string) $fila->minimo))
                             <tr wire:key="r-inv-{{ $fila->id }}-{{ $loop->index }}">
-                                <td><b>{{ $fila->nombre }}</b><small style="display:block;color:var(--faint);margin-top:4px">{{ $fila->sku }}</small></td>
+                                <td><b>{{ $fila->nombre }}</b><small style="display:block;color:var(--faint);margin-top:4px">{{ $fila->sku }}@if ($clase === null && $fila->clase === \App\Models\Producto::CLASE_MATERIA_PRIMA) · {{ __('Materia prima') }}@endif</small></td>
                                 <td>{{ $fila->sucursal }}</td>
                                 <td>{{ Decimal::formatear((string) $fila->stock) }} {{ $fila->abreviatura }}</td>
                                 <td>{{ Decimal::formatear((string) $fila->minimo) }}</td>
                                 <td><span class="badge {{ $alerta === 'normal' ? 'info' : 'danger' }}">{{ ListadoProductos::etiquetaAlerta((string) $fila->stock, (string) $fila->minimo) }}</span></td>
                             </tr>
                         @empty
-                            <tr><td colspan="5"><div class="empty">{{ __('Sin productos para mostrar.') }}</div></td></tr>
+                            <tr><td colspan="5"><div class="empty">{{ $reponer && trim($buscar) === '' ? __('Nada por reponer: todo está sobre su mínimo.') : __('Sin productos para mostrar.') }}</div></td></tr>
                         @endforelse
                     </tbody>
                 @elseif ($agrupar === 'cliente')

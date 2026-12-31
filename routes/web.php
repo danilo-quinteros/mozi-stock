@@ -53,6 +53,7 @@ use App\Livewire\Compras\Detalle as CompraDetalle;
 use App\Livewire\Compras\Lista as CompraLista;
 use App\Livewire\Compras\NuevaCompra;
 use App\Livewire\Contactos\ClienteFicha;
+use App\Livewire\Contactos\ClienteFormulario;
 use App\Livewire\Contactos\Clientes;
 use App\Livewire\Contactos\Proveedores;
 use App\Livewire\Contactos\ProveedorFicha;
@@ -67,6 +68,7 @@ use App\Livewire\Empresa\Configuracion;
 use App\Livewire\Empresa\MiSuscripcion;
 use App\Livewire\Empresa\RolFormulario;
 use App\Livewire\Empresa\Sucursales;
+use App\Livewire\Empresa\UsuarioFormulario;
 use App\Livewire\Empresa\Usuarios;
 use App\Livewire\Facturacion\Panel as FacturacionPanel;
 use App\Livewire\Inventario\Movimientos;
@@ -129,6 +131,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::redirect('sucursales/{sucursal}/cajas', '/sucursales')->whereNumber('sucursal')->name('sucursales.cajas');
         Route::livewire('usuarios', Usuarios::class)->name('usuarios.index');
         Route::get('usuarios/exportar', ExportarUsuariosController::class)->middleware('throttle:exportaciones')->name('usuarios.exportar');
+        // Crear y editar un usuario: solo el administrador (UserPolicy); uno de otra empresa → 404.
+        Route::livewire('usuarios/nuevo', UsuarioFormulario::class)->name('usuarios.crear');
+        Route::livewire('usuarios/{usuario}/editar', UsuarioFormulario::class)->whereNumber('usuario')->name('usuarios.editar');
         // Roles de la empresa (ESPECIFICACION_PERMISOS.md § 8): solo el administrador (RolPolicy); otra empresa → 404.
         Route::livewire('usuarios/roles/nuevo', RolFormulario::class)->name('usuarios.roles.crear');
         Route::livewire('usuarios/roles/{rol}', RolFormulario::class)->whereNumber('rol')->name('usuarios.roles.editar');
@@ -249,7 +254,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
         Route::livewire('clientes', Clientes::class)->name('clientes.index');
         Route::get('clientes/exportar', [OperacionesCsvController::class, 'clientes'])->middleware('throttle:exportaciones')->name('clientes.exportar');
+        Route::livewire('clientes/nuevo', ClienteFormulario::class)->middleware('permiso:clientes.gestionar')->name('clientes.crear');
         Route::livewire('clientes/{cliente}', ClienteFicha::class)->whereNumber('cliente')->name('clientes.ver');
+        Route::livewire('clientes/{cliente}/editar', ClienteFormulario::class)->whereNumber('cliente')->middleware('permiso:clientes.gestionar')->name('clientes.editar');
         Route::livewire('proveedores', Proveedores::class)->middleware('permiso:proveedores.gestionar')->name('proveedores.index');
         Route::get('proveedores/exportar', [OperacionesCsvController::class, 'proveedores'])->middleware('throttle:exportaciones')->middleware('permiso:proveedores.gestionar')->name('proveedores.exportar');
         Route::livewire('proveedores/{proveedor}', ProveedorFicha::class)->whereNumber('proveedor')->middleware('permiso:proveedores.gestionar')->name('proveedores.ver');

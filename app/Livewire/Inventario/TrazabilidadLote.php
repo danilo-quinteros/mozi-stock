@@ -9,6 +9,7 @@ use App\Livewire\Concerns\RegularizaLotes;
 use App\Models\Lote;
 use App\Models\OperacionInventario;
 use App\Models\User;
+use App\Support\Decimal;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
@@ -50,7 +51,8 @@ class TrazabilidadLote extends Component
             'lote' => $lote,
             'datos' => [
                 'id' => $lote->id, 'numero' => $lote->numero, 'vencimiento' => $vencimiento,
-                'regularizacion' => $lote->es_regularizacion, 'cantidad' => '0', 'vencido' => DatosLote::vencido($vencimiento),
+                // Solo «Sin lote» puede estar bajo cero (vendido o usado sin stock registrado): basta una sucursal.
+                'regularizacion' => $lote->es_regularizacion, 'cantidad' => (string) (collect($stock)->first(fn (object $f): bool => Decimal::comparar((string) $f->cantidad, '0') < 0)->cantidad ?? '0'), 'vencido' => DatosLote::vencido($vencimiento),
                 'sin_stock' => $stock === [],
             ],
             'producto' => $lote->producto->nombre,

@@ -3,6 +3,7 @@
 namespace App\Domain\Reportes\Consultas;
 
 use App\Domain\Reportes\Periodo;
+use App\Models\Producto;
 use App\Support\Decimal;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
@@ -163,18 +164,16 @@ final class PanelInicio
     }
 
     /**
-     * Productos en o bajo su mínimo, primero los que tienen menos existencias frente a su mínimo.
+     * «Reponer pronto»: lo que está en o bajo su mínimo en las sucursales que lo manejan, primero lo que tiene menos
+     * existencias frente a su mínimo. El total es el de la misma consulta que abre «Ver todo» en Reportes.
      *
-     * @return Collection<int, \stdClass>
+     * @return array{total: int, filas: Collection<int, \stdClass>}
      */
-    public static function stockBajo(int $empresaId, ?int $sucursalId, int $limite = 5): Collection
+    public static function reponer(int $empresaId, ?int $sucursalId, string $clase = Producto::CLASE_VENTA, int $limite = 5): array
     {
-        return InventarioSucursales::consulta($empresaId, $sucursalId, '', true)
-            ->reorder()
-            ->orderByRaw('COALESCE(sn.cantidad, 0) / COALESCE(sn.stock_minimo, p.stock_minimo)')
-            ->orderBy('p.nombre')
-            ->limit($limite)
-            ->get();
+        $consulta = InventarioSucursales::consulta($empresaId, $sucursalId, reponer: true, clase: $clase);
+
+        return ['total' => $consulta->clone()->count(), 'filas' => $consulta->limit($limite)->get()];
     }
 
     /**

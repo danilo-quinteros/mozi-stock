@@ -25,6 +25,7 @@ use Illuminate\Support\Carbon;
  * @property bool $activa
  * @property bool $siat_habilitado
  * @property bool $vender_sin_stock interruptor de Configuración; hace falta además el permiso «Vender sin stock»
+ * @property bool $vender_sin_stock_lotes casilla de Configuración: lo mismo con los productos con lote; depende de la anterior
  * @property bool $producir_sin_stock interruptor de Configuración para producción; lo autoriza quien gestiona producción
  * @property Rubro $rubro
  * @property int $minutos_alerta_cocina pedidos En cocina con más minutos se resaltan (cocina § 4.4)
@@ -47,6 +48,7 @@ class Empresa extends Model
         'activa' => true,
         'siat_habilitado' => false,
         'vender_sin_stock' => false,
+        'vender_sin_stock_lotes' => false,
         'producir_sin_stock' => false,
         // Igual que el valor por defecto de la columna: sin rubro elegido, la empresa es General.
         'rubro' => 'general',
@@ -59,6 +61,7 @@ class Empresa extends Model
             'activa' => 'boolean',
             'siat_habilitado' => 'boolean',
             'vender_sin_stock' => 'boolean',
+            'vender_sin_stock_lotes' => 'boolean',
             'producir_sin_stock' => 'boolean',
             'rubro' => Rubro::class,
             'minutos_alerta_cocina' => 'integer',

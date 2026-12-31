@@ -5,6 +5,7 @@ namespace App\Livewire\Empresa;
 use App\Domain\Tenancy\Actions\ActualizarEmpresa;
 use App\Domain\Tenancy\Actions\CambiarProducirSinStock;
 use App\Domain\Tenancy\Actions\CambiarVenderSinStock;
+use App\Domain\Tenancy\Actions\CambiarVenderSinStockLotes;
 use App\Domain\Tenancy\DatosEmpresa;
 use App\Livewire\Concerns\MuestraAvisos;
 use App\Models\Empresa;
@@ -65,6 +66,18 @@ class Configuracion extends Component
         $this->avisar($permitir
             ? __('Ahora se puede vender sin stock registrado. Los administradores ya pueden; al resto dale el permiso «Vender sin stock» en Roles.')
             : __('Ya no se puede vender sin stock registrado.'));
+    }
+
+    /** Casilla «También los productos con lote y vencimiento», debajo de la anterior. También recibe el valor final. */
+    public function cambiarVenderSinStockLotes(CambiarVenderSinStockLotes $accion, bool $permitir): void
+    {
+        if (! $accion->ejecutar($this->actor(), $this->empresa(), $permitir)) {
+            return;
+        }
+
+        $this->avisar($permitir
+            ? __('Ahora también se pueden vender sin stock los productos con lote y vencimiento. Lo que falte queda «Sin lote».')
+            : __('Los productos con lote y vencimiento vuelven a necesitar stock para venderse.'));
     }
 
     /** Interruptor «Permitir producir sin stock registrado», aparte del de ventas. También recibe el valor final. */

@@ -2,6 +2,7 @@
 
 namespace App\Domain\Catalogo\Consultas;
 
+use App\Domain\Inventario\Consultas\StockNegativo;
 use App\Models\Producto;
 use App\Models\Sucursal;
 use App\Models\User;
@@ -56,6 +57,9 @@ final class ListadoProductos
             ->select('productos.*')
             ->selectRaw('COALESCE(sn.cantidad, 0) as stock')
             ->selectRaw('COALESCE(sn.stock_minimo, productos.stock_minimo) as minimo')
+            // Producto con lote vendido o usado sin stock: su saldo «Sin lote» bajo cero; null en todos los demás. Solo se
+            // busca en productos con lote, por el índice (empresa, sucursal, producto).
+            ->selectRaw('CASE WHEN productos.controla_vencimiento = 1 THEN (SELECT MIN(sl.cantidad) FROM stock_lotes sl WHERE sl.empresa_id = productos.empresa_id AND sl.sucursal_id = sn.sucursal_id AND sl.producto_id = productos.id AND sl.cantidad < 0) END as sin_lote')
             ->with(['categoria:id,nombre', 'unidad:id,nombre,abreviatura', 'vinculoExterno:id,empresa_id,producto_id,proveedor_externo_id,externo_id'])
             ->orderByDesc('productos.activo')
             ->orderBy('productos.nombre');
@@ -152,7 +156,7 @@ final class ListadoProductos
             ->when($marca !== null, fn (Builder $q) => $q->where('productos.marca', $marca))
             ->when($filtroStock === 'con_stock', fn (Builder $q) => $q->where('productos.controla_stock', true)->whereRaw('COALESCE(sn.cantidad, 0) > 0'))
             ->when($filtroStock === 'sin_stock', fn (Builder $q) => $q->where('productos.controla_stock', true)->whereRaw('COALESCE(sn.cantidad, 0) <= 0'))
-            ->when($filtroStock === 'negativo', fn (Builder $q) => $q->where('productos.controla_stock', true)->where('sn.cantidad', '<', 0))
+            ->when($filtroStock === 'negativo', fn (Builder $q) => $q->where('productos.controla_stock', true)->whereRaw(StockNegativo::sql('productos')))
             ->when($filtroStock === self::STOCK_BAJO, fn (Builder $q) => $q->whereRaw(self::SQL_STOCK_BAJO))
             ->when($presentacion === self::A_GRANEL, fn (Builder $q) => $q->whereRaw(Producto::sqlAGranel('productos')))
             ->when($presentacion === self::ENVASADO, fn (Builder $q) => $q->whereRaw(Producto::sqlEnvasado('productos')))
@@ -195,9 +199,16 @@ final class ListadoProductos
         return Decimal::comparar($minimo, '0') > 0 && Decimal::comparar($stock, $minimo) <= 0 ? 'bajo' : 'normal';
     }
 
-    /** Texto de la alerta para tablas y CSV. «Stock negativo» es un «Sin stock» que hay que regularizar. */
-    public static function etiquetaAlerta(string $stock, string $minimo, bool $controlaStock = true): string
+    /**
+     * Texto de la alerta para tablas y CSV. «Stock negativo» es un «Sin stock» que hay que regularizar; también lo es un
+     * producto con lote con unidades «Sin lote» por regularizar ($sinLote), aunque el total siga positivo por lo vencido.
+     */
+    public static function etiquetaAlerta(string $stock, string $minimo, bool $controlaStock = true, ?string $sinLote = null): string
     {
+        if ($controlaStock && $sinLote !== null) {
+            return __('Stock negativo');
+        }
+
         return match (self::alerta($stock, $minimo, $controlaStock)) {
             'sin_control' => __('Sin control'),
             'sin_stock' => Decimal::comparar($stock, '0') < 0 ? __('Stock negativo') : __('Sin stock'),

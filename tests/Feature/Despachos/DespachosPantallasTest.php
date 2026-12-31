@@ -10,6 +10,7 @@ use App\Enums\EstadoEntrega;
 use App\Enums\Permiso;
 use App\Enums\Rubro;
 use App\Livewire\Catalogo\Productos;
+use App\Livewire\Empresa\UsuarioFormulario;
 use App\Livewire\Empresa\Usuarios;
 use App\Livewire\Inventario\NuevoAjuste;
 use App\Livewire\Pedidos\Despachos;
@@ -361,14 +362,14 @@ test('the export follows the screen filters, stays inside the company and forces
 });
 
 test('the administrator grants «Autorizar despachos» as an extra permission, and the change is audited', function () {
-    Livewire::actingAs($this->admin)->test(Usuarios::class)
-        ->call('editar', $this->vendedor->id)
+    Livewire::actingAs($this->admin)->test(UsuarioFormulario::class, ['usuario' => $this->vendedor])
         ->assertSet('permisos_extra', [])
         ->assertSeeHtml('data-permiso="despachos.autorizar"')
         ->set('permisos_extra', ['despachos.autorizar'])
         ->call('guardar')
         ->assertHasNoErrors()
-        ->assertSee('+1 extra');
+        ->assertRedirect(route('usuarios.index'));
+    Livewire::actingAs($this->admin)->test(Usuarios::class)->assertSee('+1 extra');
 
     expect($this->vendedor->fresh()->tienePermiso(Permiso::DespachosAutorizar))->toBeTrue();
     $registro = Auditoria::query()->where('accion', 'usuario.permisos_extra')->where('entidad_id', $this->vendedor->id)->sole();
@@ -376,8 +377,7 @@ test('the administrator grants «Autorizar despachos» as an extra permission, a
         ->and($registro->despues['permisos_extra'])->toBe(['despachos.autorizar']);
 
     // El administrador ya tiene todos los permisos: al pasar a administrador no conserva extras.
-    Livewire::actingAs($this->admin)->test(Usuarios::class)
-        ->call('editar', $this->vendedor->id)
+    Livewire::actingAs($this->admin)->test(UsuarioFormulario::class, ['usuario' => $this->vendedor])
         ->set('tipo', 'administrador')
         ->assertDontSeeHtml('data-permiso="despachos.autorizar"')
         ->assertSee('El administrador tiene todos los permisos')
@@ -387,8 +387,7 @@ test('the administrator grants «Autorizar despachos» as an extra permission, a
 
     // Sin la capacidad, la casilla se oculta con su nota; el extra guardado se conserva pero no cuenta (§ 4.5).
     app(CambiarFuncionesEmpresa::class)->ejecutar($this->admin, $this->empresa, Rubro::General, []);
-    Livewire::actingAs($this->admin)->test(Usuarios::class)
-        ->call('editar', $this->almacen->id)
+    Livewire::actingAs($this->admin)->test(UsuarioFormulario::class, ['usuario' => $this->almacen])
         ->assertDontSeeHtml('data-permiso="despachos.autorizar"')
         ->assertSee('requiere la función Despachos')
         ->call('guardar')

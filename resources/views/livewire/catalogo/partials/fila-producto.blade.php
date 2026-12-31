@@ -35,11 +35,11 @@
     </td>
     <td>{{ $producto->precio_minorista === null ? '—' : Decimal::bs($producto->precio_minorista) }}</td>
     <td>{{ $producto->precio_mayorista === null ? '—' : Decimal::bs($producto->precio_mayorista) }}</td>
-    <td>@if ($alerta === 'sin_control')<span class="subtle" data-sin-control>{{ __('Sin control') }}</span>@else<b>{{ Decimal::formatear((string) $producto->stock) }}</b> {{ $producto->unidadStock() }}@endif @isset($reservados[$producto->id])<small class="accent-text" data-reservado title="{{ __('Vendido y todavía en el almacén: inclúyelo en el conteo físico, no en el stock.') }}">{{ __('Reservado por despachar: :cantidad', ['cantidad' => Decimal::formatear($reservados[$producto->id])]) }}</small>@endisset</td>
+    <td>@if ($alerta === 'sin_control')<span class="subtle" data-sin-control>{{ __('Sin control') }}</span>@else<b>{{ Decimal::formatear((string) $producto->stock) }}</b> {{ $producto->unidadStock() }}@endif @if ($producto->sin_lote !== null)<small class="danger-text">{{ __('Sin lote: :cantidad', ['cantidad' => Decimal::formatear($producto->sin_lote)]) }}</small>@endif @isset($reservados[$producto->id])<small class="accent-text" data-reservado title="{{ __('Vendido y todavía en el almacén: inclúyelo en el conteo físico, no en el stock.') }}">{{ __('Reservado por despachar: :cantidad', ['cantidad' => Decimal::formatear($reservados[$producto->id])]) }}</small>@endisset</td>
     <td>
         @if ($alerta === 'sin_control')<span class="subtle">—</span>
-        @elseif ($alerta === 'sin_stock')<span class="badge danger">{{ ListadoProductos::etiquetaAlerta((string) $producto->stock, (string) $producto->minimo) }}</span>
-            @includeWhen($corrigeStock && Decimal::comparar((string) $producto->stock, '0') < 0, 'livewire.catalogo.partials.corregir-stock-boton', ['producto' => $producto])
+        @elseif ($alerta === 'sin_stock' || $producto->sin_lote !== null)<span class="badge danger">{{ ListadoProductos::etiquetaAlerta((string) $producto->stock, (string) $producto->minimo, sinLote: $producto->sin_lote) }}</span>
+            @includeWhen($corrigeStock && ($producto->sin_lote !== null || Decimal::comparar((string) $producto->stock, '0') < 0), 'livewire.catalogo.partials.corregir-stock-boton', ['producto' => $producto])
         @elseif ($alerta === 'bajo')<span class="badge danger">{{ __('Stock bajo') }}</span>
         @else<span class="badge info">{{ __('Normal') }}</span>@endif
     </td>

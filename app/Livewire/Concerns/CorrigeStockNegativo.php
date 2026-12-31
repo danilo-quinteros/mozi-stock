@@ -3,6 +3,7 @@
 namespace App\Livewire\Concerns;
 
 use App\Domain\Inventario\Actions\CorregirStockNegativo;
+use App\Domain\Inventario\Consultas\StockNegativo;
 use App\Domain\Inventario\LibroLotes;
 use App\Models\OperacionInventario;
 use App\Models\Producto;
@@ -16,7 +17,7 @@ use Livewire\Attributes\Locked;
 /**
  * Modal «Corregir stock» de Productos y de Materias primas para un saldo negativo: se escribe cuántos hay y el servidor
  * calcula el ajuste (CorregirStockNegativo, que vuelve a validar permiso, empresa, sucursal y saldo). Si el producto se
- * lleva por lote, pide también el lote de lo contado. El componente aporta actor() y avisar() (MuestraAvisos).
+ * lleva por lote, pide también el lote de lo contado y avisa si hay vencidas en el estante. El componente aporta actor() y avisar() (MuestraAvisos).
  */
 trait CorrigeStockNegativo
 {
@@ -55,7 +56,7 @@ trait CorrigeStockNegativo
         $this->corregirSucursalId = $sucursalId;
         $this->corregirSaldo = $this->saldoPorCorregir();
 
-        if (Decimal::comparar($this->corregirSaldo, '0') >= 0) {
+        if (Decimal::comparar($this->corregirSaldo, '0') >= 0 && Decimal::comparar($this->sinLotePorCorregir(), '0') >= 0) {
             $this->cerrarCorreccion();
 
             return;
@@ -104,7 +105,9 @@ trait CorrigeStockNegativo
     /**
      * Datos de la ventana abierta; null si está cerrada. `ajuste` es lo que se sumará, solo para mostrar.
      *
-     * @return array{producto: Producto, sucursal: string, ajuste: string|null, pideLote: bool}|null
+     * `vencidas` es lo que hay en lotes vencidos, que también se cuenta, y `faltan` lo que está «Sin lote».
+     *
+     * @return array{producto: Producto, sucursal: string, ajuste: string|null, pideLote: bool, vencidas: string, faltan: string}|null
      */
     protected function correccionAbierta(): ?array
     {
@@ -116,15 +119,26 @@ trait CorrigeStockNegativo
         }
 
         $contado = Decimal::normalizar(trim($this->contado), Decimal::ESCALA_CANTIDAD);
+        $conLote = app(LibroLotes::class)->productosConLote((int) $producto->empresa_id, [$producto->id]) !== [];
+        $sinLote = $conLote ? $this->sinLotePorCorregir() : '0';
+        // Lo que el sistema tiene en lotes con número: vencidos, porque lo vigente ya habría cubierto lo que falta.
+        $vencidas = $conLote ? Decimal::restar($this->corregirSaldo, $sinLote) : '0';
+        $ajuste = $contado === null || Decimal::comparar($contado, $vencidas) < 0 ? null : Decimal::restar($contado, $this->corregirSaldo);
 
         return [
             'producto' => $producto,
             'sucursal' => (string) Sucursal::query()->whereKey($this->corregirSucursalId)->value('nombre'),
-            'ajuste' => $contado === null || Decimal::comparar($contado, '0') < 0 ? null : Decimal::restar($contado, $this->corregirSaldo),
-            // Lo contado entra a un lote; si no hay nada, solo se salda lo que faltaba.
-            'pideLote' => $contado !== null && Decimal::comparar($contado, '0') > 0
-                && app(LibroLotes::class)->productosConLote((int) $producto->empresa_id, [$producto->id]) !== [],
+            'ajuste' => $ajuste,
+            // Lo contado, aparte de las vencidas, entra a un lote; si no hay más, solo se salda lo que faltaba.
+            'pideLote' => $conLote && $contado !== null && Decimal::comparar($contado, $vencidas) > 0,
+            'vencidas' => $vencidas,
+            'faltan' => Decimal::restar('0', $sinLote),
         ];
+    }
+
+    private function sinLotePorCorregir(): string
+    {
+        return StockNegativo::sinLote((int) $this->actor()->empresa_id, (int) $this->corregirSucursalId, (int) $this->corregirProductoId);
     }
 
     private function saldoPorCorregir(): string

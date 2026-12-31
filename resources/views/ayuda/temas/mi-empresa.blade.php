@@ -30,6 +30,8 @@
     <li>Cada venta pide confirmar el aviso y queda registrado quién la confirmó.</li>
     <li>El stock queda en negativo hasta que registres la compra o corrijas el conteo.</li>
 </ul>
+<p><b>Productos con lote y vencimiento.</b> Si usas <x-ayuda.enlace tema="vencimientos">Lotes y vencimientos</x-ayuda.enlace>, estos productos siguen necesitando stock hasta que actives también <x-ayuda.ui>También los productos con lote y vencimiento</x-ayuda.ui>. Sale primero lo que hay en lotes vigentes y lo que falta queda <b>Sin lote</b>.</p>
+<x-ayuda.nota tipo="importante">Con esta opción no sabrás de qué lote salieron esas unidades, y revisar la fecha depende de quien vende: si hay vencidas en la sucursal, el sistema avisa pero no bloquea. No la actives en una farmacia o si necesitas esa información.</x-ayuda.nota>
 
 <h2>Producir sin stock registrado</h2>
 <p>Si tu empresa usa Producción, en <b>Producción</b> activa <x-ayuda.ui>Permitir producir sin stock registrado</x-ayuda.ui>. Es independiente del de ventas. Lo autoriza, orden por orden, quien tiene el permiso <b>Producción</b>. Ver <x-ayuda.enlace tema="ordenes-de-produccion">Órdenes de producción</x-ayuda.enlace>.</p>

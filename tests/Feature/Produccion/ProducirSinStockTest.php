@@ -260,7 +260,7 @@ test('the next purchase covers what was used without stock, in parts if needed, 
     $lote = Lote::query()->where('numero', 'F-3')->sole();
     expect(DB::table('movimientos_stock_lotes')->where('lote_id', $lote->id)->orderBy('id')->get()->map(fn ($m) => [(string) $m->cantidad, (string) $m->saldo_posterior])->all())
         ->toBe([['10.000', '10.000'], ['-1.500', '8.500']]);
-    Livewire::test(TrazabilidadLote::class, ['lote' => $lote])->assertSee('Cubre lo que ya se había usado sin stock registrado')->assertSee('+10');
+    Livewire::test(TrazabilidadLote::class, ['lote' => $lote])->assertSee('Cubre lo que ya había salido sin stock registrado')->assertSee('+10');
 
     // Ya saldado, la producción siguiente usa el lote como siempre.
     pssComprar($this->admin, $this->matriz, [['producto_id' => $this->soda->id, 'cantidad' => '20', 'costo' => '12']]);
@@ -607,6 +607,22 @@ test('counting zero, or with expired units on the shelf, also settles a material
     expect(fn () => $corregir('-2', '1'))->toThrow(ValidationException::class, 'lotes vencidos');
     $corregir('-2', '4', ['lote' => 'F-10', 'vencimiento' => '31/12/2029']);
     expect(pssLotes($this->fragancia, $this->matriz))->toBe(['F-8' => '3.000', 'F-10' => '1.000'])->and(stockDe($this->matriz, $this->fragancia))->toBe('4.000');
+    pssCuadra();
+});
+
+test('a material short of lot is also listed and corrected when expired units keep its total positive', function () {
+    pssPermitir($this->empresa);
+    pssComprar($this->admin, $this->matriz, [['producto_id' => $this->fragancia->id, 'cantidad' => '5', 'costo' => '80', 'lote' => 'F-2', 'vencimiento' => '31/12/2029']]);
+    DB::table('lotes')->whereIn('numero', ['F-1', 'F-2'])->update(['vencimiento' => '2026-01-31']);
+    app(AprobarOrden::class)->ejecutar($this->admin, pssOrden($this->admin, $this->limpiador, $this->matriz), ['sin_stock' => [$this->soda->id, $this->fragancia->id]]);
+    expect(stockDe($this->matriz, $this->fragancia))->toBe('3.000')
+        ->and(StockNegativo::porSucursal($this->empresa->id, null, Producto::CLASE_MATERIA_PRIMA)[0]['productos'])->toBe(2);
+
+    Livewire::withQueryParams(['filtro' => 'negativo', 'sucursal' => (string) $this->matriz->id])->test(MateriasPrimas::class)
+        ->assertSee('Fragancia')->assertSee('Sin lote: −5')
+        ->call('corregirStock', $this->fragancia->id, $this->matriz->id)->assertSee('Hay 8 en lotes vencidos y faltan 5 «Sin lote».')
+        ->set('contado', '8')->assertDontSee('N.º de lote')->call('guardarCorreccion')->assertHasNoErrors()->assertDontSee('Fragancia');
+    expect(pssLotes($this->fragancia, $this->matriz))->toBe(['F-1' => '3.000', 'F-2' => '5.000']);
     pssCuadra();
 });
 

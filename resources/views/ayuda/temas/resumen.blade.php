@@ -9,6 +9,7 @@
     <li><b>Vendedor:</b> su propia actividad en su sucursal: <b>Tus ventas hoy</b>, <b>Cobrado por ti hoy</b> y los pedidos pendientes.</li>
 </ul>
 <p>Debajo aparecen los gráficos de los últimos 7 días, las últimas ventas, los productos para <b>Reponer pronto</b> y los <b>Más vendidos</b> de los últimos 30 días.</p>
+<p><b>Reponer pronto</b> y <b>Stock bajo</b> cuentan los productos en o bajo su mínimo que la sucursal maneja: los que tienen existencias, un mínimo propio o algún movimiento allí. Un producto que esa sucursal nunca tuvo no aparece. Si tu empresa usa producción, el administrador ve además una tarjeta aparte con las <x-ayuda.enlace tema="materias-primas">materias primas</x-ayuda.enlace>.</p>
 <x-ayuda.nota tipo="info">El gráfico de cobros usa la fecha real en que se recibió cada pago (abonos incluidos). El de valor vendido usa la fecha de confirmación de cada venta. Lee <x-ayuda.enlace tema="conceptos-clave">Conceptos clave</x-ayuda.enlace> para entender la diferencia.</x-ayuda.nota>
 
 <h2>Avisos del inicio</h2>

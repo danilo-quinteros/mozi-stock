@@ -81,14 +81,16 @@ class DashboardController extends Controller
             'cobros' => Cobros::resumen($empresaId, $hoy, $sucursalId)['cobrado'],
             'ventas' => VentasPeriodo::totales($empresaId, $hoy, $sucursalId),
             'porCobrar' => CuentasPorCobrar::resumen($empresaId, $sucursalId),
-            'alertas' => ListadoProductos::contarAlertas($empresaId, $sucursalId),
             'negativos' => $this->negativos($user, $sucursalId),
             'materiasNegativas' => $this->materiasNegativas($user, $sucursalId),
             // Productos activos con precio 0 (p. ej. recién agregados de Cyclone): se avisan para no venderlos gratis.
             'sinPrecio' => ListadoProductos::contarSinPrecio($empresaId),
             'serie' => PanelInicio::cobrosPorDia($empresaId, $sucursalId),
             'ultimas' => PanelInicio::ultimasVentas($empresaId, $sucursalId),
-            'stockBajo' => PanelInicio::stockBajo($empresaId, $sucursalId),
+            'reponer' => PanelInicio::reponer($empresaId, $sucursalId),
+            // Las materias primas, aparte y solo para el administrador: a una sucursal no le sirven (null = no se muestran).
+            'reponerMaterias' => $user->esAdministrador() && Gate::forUser($user)->allows('usar-produccion')
+                ? PanelInicio::reponer($empresaId, $sucursalId, Producto::CLASE_MATERIA_PRIMA) : null,
             'masVendidos' => PanelInicio::masVendidos($empresaId, $sucursalId),
             // Lotes y vencimientos § 4: una consulta, solo con la capacidad (y la Policy del reporte).
             'lotes' => Gate::forUser($user)->allows('analizar-lotes')
@@ -110,12 +112,11 @@ class DashboardController extends Controller
             'sucursal' => Sucursal::query()->whereKey($sucursalId)->value('nombre'),
             'actividad' => PanelInicio::actividadDeHoy($empresaId, $sucursalId, $user->id),
             'pedidos' => PanelInicio::pedidosPendientes($empresaId, $sucursalId),
-            'alertas' => ListadoProductos::contarAlertas($empresaId, $sucursalId),
             'negativos' => $this->negativos($user, $sucursalId),
             'materiasNegativas' => $this->materiasNegativas($user, $sucursalId),
             'serie' => PanelInicio::ventasPorDia($empresaId, $sucursalId, $user->id),
             'ultimas' => PanelInicio::ultimasVentas($empresaId, $sucursalId, $user->id),
-            'stockBajo' => PanelInicio::stockBajo($empresaId, $sucursalId),
+            'reponer' => PanelInicio::reponer($empresaId, $sucursalId),
             'masVendidos' => PanelInicio::masVendidos($empresaId, $sucursalId),
         ];
     }

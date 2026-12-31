@@ -5,9 +5,9 @@ namespace App\Livewire\Concerns;
 use App\Models\Cliente;
 
 /**
- * Datos opcionales del cliente que se piden en «Más datos del cliente» (categoría, ciudad, municipio, zona y
- * dirección), iguales en los tres formularios: directorio, ficha y alta rápida de pedidos y POS. Los campos están en
- * livewire/contactos/partials/mas-datos-cliente; GuardarCliente los valida.
+ * Datos opcionales del cliente (categoría, ciudad, municipio, zona y dirección), iguales en su página
+ * (ClienteFormulario) y en el alta rápida de pedidos y POS. Los campos están en
+ * livewire/contactos/partials/campos-mas-datos-cliente; GuardarCliente los valida.
  */
 trait DatosCliente
 {

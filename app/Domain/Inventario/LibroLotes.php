@@ -442,7 +442,7 @@ final class LibroLotes
     }
 
     /**
-     * Unidades no vencidas de un par: lo que puede usar una salida automática de producción.
+     * Unidades no vencidas de un par: lo que puede usar una salida automática de producción o de venta.
      *
      * @param  array<int, stdClass>  $filas
      * @param  array<int, stdClass>  $lotes

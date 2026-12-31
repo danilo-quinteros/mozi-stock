@@ -3,7 +3,6 @@
 namespace App\Livewire\Contactos;
 
 use App\Domain\Ventas\Actions\GuardarCliente;
-use App\Livewire\Concerns\DatosCliente;
 use App\Livewire\Concerns\MuestraAvisos;
 use App\Models\Cliente;
 use App\Models\User;
@@ -23,50 +22,21 @@ use Livewire\WithPagination;
  */
 class ClienteFicha extends Component
 {
-    use DatosCliente, MuestraAvisos, WithPagination;
+    use MuestraAvisos, WithPagination;
 
     #[Locked]
     public int $clienteId;
 
-    public bool $formCliente = false;
-
     public bool $confirmandoEstado = false;
-
-    public string $clienteNombre = '';
-
-    public string $clienteDocumento = '';
-
-    public string $clienteTelefono = '';
-
-    public string $clienteCorreo = '';
 
     public function mount(Cliente $cliente): void
     {
         $this->authorize('view', $cliente);
         $this->clienteId = $cliente->id;
-    }
 
-    public function editar(): void
-    {
-        $cliente = $this->cliente();
-        $this->authorize('update', $cliente);
-        $this->resetValidation();
-        $this->clienteNombre = $cliente->nombre;
-        $this->clienteDocumento = (string) $cliente->documento;
-        $this->clienteTelefono = (string) $cliente->telefono;
-        $this->clienteCorreo = (string) $cliente->correo;
-        $this->cargarDatosCliente($cliente);
-        $this->formCliente = true;
-    }
-
-    public function guardar(GuardarCliente $accion): void
-    {
-        $accion->actualizar($this->actor(), $this->cliente(), [
-            'nombre' => $this->clienteNombre, 'documento' => $this->clienteDocumento,
-            'telefono' => $this->clienteTelefono, 'correo' => $this->clienteCorreo,
-        ] + $this->datosCliente());
-        $this->formCliente = false;
-        $this->avisar(__('Datos del cliente actualizados.'));
+        if (is_string($mensaje = session('aviso'))) {
+            $this->avisar($mensaje);
+        }
     }
 
     public function cambiarEstado(GuardarCliente $accion): void
@@ -79,9 +49,7 @@ class ClienteFicha extends Component
 
     public function cerrar(): void
     {
-        $this->formCliente = false;
         $this->confirmandoEstado = false;
-        $this->resetValidation();
     }
 
     public function render(): View
