@@ -4,8 +4,10 @@ namespace App\Domain\Reportes\Consultas;
 
 use App\Domain\Caja\Consultas\ReporteCaja;
 use App\Domain\Reportes\Periodo;
+use App\Support\CollationConexion;
 use App\Support\Decimal;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Database\Query\Expression;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -135,6 +137,10 @@ final class Cobros
             DB::raw("SUM(CASE WHEN m.metodo = 'electronico' THEN m.monto ELSE 0 END) AS electronico"),
             DB::raw('SUM(m.monto) AS total'),
         ];
+        // Todos los textos llevan la collation de la conexión: el UNION junta columnas de tablas distintas y, si en el servidor
+        // no tienen la misma collation, MySQL lo rechaza con «Illegal mix of collations» (pasó en pruebas, 31/12/2026).
+        $collate = CollationConexion::sufijo();
+        $texto = fn (string $sql, string $alias): Expression => new Expression("{$sql}{$collate} AS {$alias}");
 
         $iniciales = self::base($empresaId, $periodo, $sucursalId, $metodo, 'm', $cajaId)
             ->where('m.sentido', 'ingreso')
@@ -153,10 +159,10 @@ final class Cobros
                 ->when($numero !== '' && $numero !== null, fn (Builder $q) => $q->orWhere('v.numero', (int) $numero))))
             ->groupBy('p.id', 'p.fecha_cobro', 'p.tipo', 'p.metodo', 'p.nota', 'v.id', 'v.numero', 'c.nombre', 's.nombre', 'u.name', 'vend.name')
             ->select([
-                DB::raw("'pago_venta' AS origen"), 'p.id', 'p.fecha_cobro', 'p.tipo', 'p.metodo', 'p.nota', 'v.id as venta_id', 'v.numero as venta_numero',
+                $texto("'pago_venta'", 'origen'), 'p.id', 'p.fecha_cobro', $texto('p.tipo', 'tipo'), $texto('p.metodo', 'metodo'), $texto('p.nota', 'nota'), 'v.id as venta_id', 'v.numero as venta_numero',
                 DB::raw('NULL AS cobro_numero'), DB::raw('1 AS ventas'), DB::raw('NULL AS cuenta_id'), DB::raw('NULL AS cuenta_numero'),
-                'c.nombre as cliente', 's.nombre as sucursal', 'u.name as recibido_por', 'vend.name as vendedor',
-                DB::raw('0 AS anulado'), DB::raw('NULL AS cxp_numero'), DB::raw('NULL AS documento_numero'), DB::raw('MAX(cj.nombre) AS caja'), ...$sumas,
+                $texto('c.nombre', 'cliente'), $texto('s.nombre', 'sucursal'), $texto('u.name', 'recibido_por'), $texto('vend.name', 'vendedor'),
+                DB::raw('0 AS anulado'), DB::raw('NULL AS cxp_numero'), DB::raw('NULL AS documento_numero'), $texto('MAX(cj.nombre)', 'caja'), ...$sumas,
             ]);
 
         // Venta o cuenta cubierta por cada cobro: si cubre varias se informa la primera y cuántas son.
@@ -186,10 +192,10 @@ final class Cobros
             ->groupBy('co.id', 'co.fecha_cobro', 'co.metodo', 'co.nota', 'co.numero', 'co.anulado_at', 'v.id', 'v.numero', 'd.documentos', 'd.cuenta_id', 'cc.numero',
                 'c.nombre', 's.nombre', 'u.name', 'vend.name')
             ->select([
-                DB::raw("'cobro' AS origen"), 'co.id', 'co.fecha_cobro', DB::raw("'abono' AS tipo"), 'co.metodo', 'co.nota', 'v.id as venta_id', 'v.numero as venta_numero',
+                $texto("'cobro'", 'origen'), 'co.id', 'co.fecha_cobro', $texto("'abono'", 'tipo'), $texto('co.metodo', 'metodo'), $texto('co.nota', 'nota'), 'v.id as venta_id', 'v.numero as venta_numero',
                 'co.numero as cobro_numero', 'd.documentos as ventas', 'd.cuenta_id', 'cc.numero as cuenta_numero',
-                'c.nombre as cliente', 's.nombre as sucursal', 'u.name as recibido_por', 'vend.name as vendedor',
-                DB::raw('co.anulado_at IS NOT NULL AS anulado'), DB::raw('NULL AS cxp_numero'), DB::raw('NULL AS documento_numero'), DB::raw('MAX(cj.nombre) AS caja'), ...$sumas,
+                $texto('c.nombre', 'cliente'), $texto('s.nombre', 'sucursal'), $texto('u.name', 'recibido_por'), $texto('vend.name', 'vendedor'),
+                DB::raw('co.anulado_at IS NOT NULL AS anulado'), DB::raw('NULL AS cxp_numero'), DB::raw('NULL AS documento_numero'), $texto('MAX(cj.nombre)', 'caja'), ...$sumas,
             ]);
 
         $devueltos = self::base($empresaId, $periodo, $sucursalId, $metodo, 'm', $cajaId)
@@ -207,10 +213,10 @@ final class Cobros
                 ->when($numero !== '' && $numero !== null, fn (Builder $q) => $q->orWhere('cp.numero', (int) $numero))))
             ->groupBy('pc.id', 'm.fecha_operacion', 'pc.metodo', 'pc.motivo_anulacion', 'cp.numero', 'pr.nombre', 's.nombre', 'u.name')
             ->select([
-                DB::raw("'anulacion_pago_cxp' AS origen"), 'pc.id', 'm.fecha_operacion as fecha_cobro', DB::raw("'anulacion' AS tipo"), 'pc.metodo',
-                'pc.motivo_anulacion as nota', DB::raw('NULL AS venta_id'), DB::raw('NULL AS venta_numero'), DB::raw('NULL AS cobro_numero'), DB::raw('0 AS ventas'),
-                DB::raw('NULL AS cuenta_id'), DB::raw('NULL AS cuenta_numero'), 'pr.nombre as cliente', 's.nombre as sucursal', 'u.name as recibido_por',
-                DB::raw('NULL AS vendedor'), DB::raw('0 AS anulado'), 'cp.numero as cxp_numero', DB::raw('NULL AS documento_numero'), DB::raw('MAX(cj.nombre) AS caja'), ...$sumas,
+                $texto("'anulacion_pago_cxp'", 'origen'), 'pc.id', 'm.fecha_operacion as fecha_cobro', $texto("'anulacion'", 'tipo'), $texto('pc.metodo', 'metodo'),
+                $texto('pc.motivo_anulacion', 'nota'), DB::raw('NULL AS venta_id'), DB::raw('NULL AS venta_numero'), DB::raw('NULL AS cobro_numero'), DB::raw('0 AS ventas'),
+                DB::raw('NULL AS cuenta_id'), DB::raw('NULL AS cuenta_numero'), $texto('pr.nombre', 'cliente'), $texto('s.nombre', 'sucursal'), $texto('u.name', 'recibido_por'),
+                DB::raw('NULL AS vendedor'), DB::raw('0 AS anulado'), 'cp.numero as cxp_numero', DB::raw('NULL AS documento_numero'), $texto('MAX(cj.nombre)', 'caja'), ...$sumas,
             ]);
 
         // Compra o egreso anulado: $tabla es siempre una de esas dos. Un egreso sin proveedor se reconoce por su descripción.
@@ -228,10 +234,10 @@ final class Cobros
                 ->when($numero !== '' && $numero !== null, fn (Builder $q) => $q->orWhere('doc.numero', (int) $numero))))
             ->groupBy('m.origen_tipo', 'doc.id', 'm.fecha_operacion', 'doc.metodo', 'doc.motivo_anulacion', 'doc.numero', 's.nombre', 'u.name')
             ->select([
-                'm.origen_tipo as origen', 'doc.id', 'm.fecha_operacion as fecha_cobro', DB::raw("'anulacion' AS tipo"), 'doc.metodo',
-                'doc.motivo_anulacion as nota', DB::raw('NULL AS venta_id'), DB::raw('NULL AS venta_numero'), DB::raw('NULL AS cobro_numero'), DB::raw('0 AS ventas'),
-                DB::raw('NULL AS cuenta_id'), DB::raw('NULL AS cuenta_numero'), DB::raw($tabla === 'egresos' ? 'MAX(COALESCE(pr.nombre, doc.descripcion)) AS cliente' : 'MAX(pr.nombre) AS cliente'), 's.nombre as sucursal', 'u.name as recibido_por',
-                DB::raw('NULL AS vendedor'), DB::raw('0 AS anulado'), DB::raw('NULL AS cxp_numero'), 'doc.numero as documento_numero', DB::raw('MAX(cj.nombre) AS caja'), ...$sumas,
+                $texto('m.origen_tipo', 'origen'), 'doc.id', 'm.fecha_operacion as fecha_cobro', $texto("'anulacion'", 'tipo'), $texto('doc.metodo', 'metodo'),
+                $texto('doc.motivo_anulacion', 'nota'), DB::raw('NULL AS venta_id'), DB::raw('NULL AS venta_numero'), DB::raw('NULL AS cobro_numero'), DB::raw('0 AS ventas'),
+                DB::raw('NULL AS cuenta_id'), DB::raw('NULL AS cuenta_numero'), $texto($tabla === 'egresos' ? 'COALESCE(MAX(pr.nombre), MAX(doc.descripcion))' : 'MAX(pr.nombre)', 'cliente'), $texto('s.nombre', 'sucursal'), $texto('u.name', 'recibido_por'),
+                DB::raw('NULL AS vendedor'), DB::raw('0 AS anulado'), DB::raw('NULL AS cxp_numero'), 'doc.numero as documento_numero', $texto('MAX(cj.nombre)', 'caja'), ...$sumas,
             ]);
 
         return DB::query()->fromSub($iniciales->unionAll($posteriores)

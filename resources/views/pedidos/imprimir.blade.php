@@ -4,7 +4,7 @@
     :detalle="($pedido->venta ? $pedido->venta->codigo().' · ' : '').$pedido->codigo().' · '.$pedido->created_at?->timezone(config('mozistock.business_timezone'))->format('d/m/Y H:i')"
     :volver="route('pedidos.editar', $pedido)" volver-etiqueta="Volver al pedido"
     :rollo="$rollo ?? (request('formato') === 'rollo')">
-    <p><b>{{ __('Cliente:') }}</b> {{ $pedido->cliente->nombre ?? __('Consumidor final') }}@if ($pedido->cliente?->documento) · {{ __('CI/NIT :documento', ['documento' => $pedido->cliente->documento]) }}@endif<br>
+    <p><b>{{ __('Cliente:') }}</b> {{ $pedido->cliente->nombre ?? __('Consumidor final') }}@if ($pedido->cliente?->telefono) · {{ __('Tel. :telefono', ['telefono' => $pedido->cliente->telefono]) }}@endif<br>
         <b>{{ __('Sucursal:') }}</b> {{ $pedido->sucursal->nombre }} · <b>{{ __('Vendedor:') }}</b> {{ $pedido->vendedor->name }}@if ($pedido->venta?->nombre_mesa)<br>
         {{-- Cocina § 4.1: «Nombre o mesa» se imprime en el ticket. --}}
         <b>{{ __('Nombre o mesa:') }}</b> {{ $pedido->venta->nombre_mesa }}@endif</p>
@@ -31,7 +31,7 @@
             @foreach ($pedido->items as $item)
                 <tr>
                     <td class="der">{{ Decimal::formatear($item->cantidad) }}@unless ($rollo ?? (request('formato') === 'rollo')) {{ $item->producto->unidadStock() }}@endunless</td>
-                    <td>{{ \App\Models\Producto::descripcionConMarca($item->producto->nombre, $item->producto->marca) }}@unless ($rollo ?? (request('formato') === 'rollo')) <span class="muted">({{ $item->tipo_precio->etiqueta() }})</span>@endunless</td>
+                    <td>{{ \App\Models\Producto::descripcionConMarca($item->producto->nombre, $item->producto->marca) }}</td>
                     @unless ($rollo ?? (request('formato') === 'rollo'))
                         <td>{{ $item->producto->codigo_barras ?? $item->producto->sku ?? '—' }}</td>
                     @endunless

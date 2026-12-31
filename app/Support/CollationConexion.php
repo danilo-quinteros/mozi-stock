@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
  * Al unir columnas o números, MySQL puede dejar el resultado como utf8mb4_bin sin collation definida (NONE) y el
  * LIKE contra el texto buscado (collation de la conexión) falla con «Illegal mix of collations». Pasó en producción
  * y la MariaDB local no lo reproduce. Un COLLATE explícito siempre gana, sin importar qué columna lo provoque.
+ * Lo mismo pasa sin LIKE al juntar columnas de tablas con collations distintas en MAX/MIN(COALESCE(…)) o en un UNION.
  */
 final class CollationConexion
 {

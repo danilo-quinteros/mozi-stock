@@ -3,6 +3,7 @@
 namespace App\Livewire\Compras;
 
 use App\Domain\Compras\Actions\AnularCompra;
+use App\Livewire\Concerns\ComprasDeMateriaPrima;
 use App\Livewire\Concerns\MuestraAvisos;
 use App\Models\Compra;
 use Illuminate\Contracts\View\View;
@@ -16,7 +17,7 @@ use Livewire\Component;
  */
 class Detalle extends Component
 {
-    use MuestraAvisos;
+    use ComprasDeMateriaPrima, MuestraAvisos;
 
     #[Locked]
     public int $compraId;
@@ -25,6 +26,7 @@ class Detalle extends Component
     {
         $this->authorize('view', $compra);
         $this->compraId = $compra->id;
+        $this->detectarMateriaPrima();
 
         if (is_string($mensaje = session('aviso'))) {
             $this->avisar($mensaje);

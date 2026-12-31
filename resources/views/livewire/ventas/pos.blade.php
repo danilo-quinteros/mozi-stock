@@ -140,17 +140,28 @@
                                 @keydown.enter.prevent="agregar()" @keydown.escape.prevent="limpiar()">
                             <span class="pos-kbd">F2</span>
                         </label>
-                        <button type="button" class="pos-scan" title="{{ __('Enfocar búsqueda para escanear') }}" aria-label="{{ __('Enfocar búsqueda para escanear') }}" @click="$refs.buscador.focus()"><x-icon name="scan" size="lg" /></button>
                     </div>
                     @if ($mensajeCaptura)<p class="pos-capture" role="status">{{ $mensajeCaptura }}</p>@endif
-                    <div class="pos-categories" role="group" aria-label="{{ __('Categorías de productos') }}">
-                        <button type="button" class="pos-category {{ $categoria === null ? 'active' : '' }}" aria-pressed="{{ $categoria === null ? 'true' : 'false' }}" wire:click="filtrarCategoria">{{ __('Todos') }}</button>
+                    @php
+                        $sinFiltros = $categoria === null && ! $stockBajo && $presentacion === null;
+                    @endphp
+                    <div class="pos-categories" role="group" aria-label="{{ __('Filtros del catálogo') }}">
+                        <button type="button" class="pos-category {{ $sinFiltros ? 'active' : '' }}" aria-pressed="{{ $sinFiltros ? 'true' : 'false' }}" wire:click="filtrarCategoria">{{ __('Todos') }}</button>
+                        @if ($sucursal_id !== null)
+                            <button type="button" class="pos-category {{ $stockBajo ? 'active' : '' }}" aria-pressed="{{ $stockBajo ? 'true' : 'false' }}" wire:click="alternarStockBajo" data-test="pos-stock-bajo">{{ __('Stock bajo') }}</button>
+                        @endif
+                        @if ($vendeAGranel)
+                            @foreach ([ListadoProductos::A_GRANEL => __('Granel'), ListadoProductos::ENVASADO => __('Envasado')] as $valor => $texto)
+                                <button type="button" class="pos-category {{ $presentacion === $valor ? 'active' : '' }}" aria-pressed="{{ $presentacion === $valor ? 'true' : 'false' }}" wire:key="pos-presentacion-{{ $valor }}" wire:click="filtrarPresentacion('{{ $valor }}')" data-test="pos-{{ $valor }}">{{ $texto }}</button>
+                            @endforeach
+                        @endif
+                        @if ($categorias->isNotEmpty())<span class="pos-category-sep" aria-hidden="true"></span>@endif
                         @foreach ($categorias as $opcion)
                             <button type="button" class="pos-category {{ $categoria === (string) $opcion->id ? 'active' : '' }}" aria-pressed="{{ $categoria === (string) $opcion->id ? 'true' : 'false' }}" wire:key="pos-categoria-{{ $opcion->id }}" wire:click="filtrarCategoria({{ $opcion->id }})">{{ $opcion->nombre }}</button>
                         @endforeach
                     </div>
                 </div>
-                <div class="pos-grid" aria-live="polite" wire:loading.class="is-loading" wire:target="busqueda,filtrarCategoria,sucursal_id,verMas">
+                <div class="pos-grid" aria-live="polite" wire:loading.class="is-loading" wire:target="busqueda,filtrarCategoria,alternarStockBajo,filtrarPresentacion,sucursal_id,verMas">
                     @forelse ($productos as $producto)
                         @if ($producto instanceof \App\Models\Modelo)
                             {{-- Tallas y colores (V2): el modelo abre el selector con el stock de cada combinación. --}}
@@ -216,7 +227,7 @@
                             </span>
                         </button>
                     @empty
-                        <div class="pos-empty"><x-icon name="search" /><b>{{ __('No encontramos productos') }}</b><span>{{ __('Prueba con otro nombre o código.') }}</span></div>
+                        <div class="pos-empty"><x-icon name="search" /><b>{{ __('No encontramos productos') }}</b><span>{{ $sinFiltros ? __('Prueba con otro nombre o código.') : __('Prueba con otro nombre o quita los filtros con «Todos».') }}</span></div>
                     @endforelse
                 </div>
                 @if ($productos->count() < $totalProductos)
@@ -466,6 +477,7 @@
                         <input id="clienteTelefono" class="input" type="tel" maxlength="40" wire:model="clienteTelefono">
                     </x-campo>
                 </div>
+                @include('livewire.contactos.partials.mas-datos-cliente')
                 <div class="modal-actions">
                     <button type="button" class="btn ghost" wire:click="$set('formCliente', false)">{{ __('Cancelar') }}</button>
                     <button class="btn primary" type="submit" wire:loading.attr="disabled"><x-icon name="check" /> {{ __('Registrar') }}</button>

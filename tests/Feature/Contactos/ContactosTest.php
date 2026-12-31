@@ -1,16 +1,21 @@
 <?php
 
 use App\Domain\Compras\Actions\GuardarProveedor;
+use App\Domain\Identidad\PermisosUsuario;
 use App\Domain\Ventas\Actions\GuardarCliente;
+use App\Enums\CategoriaCliente;
+use App\Enums\Permiso;
 use App\Livewire\Contactos\ClienteFicha;
 use App\Livewire\Contactos\Clientes;
 use App\Livewire\Contactos\Proveedores;
 use App\Livewire\Pedidos\Editor;
+use App\Livewire\Ventas\Pos;
 use App\Models\Cliente;
 use App\Models\Proveedor;
 use App\Models\Sucursal;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 
@@ -91,7 +96,7 @@ test('the client file shows sales and credit, and a seller only sees their own b
     Livewire::test(ClienteFicha::class, ['cliente' => $cliente])
         ->assertSee($matriz->codigo())->assertDontSee($norte->codigo())->assertSee('Bs 200,00');
     Livewire::test(Clientes::class)->assertSee('1 venta');
-    expect($this->get(route('clientes.exportar'))->streamedContent())->toContain('"Carlos Mendoza";4455667;;;1;Activo');
+    expect($this->get(route('clientes.exportar'))->streamedContent())->toContain('"Carlos Mendoza";4455667;;;1;Activo;;;;;');
 });
 
 test('T02 and T03 clients of another company are never visible', function () {
@@ -179,4 +184,78 @@ test('clients and suppliers keep an optional address that the quick forms never 
     expect($proveedor->refresh()->direccion)->toBe('Parque Industrial, manzana 4');
     expect(fn () => app(GuardarProveedor::class)->actualizar($this->admin, $proveedor, ['nombre' => 'Maprial', 'direccion' => str_repeat('a', 301)]))
         ->toThrow(ValidationException::class);
+});
+
+test('the three client forms register the optional category and location', function () {
+    $this->actingAs($this->vendedor);
+
+    foreach ([Clientes::class, Editor::class, Pos::class] as $n => $pantalla) {
+        Livewire::test($pantalla)->call('nuevoCliente')
+            ->assertSeeHtml('data-test="mas-datos-cliente"')
+            ->assertSee(['Socio comercial', 'Distribuidor', 'Mayorista', 'Empresarial / Negocios', 'Consumidor final', 'Ciudad', 'Municipio', 'Zona', 'Dirección'])
+            ->set('clienteNombre', 'Cliente '.$n)->set('clienteCategoria', 'distribuidor')
+            ->set('clienteCiudad', ' La Paz ')->set('clienteMunicipio', 'El Alto')->set('clienteZona', 'Villa Adela')
+            ->set('clienteDireccion', 'Av. Bolivia 123')
+            ->call('crearCliente')->assertHasNoErrors()
+            // El siguiente registro empieza vacío.
+            ->call('nuevoCliente')->assertSet('clienteCategoria', '')->assertSet('clienteZona', '');
+
+        $cliente = Cliente::query()->where('nombre', 'Cliente '.$n)->sole();
+        expect($cliente->categoria)->toBe(CategoriaCliente::Distribuidor)
+            ->and($cliente->ubicacion())->toBe('La Paz, El Alto, Villa Adela')
+            ->and($cliente->direccion)->toBe('Av. Bolivia 123')
+            ->and($cliente->empresa_id)->toBe($this->empresa->id);
+    }
+
+    $this->get(route('clientes.ver', $cliente))->assertOk()->assertSee('Distribuidor · La Paz, El Alto, Villa Adela · Av. Bolivia 123');
+    Livewire::test(Clientes::class)->assertSee('Distribuidor');
+    expect($this->get(route('clientes.exportar'))->streamedContent())->toContain('Distribuidor;"La Paz";"El Alto";"Villa Adela";"Av. Bolivia 123"');
+});
+
+test('the category and location are optional, validated on the server and kept when they are not sent', function () {
+    Livewire::test(Clientes::class)->call('nuevoCliente')->set('clienteNombre', 'Solo nombre')->call('crearCliente')->assertHasNoErrors();
+    $cliente = Cliente::query()->sole();
+    expect($cliente->categoria)->toBeNull()->and($cliente->ubicacion())->toBeNull();
+
+    foreach (['clienteCategoria' => 'inventada', 'clienteCiudad' => str_repeat('a', 101), 'clienteMunicipio' => str_repeat('a', 101), 'clienteZona' => str_repeat('a', 121)] as $campo => $valor) {
+        Livewire::test(ClienteFicha::class, ['cliente' => $cliente])->call('editar')->set($campo, $valor)->call('guardar')->assertHasErrors($campo);
+    }
+    expect($cliente->refresh()->categoria)->toBeNull()->and($cliente->ciudad)->toBeNull();
+
+    Livewire::test(Clientes::class)->call('editarCliente', $cliente->id)
+        ->set('clienteCategoria', 'socio_comercial')->set('clienteCiudad', 'Cochabamba')->set('clienteMunicipio', 'Cochabamba')
+        ->call('actualizarCliente')->assertHasNoErrors();
+    app(GuardarCliente::class)->actualizar($this->admin, $cliente->refresh(), ['nombre' => 'Otro nombre']);
+    expect($cliente->refresh()->categoria)->toBe(CategoriaCliente::SocioComercial)
+        ->and($cliente->ubicacion())->toBe('Cochabamba');
+
+    // Al editar se ven sus datos, y se pueden quitar.
+    Livewire::test(ClienteFicha::class, ['cliente' => $cliente])->call('editar')
+        ->assertSet('clienteCategoria', 'socio_comercial')->assertSet('clienteCiudad', 'Cochabamba')
+        ->set('clienteCategoria', '')->call('guardar')->assertHasNoErrors();
+    expect($cliente->refresh()->categoria)->toBeNull()->and($cliente->ciudad)->toBe('Cochabamba');
+});
+
+test('the directory shows the edit button only to whoever can edit clients', function () {
+    $cliente = new Cliente(['nombre' => 'Carlos Mendoza']);
+    $cliente->save();
+    $boton = 'wire:click="editarCliente('.$cliente->id.')"';
+
+    foreach ([$this->admin, $this->vendedor] as $usuario) {
+        $this->actingAs($usuario);
+        Livewire::test(Clientes::class)->assertSeeHtml($boton)
+            ->call('editarCliente', $cliente->id)->assertSet('clienteNombre', 'Carlos Mendoza')
+            ->set('clienteTelefono', '700 11122')->call('actualizarCliente')->assertHasNoErrors()->assertSee('700 11122');
+    }
+
+    // Sin el permiso no hay botón, y pedirlo a mano se rechaza.
+    DB::table('rol_permisos')->where('rol_id', $this->vendedor->rol_id)->where('permiso', Permiso::ClientesGestionar->value)->delete();
+    app(PermisosUsuario::class)->olvidar($this->vendedor->id);
+    Livewire::test(Clientes::class)->assertSee('Carlos Mendoza')->assertDontSeeHtml($boton)
+        ->call('editarCliente', $cliente->id)->assertForbidden();
+
+    // Tampoco se edita el cliente de otra empresa.
+    [, $adminB] = empresaConAdministrador();
+    $this->actingAs($adminB);
+    Livewire::test(Clientes::class)->assertDontSee('Carlos Mendoza')->call('editarCliente', $cliente->id)->assertNotFound();
 });

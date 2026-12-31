@@ -7,6 +7,7 @@ use App\Domain\Contactos\Consultas\ListadoClientes;
 use App\Domain\Contactos\Consultas\ListadoProveedores;
 use App\Domain\Egresos\Consultas\ListadoEgresos;
 use App\Domain\Reportes\Periodo;
+use App\Enums\CategoriaCliente;
 use App\Enums\MetodoPago;
 use App\Models\Cliente;
 use App\Models\Compra;
@@ -30,8 +31,8 @@ class OperacionesCsvController extends Controller
     {
         $actor = $this->actor($request);
         Gate::forUser($actor)->authorize('viewAny', Compra::class);
-        $filas = ListadoCompras::consulta((int) $actor->empresa_id, (string) $request->query('q', ''), $actor->acotarSucursal($this->sucursal($request)))
-            ->lazy(500);
+        $filas = ListadoCompras::consulta((int) $actor->empresa_id, (string) $request->query('q', ''), $actor->acotarSucursal($this->sucursal($request)),
+            soloMateriaPrima: $request->boolean('materia_prima') && Gate::forUser($actor)->allows('usar-produccion'))->lazy(500);
 
         return Csv::descargar('compras.csv', [__('Compra'), __('Fecha'), __('Proveedor'), __('Sucursal'), __('Artículos'), __('Medio'), __('Efectivo'), __('Electrónico'), __('Total pagado'), __('Referencia'), __('Registró'), __('Estado')],
             function () use ($filas): iterable {
@@ -67,10 +68,12 @@ class OperacionesCsvController extends Controller
         $filas = ListadoClientes::consulta((int) $actor->empresa_id, (string) $request->query('q', ''),
             $actor->sucursalActivaId())->lazy(500);
 
-        return Csv::descargar('clientes.csv', [__('Cliente'), 'CI/NIT', __('Teléfono'), __('Correo'), __('Ventas'), __('Estado')],
+        return Csv::descargar('clientes.csv', [__('Cliente'), 'CI/NIT', __('Teléfono'), __('Correo'), __('Ventas'), __('Estado'),
+            __('Categoría'), __('Ciudad'), __('Municipio'), __('Zona'), __('Dirección del cliente')],
             function () use ($filas): iterable {
                 foreach ($filas as $f) {
-                    yield [$f->nombre, $f->documento ?? '', $f->telefono ?? '', $f->correo ?? '', (int) $f->ventas, $f->activo ? __('Activo') : __('Inactivo')];
+                    yield [$f->nombre, $f->documento ?? '', $f->telefono ?? '', $f->correo ?? '', (int) $f->ventas, $f->activo ? __('Activo') : __('Inactivo'),
+                        CategoriaCliente::etiquetaDe($f->categoria) ?? '', $f->ciudad ?? '', $f->municipio ?? '', $f->zona ?? '', $f->direccion ?? ''];
                 }
             });
     }

@@ -73,7 +73,6 @@
                     'placeholder' => 'Buscar materia prima por nombre o código, o escanear',
                     'vacioTitulo' => 'Materia prima no encontrada',
                     'vacioAyuda' => 'Revisa el nombre o el código, o créala en Producción › Materias primas.',
-                    'botonAgregar' => 'Agregar',
                 ])
                 <div class="table-wrap rapid-table-wrap">
                     <table class="rapid-table">

@@ -3,6 +3,7 @@
 namespace App\Domain\Compras\Consultas;
 
 use App\Domain\Reportes\Periodo;
+use App\Models\Producto;
 use App\Support\Decimal;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -14,7 +15,8 @@ use Illuminate\Support\Facades\DB;
  */
 final class ListadoCompras
 {
-    public static function consulta(int $empresaId, string $buscar = '', ?int $sucursalId = null, ?int $proveedorId = null): Builder
+    /** $soloMateriaPrima: las compras que incluyen alguna materia prima («Compras MT» de Producción). */
+    public static function consulta(int $empresaId, string $buscar = '', ?int $sucursalId = null, ?int $proveedorId = null, bool $soloMateriaPrima = false): Builder
     {
         $termino = trim($buscar);
         $patron = '%'.addcslashes($termino, '\\%_').'%';
@@ -27,6 +29,7 @@ final class ListadoCompras
             ->where('c.empresa_id', $empresaId)
             ->when($sucursalId !== null, fn (Builder $q) => $q->where('c.sucursal_id', $sucursalId))
             ->when($proveedorId !== null, fn (Builder $q) => $q->where('c.proveedor_id', $proveedorId))
+            ->when($soloMateriaPrima, fn (Builder $q) => self::conMateriaPrima($q, $empresaId, 'c'))
             ->when($termino !== '', fn (Builder $q) => $q->where(fn (Builder $q) => $q
                 ->where('pr.nombre', 'like', $patron)
                 ->orWhere('c.referencia', 'like', $patron)
@@ -47,13 +50,31 @@ final class ListadoCompras
      *
      * @return array{total: string, cantidad: int}
      */
-    public static function totales(int $empresaId, Periodo $periodo): array
+    public static function totales(int $empresaId, Periodo $periodo, bool $soloMateriaPrima = false): array
     {
         [$inicio, $fin] = $periodo->limitesUtc();
         $fila = DB::table('compras')->where('empresa_id', $empresaId)->whereNull('anulado_at')
             ->where('fecha', '>=', $inicio)->where('fecha', '<', $fin)
+            ->when($soloMateriaPrima, fn (Builder $q) => self::conMateriaPrima($q, $empresaId, 'compras'))
             ->selectRaw('COALESCE(SUM(total), 0) AS total, COUNT(*) AS cantidad')->first();
 
         return ['total' => Decimal::redondear((string) ($fila->total ?? '0')), 'cantidad' => (int) ($fila->cantidad ?? 0)];
+    }
+
+    /** Compras vigentes registradas en la empresa. */
+    public static function registradas(int $empresaId, bool $soloMateriaPrima = false): int
+    {
+        return DB::table('compras')->where('empresa_id', $empresaId)->whereNull('anulado_at')
+            ->when($soloMateriaPrima, fn (Builder $q) => self::conMateriaPrima($q, $empresaId, 'compras'))->count();
+    }
+
+    /** Índice (compra_id, orden) de compra_items; $compras es la tabla o el alias de la consulta. */
+    private static function conMateriaPrima(Builder $consulta, int $empresaId, string $compras): Builder
+    {
+        return $consulta->whereExists(fn (Builder $q) => $q->from('compra_items as cm')
+            ->join('productos as pm', 'pm.id', '=', 'cm.producto_id')
+            ->whereColumn('cm.compra_id', $compras.'.id')
+            ->where('cm.empresa_id', $empresaId)
+            ->where('pm.clase', Producto::CLASE_MATERIA_PRIMA));
     }
 }

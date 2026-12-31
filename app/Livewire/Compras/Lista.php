@@ -4,6 +4,7 @@ namespace App\Livewire\Compras;
 
 use App\Domain\Compras\Consultas\ListadoCompras;
 use App\Domain\Reportes\Periodo;
+use App\Livewire\Concerns\ComprasDeMateriaPrima;
 use App\Livewire\Concerns\MuestraAvisos;
 use App\Livewire\Concerns\UsaSucursalActiva;
 use App\Models\Compra;
@@ -12,15 +13,13 @@ use App\Models\Sucursal;
 use App\Models\User;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
-use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 
-#[Title('Compras')]
 class Lista extends Component
 {
-    use MuestraAvisos, UsaSucursalActiva, WithPagination;
+    use ComprasDeMateriaPrima, MuestraAvisos, UsaSucursalActiva, WithPagination;
 
     #[Url(as: 'q', except: '')]
     public string $buscar = '';
@@ -31,6 +30,7 @@ class Lista extends Component
     public function mount(): void
     {
         $this->authorize('viewAny', Compra::class);
+        $this->detectarMateriaPrima();
         $this->aplicarSucursalActiva();
     }
 
@@ -48,11 +48,11 @@ class Lista extends Component
         $empresaId = (int) $actor->empresa_id;
 
         return view('livewire.compras.lista', [
-            'compras' => ListadoCompras::consulta($empresaId, $this->buscar, $this->sucursalFiltro())->paginate(25),
-            'mes' => ListadoCompras::totales($empresaId, Periodo::mesActual()),
-            'registradas' => Compra::query()->whereNull('anulado_at')->count(),
+            'compras' => ListadoCompras::consulta($empresaId, $this->buscar, $this->sucursalFiltro(), soloMateriaPrima: $this->soloMateriaPrima)->paginate(25),
+            'mes' => ListadoCompras::totales($empresaId, Periodo::mesActual(), $this->soloMateriaPrima),
+            'registradas' => ListadoCompras::registradas($empresaId, $this->soloMateriaPrima),
             'proveedoresActivos' => Proveedor::query()->where('activo', true)->count(),
             'sucursales' => Sucursal::query()->orderBy('nombre')->get(['id', 'nombre']),
-        ]);
+        ])->title($this->soloMateriaPrima ? __('Compras de materia prima') : __('Compras'));
     }
 }

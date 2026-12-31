@@ -8,6 +8,8 @@ use App\Domain\Produccion\CostoPromedio;
 use App\Domain\Tenancy\Actions\CambiarFuncionesEmpresa;
 use App\Enums\Capacidad;
 use App\Enums\Rubro;
+use App\Livewire\Compras\Detalle;
+use App\Livewire\Compras\Lista;
 use App\Livewire\Compras\NuevaCompra;
 use App\Livewire\Empresa\FuncionesNegocio;
 use App\Livewire\Pedidos\Editor;
@@ -333,4 +335,51 @@ test('P1: company B cannot see, edit, buy or export the raw materials of company
     expect(fn () => app(GuardarMateriaPrima::class)->actualizar($adminB, $fragancia, ['nombre' => 'Robada', 'unidad_medida_id' => $this->kg->id]))
         ->toThrow(NotFoundHttpException::class);
     expect($fragancia->fresh()->nombre)->toBe('Fragancia secreta');
+});
+
+test('Compras MT lists only the purchases with raw materials and keeps its own menu entry', function () {
+    $this->get(route('compras.index', ['materia_prima' => 1]))->assertOk()->assertDontSee('Compras MT')->assertDontSee('Compras de materia prima');
+
+    activarProduccion($this->admin, $this->empresa);
+    $fragancia = crearMateria($this->admin, $this->kg);
+    $materia = comprarMateria($this->admin, $this->matriz, [['producto_id' => $fragancia->id, 'cantidad' => '10', 'costo' => '7']]);
+    $normal = comprarMateria($this->admin, $this->matriz, [['producto_id' => $this->suavizante->id, 'cantidad' => '1', 'costo' => '5']]);
+    $activa = fn (string $html): array => preg_match_all('/<a class="nav-item active" href="[^"]*" title="([^"]*)"/', $html, $m) ? $m[1] : [];
+
+    // El botón de Materias primas pasó al menú.
+    $this->get(route('produccion.materias'))->assertOk()->assertSee(route('compras.index', ['materia_prima' => 1]))->assertDontSee('ingreso-materia-prima');
+
+    $mt = $this->get(route('compras.index', ['materia_prima' => 1]))->assertOk()
+        ->assertSee('Compras de materia prima')->assertSee($materia->codigo())->assertDontSee($normal->codigo())
+        ->assertSee('Bs 70,00')->assertDontSee('Bs 75,00')
+        ->assertSee(route('compras.crear', ['materia_prima' => 1]))
+        ->assertSee(route('compras.ver', ['compra' => $materia->id, 'materia_prima' => 1]));
+    expect($activa($mt->getContent()))->toBe(['Compras MT']);
+
+    $todas = $this->get(route('compras.index'))->assertOk()->assertSee($materia->codigo())->assertSee($normal->codigo())->assertSee('Bs 75,00');
+    expect($activa($todas->getContent()))->toBe(['Compras'])
+        ->and($activa($this->get(route('compras.crear', ['materia_prima' => 1]))->getContent()))->toBe(['Compras MT'])
+        ->and($activa($this->get(route('compras.ver', ['compra' => $materia->id, 'materia_prima' => 1]))->getContent()))->toBe(['Compras MT']);
+
+    // El filtro sigue tras actualizar la pantalla, en el CSV y al volver desde la compra.
+    Livewire::withQueryParams(['materia_prima' => 1])->test(Lista::class)->set('buscar', 'COM')->set('buscar', '')
+        ->assertSee($materia->codigo())->assertDontSee($normal->codigo());
+    Livewire::withQueryParams(['materia_prima' => 1])->test(Detalle::class, ['compra' => $materia])
+        ->assertSeeHtml('href="'.route('compras.index', ['materia_prima' => 1]).'"');
+    expect($this->get(route('compras.exportar', ['materia_prima' => 1]))->streamedContent())->toContain($materia->codigo())->not->toContain($normal->codigo())
+        ->and($this->get(route('compras.exportar'))->streamedContent())->toContain($materia->codigo())->toContain($normal->codigo());
+});
+
+test('the product search of purchases has no add button: Enter, the scanner and the panel add', function () {
+    Livewire::test(NuevaCompra::class)->assertSeeHtml('class="scanner-wrap"')->assertDontSee('Agregar producto</button>', false)
+        ->assertDontSeeHtml('$refs.buscador.focus()"><')
+        ->call('agregarDesdeBuscador', $this->suavizante->sku)->assertSet('lineas.0.id', $this->suavizante->id);
+});
+
+test('the list of raw materials opens without a floating notice, whatever the state of its rows', function () {
+    activarProduccion($this->admin, $this->empresa);
+    crearMateria($this->admin, $this->kg);
+
+    Livewire::test(MateriasPrimas::class)->assertSee('Fragancia floral')->assertSee('Sin stock')
+        ->assertDontSee('sin_stock')->assertDontSee('>normal<', false);
 });

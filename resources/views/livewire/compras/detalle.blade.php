@@ -7,7 +7,7 @@
             <p class="lead">{{ __(':format · :nombre · Registró :name', ['format' => $compra->fecha->timezone(config('mozistock.business_timezone'))->format('d/m/Y H:i'), 'nombre' => $compra->sucursal->nombre, 'name' => $compra->usuario->name]) }}</p>
         </div>
         <div class="page-actions">
-            <a class="btn ghost" href="{{ route('compras.index') }}"><x-icon name="arrow-left" /> {{ __('Compras') }}</a>
+            <a class="btn ghost" href="{{ route('compras.index', $this->parametrosCompras()) }}"><x-icon name="arrow-left" /> {{ $soloMateriaPrima ? __('Compras MT') : __('Compras') }}</a>
             <a class="btn soft" href="{{ route('compras.imprimir', $compra) }}" target="_blank"><x-icon name="print" /> {{ __('Imprimir') }}</a>
             @if ($puedeCorregir && $impedimento === null)
                 <button class="btn ghost" type="button" wire:click="$dispatch('anular', { tipo: 'compra', id: {{ $compra->id }} })" data-test="anular-compra"><x-icon name="x" /> {{ __('Anular') }}</button>

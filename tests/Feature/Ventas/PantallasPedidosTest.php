@@ -192,3 +192,19 @@ test('the inventory history shows the automatic sale exit', function () {
     $this->get(route('inventario.movimientos', ['tipo' => 'venta']))->assertOk()
         ->assertSee('V-00001')->assertSee('Pedido PED-00001')->assertSee('−3');
 });
+
+test('the printed quotation shows the phone of the client, not the document nor the price list', function () {
+    $cliente = new Cliente(['nombre' => 'Ana Gutiérrez', 'documento' => '9988776', 'telefono' => '712 33445']);
+    $cliente->save();
+    $pedido = crearPedido($this->admin, $this->sucursal, [['producto_id' => $this->producto->id, 'cantidad' => '2']], ['cliente_id' => $cliente->id]);
+
+    foreach ([[], ['formato' => 'rollo']] as $formato) {
+        $this->get(route('pedidos.imprimir', ['pedido' => $pedido] + $formato))->assertOk()
+            ->assertSee('Ana Gutiérrez · Tel. 712 33445')
+            ->assertDontSee('9988776')->assertDontSee('(Consumidor)');
+    }
+
+    // Sin teléfono, solo el nombre.
+    $cliente->forceFill(['telefono' => null])->save();
+    $this->get(route('pedidos.imprimir', $pedido))->assertOk()->assertSee('Ana Gutiérrez')->assertDontSee('Ana Gutiérrez ·')->assertDontSee('9988776');
+});

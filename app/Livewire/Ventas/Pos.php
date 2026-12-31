@@ -66,6 +66,12 @@ class Pos extends Component
 
     public ?string $categoria = null;
 
+    /** Filtros del catálogo que se combinan con la categoría (pedido del propietario, 31/12/2026). */
+    public bool $stockBajo = false;
+
+    /** 'granel', 'envasado' o null (todos): ListadoProductos::A_GRANEL y ENVASADO. */
+    public ?string $presentacion = null;
+
     #[Locked]
     public int $mostrar = self::POR_PAGINA;
 
@@ -370,9 +376,27 @@ class Pos extends Component
         $this->lineas = array_values($lineas);
     }
 
+    /** Una categoría del catálogo. Sin categoría («Todos») quita también los demás filtros. */
     public function filtrarCategoria(?int $id = null): void
     {
         $this->categoria = $id === null ? null : (string) $id;
+        $this->mostrar = self::POR_PAGINA;
+
+        if ($id === null) {
+            $this->reset('stockBajo', 'presentacion');
+        }
+    }
+
+    public function alternarStockBajo(): void
+    {
+        $this->stockBajo = ! $this->stockBajo;
+        $this->mostrar = self::POR_PAGINA;
+    }
+
+    /** Granel o Envasado; tocar el que está activo lo quita. */
+    public function filtrarPresentacion(string $valor): void
+    {
+        $this->presentacion = $valor !== $this->presentacion && in_array($valor, [ListadoProductos::A_GRANEL, ListadoProductos::ENVASADO], true) ? $valor : null;
         $this->mostrar = self::POR_PAGINA;
     }
 
@@ -780,13 +804,14 @@ class Pos extends Component
 
         $busqueda = trim($this->busqueda);
         $categoriaId = $this->categoria === null ? null : (int) $this->categoria;
+        $filtroStock = $this->stockBajo && $sucursalId !== null ? ListadoProductos::STOCK_BAJO : null;
         $resumenModelos = [];
 
         if (Gate::allows('capacidad', Capacidad::Variantes)) {
             // Tallas y colores (V2): cada modelo es UNA tarjeta que abre el selector; los sueltos se ven como siempre.
             // Cuatro consultas por página: entradas, sueltos, modelos y totales de sus combinaciones.
-            $pagina = ListadoProductos::entradas((int) $actor->empresa_id, $sucursalId, $busqueda, $categoriaId, null, null,
-                $this->mostrar, soloActivos: true, pagina: 1);
+            $pagina = ListadoProductos::entradas((int) $actor->empresa_id, $sucursalId, $busqueda, $categoriaId, $filtroStock, null,
+                $this->mostrar, soloActivos: true, pagina: 1, presentacion: $this->presentacion);
             $entradas = collect($pagina->items());
             $sueltoIds = array_values($entradas->where('tipo', 'producto')->pluck('entrada_id')->map(fn ($id): int => (int) $id)->all());
             $modeloIds = array_values($entradas->where('tipo', 'modelo')->pluck('entrada_id')->map(fn ($id): int => (int) $id)->all());
@@ -799,7 +824,8 @@ class Pos extends Component
             $productos = $entradas->map(fn (object $e): Producto|Modelo|null => $e->tipo === 'modelo' ? $modelos->get((int) $e->entrada_id) : $sueltos->get((int) $e->entrada_id))
                 ->filter()->values();
         } else {
-            $consulta = ListadoProductos::consulta((int) $actor->empresa_id, $sucursalId, $busqueda, $categoriaId)->where('productos.activo', true);
+            $consulta = ListadoProductos::consulta((int) $actor->empresa_id, $sucursalId, $busqueda, $categoriaId, $filtroStock, presentacion: $this->presentacion)
+                ->where('productos.activo', true);
             $total = (clone $consulta)->count();
             $sueltos = $consulta->limit($this->mostrar)->get();
             $productos = $sueltos;
@@ -836,6 +862,10 @@ class Pos extends Component
             'categorias' => Categoria::query()->where('activa', true)
                 ->whereIn('id', Producto::query()->where('activo', true)->where('clase', Producto::CLASE_VENTA)->whereNotNull('categoria_id')->select('categoria_id'))
                 ->orderBy('nombre')->get(['id', 'nombre']),
+            // «Granel» y «Envasado» solo sirven a quien vende algo a granel; a los demás no se les muestran.
+            'vendeAGranel' => Producto::query()->where('productos.activo', true)->where('productos.clase', Producto::CLASE_VENTA)
+                ->join('unidades_medida as um', 'um.id', '=', 'productos.unidad_medida_id')
+                ->whereRaw(Producto::sqlAGranel('productos'))->exists(),
             // Tarjetas sin stock: se pueden agregar si quien vende puede hacerlo sin stock registrado.
             'sinStockPermitido' => fn (Producto|Modelo $p): bool => $p instanceof Modelo ? $this->puedeVenderSinStock() : $this->admiteSinStock($p),
             'filas' => $resumen['filas'],

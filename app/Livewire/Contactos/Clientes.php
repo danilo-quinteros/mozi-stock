@@ -5,6 +5,7 @@ namespace App\Livewire\Contactos;
 use App\Domain\Contactos\Consultas\ListadoClientes;
 use App\Domain\Reportes\Periodo;
 use App\Domain\Ventas\Actions\GuardarCliente;
+use App\Livewire\Concerns\DatosCliente;
 use App\Livewire\Concerns\MuestraAvisos;
 use App\Models\Cliente;
 use App\Models\User;
@@ -23,7 +24,7 @@ use Livewire\WithPagination;
 #[Title('Clientes')]
 class Clientes extends Component
 {
-    use MuestraAvisos, WithPagination;
+    use DatosCliente, MuestraAvisos, WithPagination;
 
     #[Url(as: 'q', except: '')]
     public string $buscar = '';
@@ -42,8 +43,6 @@ class Clientes extends Component
 
     public string $clienteCorreo = '';
 
-    public string $clienteDireccion = '';
-
     public function mount(): void
     {
         $this->authorize('viewAny', Cliente::class);
@@ -58,7 +57,8 @@ class Clientes extends Component
     {
         $this->authorize('create', Cliente::class);
         $this->resetValidation();
-        $this->reset('clienteNombre', 'clienteDocumento', 'clienteTelefono', 'clienteCorreo', 'clienteDireccion', 'editandoId');
+        $this->reset('clienteNombre', 'clienteDocumento', 'clienteTelefono', 'clienteCorreo', 'editandoId');
+        $this->limpiarDatosCliente();
         $this->formCliente = true;
     }
 
@@ -72,7 +72,7 @@ class Clientes extends Component
         $this->clienteDocumento = (string) $cliente->documento;
         $this->clienteTelefono = (string) $cliente->telefono;
         $this->clienteCorreo = (string) $cliente->correo;
-        $this->clienteDireccion = (string) $cliente->direccion;
+        $this->cargarDatosCliente($cliente);
         $this->formCliente = true;
     }
 
@@ -80,8 +80,8 @@ class Clientes extends Component
     {
         $cliente = $accion->actualizar($this->actor(), Cliente::query()->findOrFail($this->editandoId), [
             'nombre' => $this->clienteNombre, 'documento' => $this->clienteDocumento,
-            'telefono' => $this->clienteTelefono, 'correo' => $this->clienteCorreo, 'direccion' => $this->clienteDireccion,
-        ]);
+            'telefono' => $this->clienteTelefono, 'correo' => $this->clienteCorreo,
+        ] + $this->datosCliente());
         $this->formCliente = false;
         $this->editandoId = null;
         $this->avisar(__('Datos de :nombre actualizados.', ['nombre' => $cliente->nombre]));
@@ -91,8 +91,8 @@ class Clientes extends Component
     {
         $cliente = $accion->crear($this->actor(), [
             'nombre' => $this->clienteNombre, 'documento' => $this->clienteDocumento,
-            'telefono' => $this->clienteTelefono, 'correo' => $this->clienteCorreo, 'direccion' => $this->clienteDireccion,
-        ]);
+            'telefono' => $this->clienteTelefono, 'correo' => $this->clienteCorreo,
+        ] + $this->datosCliente());
         $this->formCliente = false;
         $this->avisar(__('Cliente :nombre registrado.', ['nombre' => $cliente->nombre]));
     }
@@ -112,6 +112,9 @@ class Clientes extends Component
             'clientes' => ListadoClientes::consulta((int) $actor->empresa_id, $this->buscar, $sucursalId)->paginate(25),
             'resumen' => ListadoClientes::resumen((int) $actor->empresa_id, Periodo::mesActual(), $sucursalId),
             'empresa' => $actor->empresa?->nombre,
+            // Las filas vienen de la consulta, no son modelos Cliente (la política «update» no las reconoce), y todas son de
+            // su empresa: editar exige el mismo permiso que registrar. editarCliente() vuelve a autorizar cada cliente.
+            'puedeEditar' => $actor->can('create', Cliente::class),
         ]);
     }
 

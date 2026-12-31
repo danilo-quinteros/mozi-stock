@@ -10,6 +10,7 @@ use App\Domain\Inventario\DatosLote;
 use App\Domain\Inventario\LibroLotes;
 use App\Livewire\Compras\Concerns\CorrigeCompra;
 use App\Livewire\Concerns\CapturaProductos;
+use App\Livewire\Concerns\ComprasDeMateriaPrima;
 use App\Livewire\Concerns\CreaProveedorRapido;
 use App\Livewire\Concerns\EligeCaja;
 use App\Livewire\Concerns\MuestraAvisos;
@@ -39,7 +40,7 @@ use Livewire\Component;
 #[Title('Nueva compra')]
 class NuevaCompra extends Component
 {
-    use CapturaProductos, CorrigeCompra, CreaProveedorRapido, EligeCaja, ListaEnCompra, MuestraAvisos;
+    use CapturaProductos, ComprasDeMateriaPrima, CorrigeCompra, CreaProveedorRapido, EligeCaja, ListaEnCompra, MuestraAvisos;
 
     public ?string $proveedor_id = null;
 
@@ -67,17 +68,11 @@ class NuevaCompra extends Component
     #[Locked]
     public string $clave = '';
 
-    /**
-     * «Ingreso de materia prima» (ESPECIFICACION_PRODUCCION.md § 4.2): la misma compra, con el buscador limitado a
-     * materias primas. Solo con Producción y para el administrador; si no, es una compra normal.
-     */
-    #[Locked]
-    public bool $soloMateriaPrima = false;
-
     public function mount(): void
     {
         $this->authorize('create', Compra::class);
-        $this->soloMateriaPrima = request()->boolean('materia_prima') && Gate::allows('usar-produccion');
+        // «Ingreso de materia prima»: la misma compra, con el buscador limitado a materias primas.
+        $this->detectarMateriaPrima();
         $this->clave = (string) Str::uuid();
         $primera = Auth::user()?->sucursalActivaId() ?? Sucursal::query()->where('activa', true)->orderBy('nombre')->value('id');
         $this->sucursal_id = $primera === null ? null : (string) $primera;
@@ -364,7 +359,7 @@ class NuevaCompra extends Component
             default => __(':codigo registrada: stock ingresado, pagado :pagado y :saldo en cuentas por pagar.', ['codigo' => $compra->codigo(),
                 'pagado' => Decimal::bs($compra->pagado), 'saldo' => Decimal::bs(Decimal::restar($compra->total, $compra->pagado, 2))]),
         });
-        $this->redirectRoute('compras.ver', $compra, navigate: false);
+        $this->redirectRoute('compras.ver', ['compra' => $compra] + $this->parametrosCompras(), navigate: false);
     }
 
     public function render(): View

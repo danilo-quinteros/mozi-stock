@@ -2,6 +2,7 @@
 
 namespace App\Domain\Ventas\Actions;
 
+use App\Enums\CategoriaCliente;
 use App\Models\Cliente;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -10,13 +11,14 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Alta y edición de clientes (desde el pedido o desde Clientes). Los errores usan las claves
- * clienteNombre, clienteDocumento, clienteTelefono y clienteCorreo de ambos formularios.
+ * clienteNombre, clienteDocumento, clienteTelefono, clienteCorreo, clienteCategoria, clienteCiudad, clienteMunicipio,
+ * clienteZona y clienteDireccion de los formularios.
  * Un cliente no se elimina: se desactiva y conserva su historial.
  */
 final class GuardarCliente
 {
     /**
-     * @param  array{nombre: string, documento?: string|null, telefono?: string|null, correo?: string|null, direccion?: string|null}  $datos
+     * @param  array{nombre: string, documento?: string|null, telefono?: string|null, correo?: string|null, categoria?: string|null, ciudad?: string|null, municipio?: string|null, zona?: string|null, direccion?: string|null}  $datos
      */
     public function crear(User $actor, array $datos): Cliente
     {
@@ -31,7 +33,7 @@ final class GuardarCliente
     }
 
     /**
-     * @param  array{nombre: string, documento?: string|null, telefono?: string|null, correo?: string|null, direccion?: string|null}  $datos
+     * @param  array{nombre: string, documento?: string|null, telefono?: string|null, correo?: string|null, categoria?: string|null, ciudad?: string|null, municipio?: string|null, zona?: string|null, direccion?: string|null}  $datos
      */
     public function actualizar(User $actor, Cliente $cliente, array $datos): Cliente
     {
@@ -54,8 +56,8 @@ final class GuardarCliente
     }
 
     /**
-     * @param  array{nombre: string, documento?: string|null, telefono?: string|null, correo?: string|null, direccion?: string|null}  $datos
-     * @return array{nombre: string, documento: string|null, telefono: string|null, correo: string|null, direccion?: string|null}
+     * @param  array{nombre: string, documento?: string|null, telefono?: string|null, correo?: string|null, categoria?: string|null, ciudad?: string|null, municipio?: string|null, zona?: string|null, direccion?: string|null}  $datos
+     * @return array{nombre: string, documento: string|null, telefono: string|null, correo: string|null, categoria?: string|null, ciudad?: string|null, municipio?: string|null, zona?: string|null, direccion?: string|null}
      */
     private function normalizar(User $actor, array $datos, ?int $ignorar): array
     {
@@ -92,15 +94,36 @@ final class GuardarCliente
             'correo' => $correo === '' ? null : mb_strtolower($correo),
         ];
 
-        // Dirección opcional: solo la tocan los formularios que la muestran; el alta rápida del pedido no la borra.
-        if (array_key_exists('direccion', $datos)) {
-            $direccion = trim((string) $datos['direccion']);
+        // Categoría y ubicación opcionales: solo las toca quien las envía; actualizar sin ellas no las borra.
+        if (array_key_exists('categoria', $datos)) {
+            $categoria = trim((string) $datos['categoria']);
 
-            if (mb_strlen($direccion) > 300) {
-                throw ValidationException::withMessages(['clienteDireccion' => __('La dirección admite hasta 300 caracteres.')]);
+            if ($categoria !== '' && CategoriaCliente::tryFrom($categoria) === null) {
+                throw ValidationException::withMessages(['clienteCategoria' => __('Elige una categoría de cliente de la lista.')]);
             }
 
-            $normalizado['direccion'] = $direccion === '' ? null : $direccion;
+            $normalizado['categoria'] = $categoria === '' ? null : $categoria;
+        }
+
+        $textos = [
+            'ciudad' => ['clienteCiudad', 100, __('La ciudad admite hasta 100 caracteres.')],
+            'municipio' => ['clienteMunicipio', 100, __('El municipio admite hasta 100 caracteres.')],
+            'zona' => ['clienteZona', 120, __('La zona admite hasta 120 caracteres.')],
+            'direccion' => ['clienteDireccion', 300, __('La dirección admite hasta 300 caracteres.')],
+        ];
+
+        foreach ($textos as $campo => [$clave, $maximo, $mensaje]) {
+            if (! array_key_exists($campo, $datos)) {
+                continue;
+            }
+
+            $texto = trim((string) $datos[$campo]);
+
+            if (mb_strlen($texto) > $maximo) {
+                throw ValidationException::withMessages([$clave => $mensaje]);
+            }
+
+            $normalizado[$campo] = $texto === '' ? null : $texto;
         }
 
         return $normalizado;

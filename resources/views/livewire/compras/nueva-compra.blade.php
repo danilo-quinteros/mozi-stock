@@ -116,7 +116,7 @@
                 <p class="subtle">{{ __('La compra actualiza stock y registra una sola salida por lo pagado ahora. Un saldo pendiente va a Cuentas por pagar; no dupliques el egreso.') }}</p>
                 <div class="rapid-final-actions">
                     <button class="btn primary" type="button" wire:click="revisar" @disabled($sucursales->isEmpty())>{{ __('Revisar y confirmar') }} <x-icon name="arrow" size="sm" /></button>
-                    <a class="btn ghost" href="{{ $equivocada ? route('compras.ver', $equivocada) : route('compras.index') }}">{{ __('Volver sin guardar') }}</a>
+                    <a class="btn ghost" href="{{ $equivocada ? route('compras.ver', $equivocada) : route('compras.index', $this->parametrosCompras()) }}">{{ __('Volver sin guardar') }}</a>
                 </div>
             </section>
         </aside>

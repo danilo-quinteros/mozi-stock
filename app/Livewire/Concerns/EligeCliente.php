@@ -10,11 +10,13 @@ use Livewire\Attributes\Locked;
 
 /**
  * Cliente de una venta (pedidos y POS): buscar por nombre o documento, elegir, quitar
- * (consumidor final) o registrar uno nuevo con los datos mínimos. El scope de empresa
+ * (consumidor final) o registrar uno nuevo con los datos mínimos (y, si se quiere, su categoría y zona). El scope de empresa
  * impide elegir clientes de otra empresa; la acción de dominio vuelve a validarlo.
  */
 trait EligeCliente
 {
+    use DatosCliente;
+
     #[Locked]
     public ?int $cliente_id = null;
 
@@ -52,6 +54,7 @@ trait EligeCliente
     {
         $this->authorize('create', Cliente::class);
         $this->reset('clienteNombre', 'clienteDocumento', 'clienteTelefono');
+        $this->limpiarDatosCliente();
         $this->clienteNombre = trim($this->buscarCliente);
         $this->resetValidation();
         $this->formCliente = true;
@@ -61,7 +64,7 @@ trait EligeCliente
     {
         $cliente = $accion->crear($this->actor(), [
             'nombre' => $this->clienteNombre, 'documento' => $this->clienteDocumento, 'telefono' => $this->clienteTelefono,
-        ]);
+        ] + $this->datosCliente());
         $this->cliente_id = $cliente->id;
         $this->buscarCliente = '';
         $this->formCliente = false;

@@ -27,7 +27,7 @@ final class ListadoClientes
             ->orderByDesc('c.activo')
             ->orderBy('c.nombre')
             ->orderBy('c.id')
-            ->select(['c.id', 'c.nombre', 'c.documento', 'c.telefono', 'c.correo', 'c.activo'])
+            ->select(['c.id', 'c.nombre', 'c.documento', 'c.telefono', 'c.correo', 'c.categoria', 'c.ciudad', 'c.municipio', 'c.zona', 'c.direccion', 'c.activo'])
             ->selectSub(fn (Builder $q) => $q->from('ventas')->whereColumn('ventas.cliente_id', 'c.id')
                 ->where('ventas.empresa_id', $empresaId)
                 ->when($sucursalId !== null, fn (Builder $q) => $q->where('ventas.sucursal_id', $sucursalId))

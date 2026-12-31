@@ -19,7 +19,7 @@ use Livewire\WithPagination;
 
 /**
  * Producción → Materias primas (ESPECIFICACION_PRODUCCION.md § 3 y § 4): listado con stock de la sucursal, mínimo,
- * máximo, costo promedio y avisos; accesos a nueva materia prima, ingreso de materia prima (compra filtrada) y
+ * máximo, costo promedio y avisos; accesos a nueva materia prima (las compras están en el menú, «Compras MT») y
  * sugerencia de compra. Permiso Producción (ruta + gate usar-produccion).
  */
 #[Title('Materias primas')]

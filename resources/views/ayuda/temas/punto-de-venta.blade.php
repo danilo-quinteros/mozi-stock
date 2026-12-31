@@ -6,11 +6,13 @@
 <h2>Vender en el POS</h2>
 <x-ayuda.pasos>
     <x-ayuda.paso titulo="Revisa tu caja">Arriba ves la <b>Caja de venta</b> y si está <b>abierta</b> o <b>cerrada</b>. Si está cerrada, pulsa <x-ayuda.ui>Abrir turno</x-ayuda.ui> e indica el fondo inicial (puede ser Bs 0,00). Tu carrito no se pierde.</x-ayuda.paso>
-    <x-ayuda.paso titulo="Agrega productos">Tócalos en el catálogo, búscalos por nombre o escanea el código de barras. Si escaneas el mismo producto otra vez, se suma una unidad. Los que ya están en la venta quedan marcados en el catálogo con <b>Agregado</b> y su cantidad. Las categorías de arriba filtran el catálogo.</x-ayuda.paso>
+    <x-ayuda.paso titulo="Agrega productos">Tócalos en el catálogo, búscalos por nombre o escanea el código de barras. Si escaneas el mismo producto otra vez, se suma una unidad. Los que ya están en la venta quedan marcados en el catálogo con <b>Agregado</b> y su cantidad. Los botones de arriba filtran el catálogo: <x-ayuda.ui>Stock bajo</x-ayuda.ui>, <x-ayuda.ui>Granel</x-ayuda.ui>, <x-ayuda.ui>Envasado</x-ayuda.ui> y tus categorías. Se pueden combinar; <x-ayuda.ui>Todos</x-ayuda.ui> los quita.</x-ayuda.paso>
     <x-ayuda.paso titulo="Ajusta cantidades y cliente">Con <x-ayuda.ui>+</x-ayuda.ui> y <x-ayuda.ui>−</x-ayuda.ui> cambias la cantidad. Busca al cliente por nombre o CI/NIT; si no lo eliges, la venta es a <b>Consumidor final</b>.</x-ayuda.paso>
     <x-ayuda.paso titulo="Cobra">Elige el método de pago. En efectivo escribe el <b>Efectivo recibido</b> y el POS calcula el <b>Cambio</b>. Para fiar, activa <x-ayuda.ui>Venta a crédito</x-ayuda.ui> e indica la cuota inicial.</x-ayuda.paso>
     <x-ayuda.paso titulo="Confirma">Pulsa <x-ayuda.ui>Confirmar venta</x-ayuda.ui> o <kbd>F4</kbd>. Se descuenta el stock y se registra solo lo cobrado. Puedes imprimir el ticket en rollo desde <b>Última venta</b>.</x-ayuda.paso>
 </x-ayuda.pasos>
+
+<x-ayuda.pregunta titulo="¿Cómo sabe el sistema qué es a granel?">Por la ficha del producto. Es <b>a granel</b> si se vende por peso o volumen (kg, L, g, ml) y no tiene contenido. Es <b>envasado</b> si tiene contenido, como «Lavandina 2 L», o si lo obtienes envasando un granel. Lo que se vende por pieza, como una escoba, solo aparece en Todos. Los botones se muestran si vendes al menos un producto a granel.</x-ayuda.pregunta>
 
 <h2>Atajos de teclado</h2>
 <div class="table-wrap">

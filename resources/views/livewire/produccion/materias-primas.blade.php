@@ -9,7 +9,6 @@
             <p class="lead">{{ __('Materias primas, insumos y envases del almacén de producción. No se venden: solo se compran, se ajustan y se usan en producción.') }}</p>
         </div>
         <div class="page-actions">
-            <a class="btn ghost" href="{{ route('compras.crear', ['materia_prima' => 1]) }}" data-test="ingreso-materia-prima"><x-icon name="truck" /> {{ __('Ingreso de materia prima') }}</a>
             <a class="btn primary" href="{{ route('produccion.materias.crear') }}" data-test="nueva-materia-prima"><x-icon name="plus" /> {{ __('Nueva materia prima') }}</a>
         </div>
     </div>
@@ -70,7 +69,8 @@
                             $stock = (string) $materia->stock;
                             $minimo = (string) $materia->minimo;
                             $maximo = $materia->stock_maximo === null ? null : (string) $materia->stock_maximo;
-                            $aviso = ListadoMateriasPrimas::aviso($stock, $minimo, $maximo);
+                            // No se llama $aviso: esa es la del componente, y al final se mostraría como aviso flotante.
+                            $alerta = ListadoMateriasPrimas::aviso($stock, $minimo, $maximo);
                             $unidad = $materia->unidad?->abreviatura;
                         @endphp
                         <tr wire:key="materia-{{ $materia->id }}" @if (! $materia->activo) style="opacity:.6" @endif>
@@ -89,7 +89,7 @@
                                 @if (! $materia->activo)
                                     <span class="badge">{{ __('Inactiva') }}</span>
                                 @else
-                                    @switch($aviso)
+                                    @switch($alerta)
                                         @case('negativo')<span class="badge danger">{{ __('Stock negativo') }}</span>
                                             @if ($corrigeStock)@include('livewire.catalogo.partials.corregir-stock-boton', ['producto' => $materia])@endif
                                             @break

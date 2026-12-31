@@ -1,10 +1,14 @@
 <?php
 
 use App\Domain\Caja\Actions\AbrirTurnoCaja;
+use App\Domain\Tenancy\Actions\CambiarFuncionesEmpresa;
 use App\Domain\Ventas\Actions\VenderEnPos;
+use App\Enums\Capacidad;
 use App\Enums\EstadoPedido;
 use App\Enums\ModoFacturacion;
+use App\Enums\Rubro;
 use App\Livewire\Ventas\Pos;
+use App\Models\Categoria;
 use App\Models\Cliente;
 use App\Models\MovimientoCaja;
 use App\Models\MovimientoStock;
@@ -12,6 +16,7 @@ use App\Models\PagoVenta;
 use App\Models\Pedido;
 use App\Models\SiatConfiguracion;
 use App\Models\Sucursal;
+use App\Models\UnidadMedida;
 use App\Models\User;
 use App\Models\Venta;
 use Illuminate\Support\Facades\DB;
@@ -316,4 +321,94 @@ test('el catálogo marca los productos que ya están en la venta con su cantidad
     $pos->call('nuevaVenta')->assertDontSeeHtml($marca)
         ->call('cambiarVenta', $primera)->assertSeeHtml($marca)->assertSee('Agregado: 7')
         ->call('quitarIndice', 0)->assertDontSeeHtml($marca);
+});
+
+/** Productos de los filtros del POS: a granel (litros y gramos), envasados, por pieza y de otra empresa. */
+function catalogoConGranel(): array
+{
+    $unidad = function (string $nombre, string $abreviatura, bool $decimales): UnidadMedida {
+        $u = new UnidadMedida(['nombre' => $nombre, 'abreviatura' => $abreviatura, 'admite_decimales' => $decimales, 'unidad_medida_sin' => 57]);
+        $u->empresa_id = test()->empresa->id;
+        $u->save();
+
+        return $u;
+    };
+    $litro = $unidad('Litro', 'L', true)->id;
+    $gramo = $unidad('Gramo', 'g', false)->id;
+    $categoria = Categoria::query()->create(['nombre' => 'Limpieza']);
+    $granel = productoDe(test()->empresa, ['nombre' => 'Suavizante floral', 'unidad_medida_id' => $litro, 'tipo_venta' => 'medida', 'categoria_id' => $categoria->id]);
+
+    return [
+        'granel' => $granel,
+        'gramos' => productoDe(test()->empresa, ['nombre' => 'Orégano suelto', 'unidad_medida_id' => $gramo]),
+        'envasado' => productoDe(test()->empresa, ['nombre' => 'Lavandina', 'unidad_medida_id' => $litro, 'contenido' => '2', 'categoria_id' => $categoria->id]),
+        'presentacion' => productoDe(test()->empresa, ['nombre' => 'Suavizante en bolsa', 'unidad_medida_id' => $litro, 'granel_id' => $granel->id, 'granel_por_unidad' => '1']),
+        'pieza' => productoDe(test()->empresa, ['nombre' => 'Escoba']),
+        'categoria' => $categoria,
+    ];
+}
+
+test('the POS filters what is sold in bulk and what is packaged, with or without a category', function (bool $conVariantes) {
+    if ($conVariantes) {
+        app(CambiarFuncionesEmpresa::class)->ejecutar($this->admin, $this->empresa, Rubro::Ropa, [Capacidad::Variantes]);
+    }
+
+    $catalogo = catalogoConGranel();
+    $nombres = fn ($pantalla): array => collect($pantalla->viewData('productos'))->map(fn ($p): string => $p->nombre)->sort()->values()->all();
+
+    $pantalla = Livewire::test(Pos::class)->assertSeeHtml('data-test="pos-granel"')->assertSeeHtml('data-test="pos-envasado"');
+    expect($nombres($pantalla))->toHaveCount(6);
+
+    $pantalla->call('filtrarPresentacion', 'granel');
+    expect($nombres($pantalla))->toBe(['Orégano suelto', 'Suavizante floral']);
+
+    $pantalla->call('filtrarPresentacion', 'envasado');
+    expect($nombres($pantalla))->toBe(['Lavandina 2 L', 'Suavizante en bolsa']);
+
+    $pantalla->call('filtrarCategoria', $catalogo['categoria']->id);
+    expect($nombres($pantalla))->toBe(['Lavandina 2 L']);
+
+    // Tocarlo otra vez lo quita y deja la categoría; «Todos» quita todo; un valor inventado no filtra.
+    $pantalla->call('filtrarPresentacion', 'envasado');
+    expect($nombres($pantalla))->toBe(['Lavandina 2 L', 'Suavizante floral']);
+    $pantalla->call('filtrarPresentacion', 'granel')->call('filtrarCategoria')->assertSet('presentacion', null);
+    expect($nombres($pantalla))->toHaveCount(6);
+    $pantalla->call('filtrarPresentacion', 'inventado')->assertSet('presentacion', null);
+})->with(['catálogo normal' => false, 'tallas y colores' => true]);
+
+test('the POS filters low stock of the branch and combines it with the other filters', function (bool $conVariantes) {
+    if ($conVariantes) {
+        app(CambiarFuncionesEmpresa::class)->ejecutar($this->admin, $this->empresa, Rubro::Ropa, [Capacidad::Variantes]);
+    }
+
+    $catalogo = catalogoConGranel();
+    // Aceite: 20, mínimo 0 → normal. Escoba: 3 con mínimo 5 → bajo. Lavandina: 9 con mínimo 5 → normal. El resto, sin stock.
+    $catalogo['pieza']->forceFill(['stock_minimo' => '5'])->save();
+    $catalogo['envasado']->forceFill(['stock_minimo' => '5'])->save();
+    cargarStock($this->admin, $this->sucursal, $catalogo['pieza'], '3');
+    cargarStock($this->admin, $this->sucursal, $catalogo['envasado'], '9');
+    $nombres = fn ($pantalla): array => collect($pantalla->viewData('productos'))->map(fn ($p): string => $p->nombre)->sort()->values()->all();
+
+    $pantalla = Livewire::test(Pos::class)->call('alternarStockBajo')->assertSet('stockBajo', true);
+    expect($nombres($pantalla))->toBe(['Escoba', 'Orégano suelto', 'Suavizante en bolsa', 'Suavizante floral']);
+
+    $pantalla->call('filtrarPresentacion', 'granel');
+    expect($nombres($pantalla))->toBe(['Orégano suelto', 'Suavizante floral']);
+
+    $pantalla->call('filtrarCategoria')->assertSet('stockBajo', false);
+    expect($nombres($pantalla))->toHaveCount(6);
+})->with(['catálogo normal' => false, 'tallas y colores' => true]);
+
+test('the POS hides the bulk filters when the company sells nothing in bulk, even if another one does', function () {
+    [$otra, $adminOtra] = empresaConAdministrador();
+    $this->actingAs($adminOtra);
+    $kilo = new UnidadMedida(['nombre' => 'Kilogramo', 'abreviatura' => 'kg', 'admite_decimales' => true, 'unidad_medida_sin' => 22]);
+    $kilo->empresa_id = $otra->id;
+    $kilo->save();
+    productoDe($otra, ['nombre' => 'Arroz suelto', 'unidad_medida_id' => $kilo->id, 'tipo_venta' => 'medida']);
+
+    $this->actingAs($this->admin);
+    Livewire::test(Pos::class)->assertSeeHtml('data-test="pos-stock-bajo"')
+        ->assertDontSeeHtml('data-test="pos-granel"')->assertDontSee('Arroz suelto')
+        ->call('filtrarPresentacion', 'granel')->assertDontSee('Arroz suelto')->assertSee('quita los filtros');
 });

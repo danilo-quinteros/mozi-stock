@@ -3,6 +3,7 @@
 namespace App\Livewire\Contactos;
 
 use App\Domain\Ventas\Actions\GuardarCliente;
+use App\Livewire\Concerns\DatosCliente;
 use App\Livewire\Concerns\MuestraAvisos;
 use App\Models\Cliente;
 use App\Models\User;
@@ -22,7 +23,7 @@ use Livewire\WithPagination;
  */
 class ClienteFicha extends Component
 {
-    use MuestraAvisos, WithPagination;
+    use DatosCliente, MuestraAvisos, WithPagination;
 
     #[Locked]
     public int $clienteId;
@@ -39,8 +40,6 @@ class ClienteFicha extends Component
 
     public string $clienteCorreo = '';
 
-    public string $clienteDireccion = '';
-
     public function mount(Cliente $cliente): void
     {
         $this->authorize('view', $cliente);
@@ -56,7 +55,7 @@ class ClienteFicha extends Component
         $this->clienteDocumento = (string) $cliente->documento;
         $this->clienteTelefono = (string) $cliente->telefono;
         $this->clienteCorreo = (string) $cliente->correo;
-        $this->clienteDireccion = (string) $cliente->direccion;
+        $this->cargarDatosCliente($cliente);
         $this->formCliente = true;
     }
 
@@ -64,8 +63,8 @@ class ClienteFicha extends Component
     {
         $accion->actualizar($this->actor(), $this->cliente(), [
             'nombre' => $this->clienteNombre, 'documento' => $this->clienteDocumento,
-            'telefono' => $this->clienteTelefono, 'correo' => $this->clienteCorreo, 'direccion' => $this->clienteDireccion,
-        ]);
+            'telefono' => $this->clienteTelefono, 'correo' => $this->clienteCorreo,
+        ] + $this->datosCliente());
         $this->formCliente = false;
         $this->avisar(__('Datos del cliente actualizados.'));
     }

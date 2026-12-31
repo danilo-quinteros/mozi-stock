@@ -389,6 +389,27 @@ test('money a supplier or an expense gives back is never a collection from custo
     $this->get(route('dashboard'))->assertOk()->assertDontSee('Bs 1.332,00')->assertDontSee('Bs 777,00');
 });
 
+test('the printed cash report works when the server has the expenses table in another collation', function () {
+    caeAnular($this, caeGastar($this));
+    caeAnular($this, caeGastar($this, ['descripcion' => 'Con proveedor', 'monto' => '350.50', 'proveedor_id' => $this->proveedor->id]));
+    $columnas = ['id', 'proveedor_id', 'numero', 'descripcion', 'categoria_egreso_id', 'metodo', 'motivo_anulacion'];
+    $filas = DB::table('egresos')->get($columnas)->map(fn (stdClass $f): array => (array) $f)->all();
+
+    // Tapa a la tabla real solo en esta conexión y, por ser temporal, no confirma la transacción de la prueba.
+    DB::statement('CREATE TEMPORARY TABLE egresos (id BIGINT UNSIGNED PRIMARY KEY, proveedor_id BIGINT UNSIGNED NULL, numero INT UNSIGNED, descripcion VARCHAR(200),
+        categoria_egreso_id BIGINT UNSIGNED, metodo VARCHAR(20) NULL, motivo_anulacion VARCHAR(200) NULL) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci');
+
+    try {
+        DB::table('egresos')->insert($filas);
+
+        expect(Cobros::detalle($this->empresa->id, Periodo::hoy())->pluck('cliente')->all())->toEqualCanonicalizing(['Alquiler de diciembre', 'Inmobiliaria Sur']);
+        $this->get(route('caja.imprimir', ['fecha' => '2026-12-28', 'sucursal' => $this->sucursal->id]))->assertOk()
+            ->assertSee('Devolución de egreso anulado')->assertSee('Alquiler de diciembre')->assertSee('Inmobiliaria Sur');
+    } finally {
+        DB::statement('DROP TEMPORARY TABLE egresos');
+    }
+});
+
 test('the database refuses half-annulled expenses and going back while there are annulled ones', function () {
     $egreso = caeGastar($this);
     expect(fn () => DB::table('egresos')->where('id', $egreso->id)->update(['anulado_at' => now()]))->toThrow(QueryException::class);

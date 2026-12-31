@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\CategoriaCliente;
 use App\Models\Concerns\BelongsToEmpresa;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -18,12 +19,16 @@ use Illuminate\Support\Carbon;
  * @property string|null $documento
  * @property string|null $telefono
  * @property string|null $correo
+ * @property CategoriaCliente|null $categoria
+ * @property string|null $ciudad
+ * @property string|null $municipio
+ * @property string|null $zona
  * @property string|null $direccion
  * @property bool $activo
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['nombre', 'documento', 'telefono', 'correo', 'direccion'])]
+#[Fillable(['nombre', 'documento', 'telefono', 'correo', 'categoria', 'ciudad', 'municipio', 'zona', 'direccion'])]
 class Cliente extends Model
 {
     use BelongsToEmpresa;
@@ -41,7 +46,16 @@ class Cliente extends Model
     {
         return [
             'activo' => 'boolean',
+            'categoria' => CategoriaCliente::class,
         ];
+    }
+
+    /** «Ciudad, municipio, zona» con lo que tenga registrado; sin nada, null. */
+    public function ubicacion(): ?string
+    {
+        $partes = array_unique(array_filter([$this->ciudad, $this->municipio, $this->zona], fn (?string $parte): bool => filled($parte)));
+
+        return $partes === [] ? null : implode(', ', $partes);
     }
 
     /**

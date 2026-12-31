@@ -319,6 +319,33 @@ class Producto extends Model
         return ($contenido === null || trim($contenido) === '') && $admiteDecimales ? 'medida' : 'unidad';
     }
 
+    /**
+     * A granel, en SQL: se vende por peso o medida, sin envase. No es un dato que se marque: se deduce de la ficha, como
+     * en tipoVentaPara(): sin contenido, y con una unidad de peso o volumen (las que admiten decimales —kg, L, m—, o g, mg
+     * y ml). Una presentación que se obtiene envasando un granel y los servicios no lo son. $p y $um: ver sqlNombreCompleto().
+     *
+     * @param  literal-string  $p
+     * @param  literal-string  $um
+     * @return literal-string
+     */
+    public static function sqlAGranel(string $p = 'p', string $um = 'um'): string
+    {
+        return "({$p}.es_servicio = 0 AND {$p}.granel_id IS NULL AND ({$p}.contenido IS NULL OR {$p}.contenido <= 0) "
+            ."AND ({$um}.admite_decimales = 1 OR {$um}.abreviatura IN ('g', 'mg', 'ml')))";
+    }
+
+    /**
+     * Envasado, en SQL: su ficha dice cuánto trae («Suavizante 1 L») o se obtiene envasando un granel. Lo que se vende por
+     * pieza sin contenido (una escoba) no es a granel ni envasado.
+     *
+     * @param  literal-string  $p
+     * @return literal-string
+     */
+    public static function sqlEnvasado(string $p = 'p'): string
+    {
+        return "({$p}.es_servicio = 0 AND ({$p}.contenido > 0 OR {$p}.granel_id IS NOT NULL))";
+    }
+
     public function esPorUnidad(): bool
     {
         return ($this->tipo_venta ?? 'unidad') === 'unidad';

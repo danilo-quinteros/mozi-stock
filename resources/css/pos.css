@@ -28,13 +28,12 @@ button.pos-pill:hover{border-color:var(--accent-border);color:var(--text-strong)
 .pos-searchbox input{background:transparent;border:0;outline:0;color:var(--text-strong);font-size:12.5px;min-width:0;width:100%;height:100%}
 .pos-searchbox input::placeholder{color:var(--faint)}
 .pos-kbd{font-size:10px;color:var(--faint);border:1px solid var(--border);border-radius:6px;padding:4px 6px;font-weight:700}
-.pos-scan{border:1px solid var(--border);height:49px;width:49px;flex:none;border-radius:12px;display:grid;place-items:center;background:var(--panel-soft);color:var(--muted);transition:.2s}
-.pos-scan:hover{color:var(--brand-bright);border-color:var(--accent-border);transform:translateY(-2px)}
 .pos-capture{margin:10px 0 0;font-size:11px;color:var(--muted)}
 .pos-categories{display:flex;gap:8px;overflow:auto;white-space:nowrap;padding:17px 0 19px}
 .pos-category{border:1px solid var(--border);background:transparent;border-radius:10px;padding:9px 13px;font-size:11px;color:var(--muted);font-weight:700;transition:.18s}
 .pos-category:hover{background:var(--panel-elevated);color:var(--text)}
 .pos-category.active{color:var(--brand-bright);background:var(--accent-soft);border-color:var(--accent-border)}
+.pos-category-sep{flex:none;width:1px;margin:6px 3px;background:var(--border)}
 .pos-grid{border-top:1px solid var(--border-soft);padding:17px 20px 23px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;min-height:420px;align-content:start;transition:opacity .2s}
 .pos-grid.is-loading{opacity:.55}
 .pos-product{background:var(--panel-soft);border:1px solid var(--border-soft);border-radius:15px;padding:12px;display:flex;flex-direction:column;min-height:215px;text-align:left;color:var(--text);overflow:hidden;transition:transform .27s var(--ease),border-color .2s,box-shadow .25s,background .2s}

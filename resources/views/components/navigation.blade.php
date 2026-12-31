@@ -9,8 +9,8 @@
     $situacion = $plan?->estado();
     $alertaCuenta = $situacion === null || $situacion === \App\Enums\EstadoSuscripcion::AlDia ? null : $situacion;
     // Cada entrada lleva ruta, patrón activo, icono (App\Support\Iconos), visibilidad por permiso y
-    // la etiqueta corta del menú colapsado.
-    $enlace = fn (string $etiqueta, string $ruta, string $patron, string $icono, bool $visible = true, ?string $corto = null) => compact('etiqueta', 'ruta', 'patron', 'icono', 'visible', 'corto');
+    // la etiqueta corta del menú colapsado; $parametros, si abre la pantalla con un filtro.
+    $enlace = fn (string $etiqueta, string $ruta, string $patron, string $icono, bool $visible = true, ?string $corto = null, array $parametros = []) => compact('etiqueta', 'ruta', 'patron', 'icono', 'visible', 'corto', 'parametros');
     // Icono y etiqueta corta de cada grupo en el menú colapsado (sus enlaces se abren en un panel flotante).
     $iconosGrupo = [
         'Ventas y finanzas' => ['cart', 'Ventas'],
@@ -48,6 +48,8 @@
             $enlace('Envasado', 'produccion.envasados', 'produccion.envasados|produccion.envasados.*', 'swap', $produce),
             $enlace('Recetas', 'produccion.recetas', 'produccion.recetas|produccion.recetas.*', 'table', $produce),
             $enlace('Materias primas', 'produccion.materias', 'produccion.materias|produccion.materias.*', 'box', $produce, 'Materias'),
+            // Las compras de siempre, solo con materias primas (App\Livewire\Concerns\ComprasDeMateriaPrima).
+            $enlace('Compras MT', 'compras.index', 'compras.*', 'truck', $produce && $puede(\App\Enums\Permiso::ComprasGestionar), parametros: ['materia_prima' => 1]),
             $enlace('Reportes de producción', 'produccion.reportes', 'produccion.reportes|produccion.reportes.*', 'chart', $produce, 'Reportes'),
         ],
         'Gestión' => [
@@ -64,8 +66,10 @@
     // Despachos (rubro distribuidora): es la pestaña Despachos de Pedidos, con acceso directo en el menú.
     $conDespachos = $usuario->perteneceAEmpresa() && \Illuminate\Support\Facades\Gate::allows('capacidad', \App\Enums\Capacidad::Despachos);
     $despachosActivo = $conDespachos && request()->routeIs('pedidos.index') && request()->query('pestana') === 'despachos';
-    // Con Despachos abierto, Pedidos no se marca como activo.
-    $esActivo = fn (array $item): bool => request()->routeIs(...explode('|', $item['patron'])) && ! ($despachosActivo && $item['ruta'] === 'pedidos.index');
+    // Con Despachos abierto, Pedidos no se marca como activo; y de Compras y Compras MT, solo la que se está viendo.
+    $comprasMt = $produce && request()->boolean('materia_prima');
+    $esActivo = fn (array $item): bool => request()->routeIs(...explode('|', $item['patron'])) && ! ($despachosActivo && $item['ruta'] === 'pedidos.index')
+        && ($item['ruta'] !== 'compras.index' || $comprasMt === ($item['parametros'] !== []));
     $agenteActivo = request()->routeIs('agente-mozi');
     $agenteSinPlan = \Illuminate\Support\Facades\Gate::denies('usar-agente-mozi') && \Illuminate\Support\Facades\Gate::allows('ofrecer-agente-mozi');
     $cuentaActiva = request()->routeIs('*.edit');
@@ -94,7 +98,7 @@
                     <div class="nav-flyout-title">{{ __($grupo) }}</div>
                     @foreach ($items as $item)
                         @php($activo = $esActivo($item))
-                        <a class="nav-item {{ $activo ? 'active' : '' }}" href="{{ route($item['ruta']) }}" title="{{ __($item['etiqueta']) }}" @if ($activo) aria-current="page" @endif><span class="nav-symbol"><x-icon :name="$item['icono']" /></span><span class="nav-text">{{ __($item['etiqueta']) }}</span><span class="nav-short">{{ __($item['corto'] ?? $item['etiqueta']) }}</span></a>
+                        <a class="nav-item {{ $activo ? 'active' : '' }}" href="{{ route($item['ruta'], $item['parametros']) }}" title="{{ __($item['etiqueta']) }}" @if ($activo) aria-current="page" @endif><span class="nav-symbol"><x-icon :name="$item['icono']" /></span><span class="nav-text">{{ __($item['etiqueta']) }}</span><span class="nav-short">{{ __($item['corto'] ?? $item['etiqueta']) }}</span></a>
                     @endforeach
                 </div>
             </details>

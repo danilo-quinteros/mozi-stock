@@ -4,6 +4,7 @@
 
 <h2>Registrar un cliente</h2>
 <p>Con <x-ayuda.ui>Nuevo cliente</x-ayuda.ui> escribes su nombre, CI/NIT, teléfono y correo. También puedes registrarlo sin salir de un pedido o del POS, con el botón <x-ayuda.ui>+</x-ayuda.ui> junto al buscador de clientes.</p>
+<p>Abre <x-ayuda.ui>Más datos del cliente</x-ayuda.ui> para anotar su <b>categoría</b> (socio comercial, distribuidor, mayorista, empresarial o consumidor final) y dónde está: ciudad, municipio, zona y dirección. Todo es opcional y puedes completarlo después desde su ficha. La categoría es solo informativa: no cambia los precios.</p>
 <x-ayuda.nota tipo="info">Para vender a crédito el cliente debe estar registrado.</x-ayuda.nota>
 
 <h2>La ficha del cliente</h2>

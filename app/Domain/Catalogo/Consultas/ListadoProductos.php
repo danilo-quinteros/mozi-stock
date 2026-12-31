@@ -30,17 +30,29 @@ final class ListadoProductos
     /** Filtro de stock: con stock, sin stock (0 o menos) o solo los que quedaron en negativo por vender sin stock. */
     public const FILTROS_STOCK = ['con_stock', 'sin_stock', 'negativo'];
 
+    /** Filtro de stock del POS: lo que muestra la pestaña «Stock bajo» del panel «Agregar productos». */
+    public const STOCK_BAJO = 'bajo';
+
+    /** Controla stock y está sin stock, o en o bajo su mínimo (el de la sucursal si lo tiene, si no el del producto). Alias: productos y sn. */
+    public const SQL_STOCK_BAJO = 'productos.controla_stock = 1 AND (COALESCE(sn.cantidad, 0) <= 0 OR (COALESCE(sn.stock_minimo, productos.stock_minimo) > 0 AND COALESCE(sn.cantidad, 0) <= COALESCE(sn.stock_minimo, productos.stock_minimo)))';
+
+    /** Filtro de presentación del POS (Producto::sqlAGranel y Producto::sqlEnvasado). */
+    public const A_GRANEL = 'granel';
+
+    public const ENVASADO = 'envasado';
+
     /**
      * @param  string|null  $tipo  'modelos' (solo variantes), 'sueltos' (sin modelo) o null (todos)
      * @param  string|null  $marca  solo los productos de esa marca (null o vacío = todas)
      * @param  string  $clase  Producto::CLASE_VENTA (catálogo, POS, exportación) o CLASE_MATERIA_PRIMA (producción § 4)
      * @param  bool  $sinPrecio  solo los productos con precio consumidor en 0
      * @param  bool|null  $servicios  false = solo productos, true = solo servicios, null = ambos
+     * @param  string|null  $presentacion  self::A_GRANEL, self::ENVASADO o null (todos)
      * @return Builder<Producto>
      */
-    public static function consulta(int $empresaId, ?int $sucursalId, string $buscar = '', ?int $categoriaId = null, ?string $filtroStock = null, ?string $tipo = null, ?string $marca = null, string $clase = Producto::CLASE_VENTA, bool $sinPrecio = false, ?bool $servicios = null): Builder
+    public static function consulta(int $empresaId, ?int $sucursalId, string $buscar = '', ?int $categoriaId = null, ?string $filtroStock = null, ?string $tipo = null, ?string $marca = null, string $clase = Producto::CLASE_VENTA, bool $sinPrecio = false, ?bool $servicios = null, ?string $presentacion = null): Builder
     {
-        return self::filtrada($empresaId, $sucursalId, $buscar, $categoriaId, $filtroStock, $tipo, $marca, $clase, $sinPrecio, $servicios)
+        return self::filtrada($empresaId, $sucursalId, $buscar, $categoriaId, $filtroStock, $tipo, $marca, $clase, $sinPrecio, $servicios, $presentacion)
             ->select('productos.*')
             ->selectRaw('COALESCE(sn.cantidad, 0) as stock')
             ->selectRaw('COALESCE(sn.stock_minimo, productos.stock_minimo) as minimo')
@@ -60,13 +72,13 @@ final class ListadoProductos
      *
      * @return LengthAwarePaginator<int, object{tipo: string, entrada_id: int}>
      */
-    public static function entradas(int $empresaId, ?int $sucursalId, string $buscar, ?int $categoriaId, ?string $filtroStock, ?string $tipo, int $porPagina = 25, bool $soloActivos = false, ?int $pagina = null, ?string $marca = null, bool $sinPrecio = false, ?bool $servicios = null): LengthAwarePaginator
+    public static function entradas(int $empresaId, ?int $sucursalId, string $buscar, ?int $categoriaId, ?string $filtroStock, ?string $tipo, int $porPagina = 25, bool $soloActivos = false, ?int $pagina = null, ?string $marca = null, bool $sinPrecio = false, ?bool $servicios = null, ?string $presentacion = null): LengthAwarePaginator
     {
         $esModelo = "CASE WHEN productos.modelo_id IS NULL THEN 'producto' ELSE 'modelo' END";
         $entrada = 'COALESCE(productos.modelo_id, productos.id)';
 
         /** @var LengthAwarePaginator<int, object{tipo: string, entrada_id: int}> */
-        return self::filtrada($empresaId, $sucursalId, $buscar, $categoriaId, $filtroStock, $tipo, $marca, sinPrecio: $sinPrecio, servicios: $servicios)->toBase()
+        return self::filtrada($empresaId, $sucursalId, $buscar, $categoriaId, $filtroStock, $tipo, $marca, sinPrecio: $sinPrecio, servicios: $servicios, presentacion: $presentacion)->toBase()
             ->leftJoin('modelos as mo', fn (JoinClause $j) => $j->on('mo.id', '=', 'productos.modelo_id')->on('mo.empresa_id', '=', 'productos.empresa_id'))
             ->when($soloActivos, fn ($q) => $q->where('productos.activo', true)->where(fn ($q) => $q->whereNull('productos.modelo_id')->orWhere('mo.activo', true)))
             ->selectRaw("{$esModelo} as tipo")
@@ -119,7 +131,7 @@ final class ListadoProductos
      *
      * @return Builder<Producto>
      */
-    private static function filtrada(int $empresaId, ?int $sucursalId, string $buscar, ?int $categoriaId, ?string $filtroStock, ?string $tipo, ?string $marca = null, string $clase = Producto::CLASE_VENTA, bool $sinPrecio = false, ?bool $servicios = null): Builder
+    private static function filtrada(int $empresaId, ?int $sucursalId, string $buscar, ?int $categoriaId, ?string $filtroStock, ?string $tipo, ?string $marca = null, string $clase = Producto::CLASE_VENTA, bool $sinPrecio = false, ?bool $servicios = null, ?string $presentacion = null): Builder
     {
         $termino = trim($buscar);
         $marca = Producto::normalizarMarca($marca);
@@ -141,6 +153,9 @@ final class ListadoProductos
             ->when($filtroStock === 'con_stock', fn (Builder $q) => $q->where('productos.controla_stock', true)->whereRaw('COALESCE(sn.cantidad, 0) > 0'))
             ->when($filtroStock === 'sin_stock', fn (Builder $q) => $q->where('productos.controla_stock', true)->whereRaw('COALESCE(sn.cantidad, 0) <= 0'))
             ->when($filtroStock === 'negativo', fn (Builder $q) => $q->where('productos.controla_stock', true)->where('sn.cantidad', '<', 0))
+            ->when($filtroStock === self::STOCK_BAJO, fn (Builder $q) => $q->whereRaw(self::SQL_STOCK_BAJO))
+            ->when($presentacion === self::A_GRANEL, fn (Builder $q) => $q->whereRaw(Producto::sqlAGranel('productos')))
+            ->when($presentacion === self::ENVASADO, fn (Builder $q) => $q->whereRaw(Producto::sqlEnvasado('productos')))
             ->when($tipo === 'modelos', fn (Builder $q) => $q->whereNotNull('productos.modelo_id'))
             ->when($tipo === 'sueltos', fn (Builder $q) => $q->whereNull('productos.modelo_id'))
             // «Sin precio»: precio consumidor en 0 (p. ej. recién agregados del catálogo de Cyclone).

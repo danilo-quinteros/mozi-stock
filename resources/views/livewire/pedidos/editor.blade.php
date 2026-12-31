@@ -257,6 +257,7 @@
                         <input id="clienteTelefono" class="input" type="tel" maxlength="40" wire:model="clienteTelefono">
                     </x-campo>
                 </div>
+                @include('livewire.contactos.partials.mas-datos-cliente')
                 <div class="modal-actions">
                     <button type="button" class="btn ghost" wire:click="$set('formCliente', false)">{{ __('Cancelar') }}</button>
                     <button class="btn primary" type="submit" wire:loading.attr="disabled"><x-icon name="check" /> {{ __('Registrar') }}</button>

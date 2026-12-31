@@ -3,12 +3,18 @@
 <div>
     <div class="page-head">
         <div>
-            <div class="eyebrow">{{ __('Abastecimiento') }}</div>
-            <h1>{{ __('Compras') }}<span class="accent-text">.</span></h1>
-            <p class="lead">{{ __('Registra compras pagadas y entradas de productos.') }}</p>
+            @if ($soloMateriaPrima)
+                <div class="eyebrow">{{ __('Producción') }}</div>
+                <h1>{{ __('Compras de materia prima') }}<span class="accent-text">.</span></h1>
+                <p class="lead">{{ __('Compras que incluyen materias primas, insumos o envases. Al confirmarlas, entran al almacén de producción.') }}</p>
+            @else
+                <div class="eyebrow">{{ __('Abastecimiento') }}</div>
+                <h1>{{ __('Compras') }}<span class="accent-text">.</span></h1>
+                <p class="lead">{{ __('Registra compras pagadas y entradas de productos.') }}</p>
+            @endif
         </div>
         <div class="page-actions">
-            <a class="btn primary" href="{{ route('compras.crear') }}"><x-icon name="plus" /> {{ __('Nueva compra') }}</a>
+            <a class="btn primary" href="{{ route('compras.crear', $this->parametrosCompras()) }}" data-test="nueva-compra"><x-icon name="plus" /> {{ __('Nueva compra') }}</a>
         </div>
     </div>
 
@@ -31,7 +37,7 @@
                     <option value="{{ $opcion->id }}">{{ $opcion->nombre }}</option>
                 @endforeach
             </select>
-            <a class="btn ghost sm" href="{{ route('compras.exportar', array_filter(['q' => trim($buscar), 'sucursal' => $sucursal])) }}"><x-icon name="download" size="sm" /> {{ __('Exportar CSV') }}</a>
+            <a class="btn ghost sm" href="{{ route('compras.exportar', array_filter(['q' => trim($buscar), 'sucursal' => $sucursal]) + $this->parametrosCompras()) }}"><x-icon name="download" size="sm" /> {{ __('Exportar CSV') }}</a>
         </div>
         <div class="table-wrap">
             <table>
@@ -46,7 +52,7 @@
                             <td>{{ $compra->articulos }}</td>
                             <td>{{ Decimal::bs((string) $compra->total) }}<small style="display:block;color:var(--faint);margin-top:4px">{{ MetodoPago::tryFrom((string) $compra->metodo)?->etiqueta() ?? __('A crédito') }}</small></td>
                             <td>@if ($compra->anulado_at !== null)<span class="badge danger">{{ __('Anulada') }}</span>@else<span class="badge success">{{ __('Pagada') }}</span>@endif</td>
-                            <td><a class="btn sm ghost" href="{{ route('compras.ver', $compra->id) }}">{{ __('Ver') }} <x-icon name="arrow" size="sm" /></a></td>
+                            <td><a class="btn sm ghost" href="{{ route('compras.ver', ['compra' => $compra->id] + $this->parametrosCompras()) }}">{{ __('Ver') }} <x-icon name="arrow" size="sm" /></a></td>
                         </tr>
                     @empty
                         <tr><td colspan="8"><div class="empty">{{ trim($buscar) === '' && $sucursal === '' ? __('Aún no registras compras.') : __('No hay compras que coincidan con el filtro.') }}</div></td></tr>

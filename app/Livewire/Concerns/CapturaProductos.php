@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Concerns;
 
+use App\Domain\Catalogo\Consultas\ListadoProductos;
 use App\Domain\CatalogoExterno\Actions\AgregarProductoExterno;
 use App\Domain\CatalogoExterno\Consultas\SugerenciasCatalogoExterno;
 use App\Domain\Inventario\Consultas\StockLotes;
@@ -413,9 +414,6 @@ trait CapturaProductos
                 ->where('sn.sucursal_id', '=', $sucursalId ?? 0));
     }
 
-    /** Controla stock y está sin stock, o en o bajo su mínimo (el de la sucursal si lo tiene, si no el del producto). */
-    private const STOCK_BAJO = 'productos.controla_stock = 1 AND (COALESCE(sn.cantidad, 0) <= 0 OR (COALESCE(sn.stock_minimo, productos.stock_minimo) > 0 AND COALESCE(sn.cantidad, 0) <= COALESCE(sn.stock_minimo, productos.stock_minimo)))';
-
     /**
      * Hasta 18 productos del panel: los de la pestaña elegida que coinciden con lo escrito en el buscador, por nombre.
      * Una consulta (más la de la sucursal); `mas` dice si quedaron otros fuera para pedir que se escriba más.
@@ -435,7 +433,7 @@ trait CapturaProductos
         $productos = $this->baseListado($sucursalId)
             ->when($termino !== '', fn (Builder $q) => Producto::filtrarPorTexto($q, $termino))
             ->when(is_int($tab), fn (Builder $q) => $q->where('productos.categoria_id', $tab))
-            ->when($tab === 'stock_bajo', fn (Builder $q) => $q->whereRaw(self::STOCK_BAJO))
+            ->when($tab === 'stock_bajo', fn (Builder $q) => $q->whereRaw(ListadoProductos::SQL_STOCK_BAJO))
             ->select(['productos.id', 'productos.nombre', 'productos.marca', 'productos.contenido', 'productos.sku', 'productos.unidad_medida_id', 'productos.controla_stock', 'productos.es_servicio'])
             ->selectRaw('COALESCE(sn.cantidad, 0) as stock')
             ->selectRaw('COALESCE(sn.stock_minimo, productos.stock_minimo) as minimo')
@@ -477,7 +475,7 @@ trait CapturaProductos
 
         return [
             'total' => (int) $porCategoria->sum(),
-            'stockBajo' => $sucursalId === null ? null : $this->baseListado($sucursalId)->whereRaw(self::STOCK_BAJO)->count(),
+            'stockBajo' => $sucursalId === null ? null : $this->baseListado($sucursalId)->whereRaw(ListadoProductos::SQL_STOCK_BAJO)->count(),
             'categorias' => array_values($categorias),
         ];
     }

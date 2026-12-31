@@ -31,12 +31,12 @@
                 <tbody>
                     @forelse ($clientes as $cliente)
                         <tr wire:key="cliente-{{ $cliente->id }}">
-                            <td><div class="item-name"><span class="token"><x-icon name="user" /></span><div><b>{{ $cliente->nombre }}</b><small>{{ $cliente->documento ? 'CI/NIT '.$cliente->documento : __('Cliente') }}</small></div></div></td>
+                            <td><div class="item-name"><span class="token"><x-icon name="user" /></span><div><b>{{ $cliente->nombre }}</b><small>{{ implode(' · ', array_filter([$cliente->documento ? 'CI/NIT '.$cliente->documento : null, \App\Enums\CategoriaCliente::etiquetaDe($cliente->categoria)])) ?: __('Cliente') }}</small></div></div></td>
                             <td>{{ $cliente->telefono ?? '—' }}</td>
                             <td>{{ $cliente->correo ?? '—' }}</td>
                             <td>{{ $cliente->ventas }} {{ (int) $cliente->ventas === 1 ? 'venta' : 'ventas' }}</td>
                             <td><span class="badge {{ $cliente->activo ? 'success' : 'danger' }}">{{ $cliente->activo ? __('Activo') : __('Inactivo') }}</span></td>
-                            <td><span class="row" style="gap:6px;flex-wrap:nowrap">@can('update', $cliente)<button class="btn sm ghost" type="button" wire:click="editarCliente({{ $cliente->id }})" title="{{ __('Editar') }}" aria-label="{{ __('Editar :nombre', ['nombre' => $cliente->nombre]) }}"><x-icon name="edit" size="sm" /> {{ __('Editar') }}</button>@endcan<a class="btn sm ghost" href="{{ route('clientes.ver', $cliente->id) }}">{{ __('Ver ficha') }} <x-icon name="arrow" size="sm" /></a></span></td>
+                            <td><span class="row" style="gap:6px;flex-wrap:nowrap">@if ($puedeEditar)<button class="btn sm ghost" type="button" wire:click="editarCliente({{ $cliente->id }})" title="{{ __('Editar') }}" aria-label="{{ __('Editar :nombre', ['nombre' => $cliente->nombre]) }}"><x-icon name="edit" size="sm" /> {{ __('Editar') }}</button>@endif<a class="btn sm ghost" href="{{ route('clientes.ver', $cliente->id) }}">{{ __('Ver ficha') }} <x-icon name="arrow" size="sm" /></a></span></td>
                         </tr>
                     @empty
                         <tr><td colspan="6"><div class="empty">{{ trim($buscar) === '' ? __('Aún no registras clientes.') : __('No hay clientes que coincidan con la búsqueda.') }}</div></td></tr>
