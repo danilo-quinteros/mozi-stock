@@ -13,8 +13,8 @@ use Illuminate\Support\Str;
  * - Productos: la presentación («900ml», «4.5L», «Litros») se interpreta igual que en el catálogo que reciben las
  *   distribuidoras (InterpretePresentacion): contenido + unidad, y venta por unidad o por medida. La línea es la
  *   categoría. El código es el SKU. Los códigos SIAT por producto no se migran (decisión del propietario, 20/11/2026).
- * - Stock: cada fila positiva de stock_sucursal es una línea de la entrada «Inventario inicial» de su sucursal. El
- *   stock negativo entra como 0 y queda en el informe.
+ * - Stock: cada fila de stock_sucursal distinta de cero. El negativo entra negativo (decisión del propietario,
+ *   02/01/2027) y queda en el informe para contarlo.
  * - Clientes: el nombre es la razón social si existe; si no, el nombre completo (decisión del propietario).
  *
  * Lo que no se puede guardar tal cual va a `observaciones` (informe, no detiene la migración); lo que impediría una
@@ -27,7 +27,7 @@ final class PlanMigracionCyclone
         'precio_cero' => 'Precio consumidor en 0: revisar antes de vender',
         'precio_opcional' => 'Precio minorista o mayorista en 0: queda vacío',
         'stock_maximo' => 'Stock máximo menor que el mínimo: queda vacío',
-        'stock_negativo' => 'Stock negativo en Cyclone: entra como 0',
+        'stock_negativo' => 'Stock negativo en Cyclone: entra negativo; corrígelo contando',
         'stock_inactivo' => 'Stock de productos inactivos: se carga igual (el producto sigue inactivo)',
         'stock_huerfano' => 'Stock de productos que ya no existen en Cyclone: no se migra',
         'stock_repetido' => 'Producto repetido en la misma sucursal: se suman las cantidades',
@@ -271,8 +271,6 @@ final class PlanMigracionCyclone
 
             if ($cantidad < 0) {
                 $this->observar('stock_negativo', "{$etiqueta}: {$cantidad}");
-
-                continue;
             }
 
             if ($cantidad === 0) {

@@ -40,11 +40,13 @@ final class ControlLotes
      *
      * @param  list<int>  $productoIds  null en vaciar(): todos los de la empresa
      * @param  string  $campo  campo del formulario que recibe el error si algún producto tiene stock negativo
+     * @param  bool  $dejarNegativos  solo la copia desde pruebas: el saldo negativo entra como faltante «Sin lote» (bajo cero), igual
+     *                                que una venta sin stock, y lo cubre el próximo ingreso
      * @return string unidades que pasaron al lote de regularización
      *
      * @throws ValidationException
      */
-    public function iniciar(User $actor, int $empresaId, array $productoIds, string $nota, string $campo = 'controla_vencimiento'): string
+    public function iniciar(User $actor, int $empresaId, array $productoIds, string $nota, string $campo = 'controla_vencimiento', bool $dejarNegativos = false): string
     {
         $ids = $this->bloquearFichas($empresaId, $productoIds);
 
@@ -67,7 +69,9 @@ final class ControlLotes
         $total = '0';
 
         foreach ($niveles as $nivel) {
-            if (Decimal::comparar((string) $nivel->cantidad, '0') < 0) {
+            $negativo = Decimal::comparar((string) $nivel->cantidad, '0') < 0;
+
+            if ($negativo && ! $dejarNegativos) {
                 $negativos[(int) $nivel->producto_id] = true;
 
                 continue;
@@ -76,7 +80,7 @@ final class ControlLotes
             $diferencia = Decimal::restar((string) $nivel->cantidad, $sumas[$nivel->sucursal_id.':'.$nivel->producto_id] ?? '0');
             $comparacion = Decimal::comparar($diferencia, '0');
 
-            if ($comparacion < 0) {
+            if ($comparacion < 0 && ! $negativo) {
                 throw new LogicException("Stock por lote mayor que el total: empresa {$empresaId}, sucursal {$nivel->sucursal_id}, producto {$nivel->producto_id}.");
             }
 

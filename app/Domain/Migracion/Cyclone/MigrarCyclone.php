@@ -26,6 +26,7 @@ use RuntimeException;
  * - Productos por lotes, como la importación de productos; sus ids se recuperan por SKU (único por empresa).
  * - Stock: una entrada «Inventario inicial» de LibroStock por sucursal (hasta LibroStock::MAX_LINEAS líneas cada una),
  *   con clave de idempotencia derivada de la empresa y la sucursal. No es una compra: no toca caja ni cuentas por pagar.
+ *   El stock negativo va aparte, en un ajuste por sucursal que deja esos saldos bajo cero.
  * - Clientes y proveedores por lotes. Ventas, caja, créditos y compras empiezan desde cero.
  */
 final class MigrarCyclone
@@ -300,20 +301,29 @@ final class MigrarCyclone
                 'nombre' => (string) $nombres[$linea['producto_origen']],
             ], $lineas);
 
-            foreach (array_chunk($cambios, LibroStock::MAX_LINEAS) as $parte => $lote) {
-                // Productos creados en esta transacción: nadie más puede tener sus saldos (igual que la importación).
-                $this->libro->asegurarNiveles((int) $actor->empresa_id, $lote);
-                $operaciones[] = $this->libro->aplicar($actor, [
-                    'tipo' => TipoOperacionInventario::Entrada,
-                    'motivo' => 'inventario_inicial',
-                    'sucursal_id' => $sucursales[$sucursalOrigen],
-                    'sucursal_destino_id' => null,
-                    'nota' => mb_substr($nota, 0, 250),
-                    'clave' => Uuid::uuid5(Uuid::NAMESPACE_URL, "mozistock:migracion-cyclone:{$actor->empresa_id}:{$sucursalOrigen}:{$parte}")->toString(),
-                ], $lote)->codigo();
+            $negativo = fn (array $cambio): bool => Decimal::comparar($cambio['cantidad'], '0') < 0;
+            $grupos = [
+                '' => array_values(array_filter($cambios, fn (array $c): bool => ! $negativo($c))),
+                'negativo:' => array_values(array_filter($cambios, $negativo)),
+            ];
 
-                foreach ($lote as $cambio) {
-                    $total = Decimal::sumar($total, $cambio['cantidad']);
+            foreach ($grupos as $grupo => $lineasGrupo) {
+                foreach (array_chunk($lineasGrupo, LibroStock::MAX_LINEAS) as $parte => $lote) {
+                    // Productos creados en esta transacción: nadie más puede tener sus saldos (igual que la importación).
+                    $this->libro->asegurarNiveles((int) $actor->empresa_id, $lote);
+                    $operaciones[] = $this->libro->aplicar($actor, [
+                        'tipo' => $grupo === '' ? TipoOperacionInventario::Entrada : TipoOperacionInventario::Ajuste,
+                        'motivo' => $grupo === '' ? 'inventario_inicial' : null,
+                        'sucursal_id' => $sucursales[$sucursalOrigen],
+                        'sucursal_destino_id' => null,
+                        'nota' => mb_substr($grupo === '' ? $nota : "Stock negativo: {$nota}", 0, 250),
+                        'clave' => Uuid::uuid5(Uuid::NAMESPACE_URL, "mozistock:migracion-cyclone:{$actor->empresa_id}:{$sucursalOrigen}:{$grupo}{$parte}")->toString(),
+                        'sin_stock' => $grupo === '' ? [] : array_column($lote, 'producto_id'),
+                    ], $lote)->codigo();
+
+                    foreach ($lote as $cambio) {
+                        $total = Decimal::sumar($total, $cambio['cantidad']);
+                    }
                 }
             }
         }

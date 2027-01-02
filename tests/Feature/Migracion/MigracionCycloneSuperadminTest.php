@@ -234,7 +234,7 @@ test('the superadmin uploads the backup, reviews the preview and migrates with o
         ->assertSet('respaldoNombre', 'cyclone_datos.sql')
         ->assertSee('Vista previa: todavía no se guardó nada')
         ->assertSee('Sucursal Av. Beni')->assertSee('Reutiliza «Casa Matriz»')
-        ->assertSee('Stock negativo en Cyclone: entra como 0')
+        ->assertSee('Stock negativo en Cyclone: entra negativo')
         ->call('descargarInforme')->assertFileDownloaded('informe-migracion-cyclone.txt');
 
     // La vista previa no escribe nada; el respaldo queda solo en el almacenamiento privado.
@@ -255,7 +255,7 @@ test('the superadmin uploads the backup, reviews the preview and migrates with o
     expect(DB::table('productos')->where('empresa_id', $this->empresa->id)->pluck('sku')->sort()->values()->all())->toBe(['0DIMO05', 'LAVA01'])
         ->and(stockMigradoCyclone($this->empresa, 'CM', '0DIMO05'))->toBe('10.000')
         ->and(stockMigradoCyclone($this->empresa, 'S1', '0DIMO05'))->toBe('4.000')
-        ->and(stockMigradoCyclone($this->empresa, 'S1', 'LAVA01'))->toBeNull()
+        ->and(stockMigradoCyclone($this->empresa, 'S1', 'LAVA01'))->toBe('-3.000')
         ->and(DB::table('clientes')->where('empresa_id', $this->empresa->id)->count())->toBe(2)
         ->and(DB::table('proveedores')->where('empresa_id', $this->empresa->id)->value('direccion'))->toBe('Parque Industrial')
         ->and(DB::table('ventas')->where('empresa_id', $this->empresa->id)->count())->toBe(0)

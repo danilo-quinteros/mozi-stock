@@ -27,6 +27,7 @@ class MigrarCycloneCommand extends Command
         {--usuario= : Correo del administrador que registra la migración (por defecto, el primero)}
         {--ejecutar : Guarda los datos; sin esta opción solo muestra la vista previa}
         {--sin-fotos : No copia las fotos de los productos}
+        {--sin-proveedores : No trae los proveedores (se copian después con mozistock:copiar-de-pruebas)}
         {--solo-fotos : Solo completa las fotos de una empresa ya migrada}';
 
     protected $description = 'Migra productos, sucursales, stock inicial, clientes y proveedores desde el sistema anterior de Cyclone';
@@ -60,6 +61,10 @@ class MigrarCycloneCommand extends Command
         }
 
         $plan = $planificador->construir($origen);
+
+        if ($this->option('sin-proveedores')) {
+            $plan['proveedores'] = [];
+        }
 
         if ($this->option('solo-fotos')) {
             if (! MigrarCyclone::migrada((int) $empresa->id)) {

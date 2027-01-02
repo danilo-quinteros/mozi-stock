@@ -40,6 +40,7 @@ test('esAdministrador() solo queda en funciones exclusivas del administrador', f
         'app/Domain/Identidad/Actions/GuardarUsuarioEmpresa.php', // último administrador activo (§ 6.4)
         'app/Domain/Identidad/PermisosUsuario.php', // el administrador tiene todos los permisos (§ 6.1)
         'app/Domain/Migracion/Cyclone/MigrarCyclone.php', // migración de datos
+        'app/Domain/Migracion/Pruebas/CopiarDesdePruebas.php', // migración de datos
         'app/Domain/Tenancy/GuiaConfiguracion.php', // guía de configuración inicial
         'app/Http/Controllers/DashboardController.php', // aviso de suscripción en Inicio
         'app/Http/Controllers/QrCobroController.php', // QR de cobro de MoziStudios

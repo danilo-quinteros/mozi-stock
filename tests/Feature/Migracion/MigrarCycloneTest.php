@@ -145,7 +145,7 @@ function nivelMigrado(Sucursal $sucursal, object $producto): ?string
 test('the preview writes nothing and lists what cannot be migrated as is', function () {
     migrarCyclone($this->empresa)
         ->expectsOutputToContain('Vista previa: no se guardó nada')
-        ->expectsOutputToContain('Stock negativo en Cyclone: entra como 0')
+        ->expectsOutputToContain('Stock negativo en Cyclone: entra negativo')
         ->assertSuccessful();
 
     foreach (['productos', 'clientes', 'proveedores', 'operaciones_inventario', 'migracion_origenes'] as $tabla) {
@@ -197,23 +197,29 @@ test('it migrates branches, products and initial stock as one inventory entry pe
     $bolsas = productoMigrado($this->empresa, 'PAQ01');
     expect($bolsas->unidad)->toBe('paq.')->and($bolsas->precio_consumidor)->toBe('0.00')->and($bolsas->costo_promedio)->toBe('1.100000');
 
-    // Stock: solo las cantidades positivas; la negativa entra como 0 (sin saldo) y la de un producto inexistente no entra.
+    // Stock: la cantidad negativa entra negativa y la de un producto inexistente no entra.
     expect(nivelMigrado($beni, $motor))->toBe('4.000')
         ->and(nivelMigrado($matriz, $motor))->toBe('10.000')
-        ->and(nivelMigrado($beni, $chico))->toBeNull()
+        ->and(nivelMigrado($beni, $chico))->toBe('-3.000')
         ->and(nivelMigrado($matriz, $cera))->toBe('2.000')
         ->and(nivelMigrado($fabrica, $granel))->toBe('7.000')
         ->and(nivelMigrado($matriz, $bolsas))->toBeNull()
-        ->and(DB::table('stock_niveles')->where('empresa_id', $this->empresa->id)->sum('cantidad'))->toBe('23.000');
+        ->and(DB::table('stock_niveles')->where('empresa_id', $this->empresa->id)->sum('cantidad'))->toBe('20.000');
 
-    $operaciones = DB::table('operaciones_inventario')->where('empresa_id', $this->empresa->id)->orderBy('id')->get();
+    // El negativo va en su propio ajuste, separado de la entrada «Inventario inicial».
+    $todas = DB::table('operaciones_inventario')->where('empresa_id', $this->empresa->id)->orderBy('id')->get();
+    $ajuste = $todas->where('tipo', 'ajuste')->sole();
+    expect($ajuste->sucursal_id)->toBe($beni->id)->and($ajuste->nota)->toStartWith('Stock negativo: ')
+        ->and(DB::table('movimientos_stock')->where('operacion_id', $ajuste->id)->sole())->producto_id->toBe($chico->id)->saldo_posterior->toBe('-3.000');
+
+    $operaciones = $todas->where('tipo', 'entrada');
     expect($operaciones)->toHaveCount(3)
         ->and($operaciones->pluck('tipo')->unique()->all())->toBe(['entrada'])
         ->and($operaciones->pluck('motivo')->unique()->all())->toBe(['inventario_inicial'])
         ->and($operaciones->pluck('usuario_id')->unique()->all())->toBe([$this->admin->id])
         ->and($operaciones->pluck('sucursal_id')->sort()->values()->all())->toBe(collect([$matriz->id, $beni->id, $fabrica->id])->sort()->values()->all());
-    expect(DB::table('movimientos_stock')->where('empresa_id', $this->empresa->id)->count())->toBe(4)
-        ->and(DB::table('movimientos_stock')->where('empresa_id', $this->empresa->id)->sum('cantidad'))->toBe('23.000');
+    expect(DB::table('movimientos_stock')->where('empresa_id', $this->empresa->id)->count())->toBe(5)
+        ->and(DB::table('movimientos_stock')->where('empresa_id', $this->empresa->id)->sum('cantidad'))->toBe('20.000');
 
     // Equivalencias de origen: base para enlazar después el catálogo de las distribuidoras.
     expect(DB::table('migracion_origenes')->where('empresa_id', $this->empresa->id)->where('entidad', 'producto')
@@ -257,8 +263,15 @@ test('running it again never duplicates products, clients or stock', function ()
 
     expect(DB::table('productos')->where('empresa_id', $this->empresa->id)->count())->toBe(5)
         ->and(DB::table('clientes')->where('empresa_id', $this->empresa->id)->count())->toBe(3)
-        ->and(DB::table('operaciones_inventario')->where('empresa_id', $this->empresa->id)->count())->toBe(3)
-        ->and(DB::table('stock_niveles')->where('empresa_id', $this->empresa->id)->sum('cantidad'))->toBe('23.000');
+        ->and(DB::table('operaciones_inventario')->where('empresa_id', $this->empresa->id)->count())->toBe(4)
+        ->and(DB::table('stock_niveles')->where('empresa_id', $this->empresa->id)->sum('cantidad'))->toBe('20.000');
+});
+
+test('suppliers can stay out of the migration, to take them from pruebas', function () {
+    migrarCyclone($this->empresa, ['--ejecutar' => true, '--sin-fotos' => true, '--sin-proveedores' => true])->assertSuccessful();
+
+    expect(DB::table('proveedores')->where('empresa_id', $this->empresa->id)->count())->toBe(0)
+        ->and(DB::table('clientes')->where('empresa_id', $this->empresa->id)->count())->toBe(3);
 });
 
 test('another company is never touched and its administrator cannot run the migration for this one', function () {
